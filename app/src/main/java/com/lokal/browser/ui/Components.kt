@@ -94,15 +94,18 @@ fun SwitchRow(text: String, checked: Boolean, onChange: (Boolean) -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(text, style = Lk.sansStyle(15.sp), modifier = Modifier.weight(1f))
-        Switch(
-            checked, onChange,
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = Lk.onAccent, checkedTrackColor = Lk.accent,
-                uncheckedThumbColor = Lk.muted, uncheckedTrackColor = Lk.card, uncheckedBorderColor = Lk.border2,
-            ),
-        )
+        LkSwitch(checked, onChange)
     }
 }
+
+@Composable
+fun LkSwitch(checked: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier) = Switch(
+    checked, onChange, modifier,
+    colors = SwitchDefaults.colors(
+        checkedThumbColor = Lk.onAccent, checkedTrackColor = Lk.accent,
+        uncheckedThumbColor = Lk.muted, uncheckedTrackColor = Lk.card, uncheckedBorderColor = Lk.border2,
+    ),
+)
 
 /** A choice among a few: the chosen one in the accent colour with a check. */
 @Composable

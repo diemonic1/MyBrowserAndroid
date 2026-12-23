@@ -3,6 +3,7 @@ package com.lokal.browser.ui
 import com.lokal.browser.data.AppData
 import com.lokal.browser.data.Bookmark
 import com.lokal.browser.data.HomeButton
+import com.lokal.browser.ext.Extensions
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -61,8 +62,15 @@ object Ui {
     /** The address field being typed in; the value — the text to start with. Null — closed. */
     var editing by mutableStateOf<String?>(null)
 
+    /** An extension about to be deleted. */
+    var deletingExtension by mutableStateOf<Extensions.View?>(null)
+    /** The window where a link to an extension is pasted. */
+    var addingExtension by mutableStateOf(false)
+
     /** Closes everything that lies over the screens. */
     fun closeWindows() {
+        deletingExtension = null
+        addingExtension = false
         menu = null
         editing = null
         button = null

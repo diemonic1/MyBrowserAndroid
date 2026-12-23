@@ -79,7 +79,7 @@ private fun accessTitle(q: Kind.Access): String = "Разрешить ${q.site} 
 @Composable
 private fun Ask(title: String, text: String, answer: (Answer?) -> Unit, buttons: @Composable () -> Unit) = ConfirmDialog(title, { answer(null) }) {
     Body(text)
-    Buttons(buttons)
+    DialogButtons(buttons)
 }
 
 /** A text of a site can be of any length. */
@@ -91,7 +91,7 @@ private fun ColumnScope.Body(text: String) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Buttons(content: @Composable () -> Unit) {
+internal fun DialogButtons(content: @Composable () -> Unit) {
     FlowRow(Modifier.fillMaxWidth().padding(top = 18.dp), Arrangement.spacedBy(10.dp, Alignment.End), Arrangement.spacedBy(8.dp)) { content() }
 }
 
@@ -106,7 +106,7 @@ private fun ScriptQuestion(kind: Kind.Script, answer: (Answer?) -> Unit) {
             LaunchedEffect(Unit) { focus.requestFocus() }
             LkTextField(text, { text = it }, Modifier.focusRequester(focus)) { answer(Answer(text.text)) }
         }
-        Buttons {
+        DialogButtons {
             if (kind.canMute) PillButton("Больше не показывать") { answer(Answer(other = true)) }
             if (kind.type != ScriptType.Alert) PillButton("Отмена") { answer(null) }
             PillButton("ОК", filled = true) { answer(Answer(text.text)) }
@@ -127,7 +127,7 @@ private fun LoginQuestion(kind: Kind.Login, answer: (Answer?) -> Unit) {
         LkTextField(login, { login = it }, Modifier.focusRequester(focus), "Логин", action = ImeAction.Next) { next.requestFocus() }
         Spacer(Modifier.height(10.dp))
         LkTextField(password, { password = it }, Modifier.focusRequester(next), "Пароль", KeyboardType.Password) { answer(Answer(login.text, password.text)) }
-        Buttons {
+        DialogButtons {
             PillButton("Отмена") { answer(null) }
             PillButton("Войти", filled = true, enabled = login.text.isNotEmpty()) { answer(Answer(login.text, password.text)) }
         }
@@ -149,7 +149,7 @@ fun DownloadQuestion() {
                 Text("Это программа для Android. Ставьте её, только если доверяете сайту.", style = Lk.sansStyle(13.sp, color = Lk.red))
             }
         }
-        Buttons {
+        DialogButtons {
             PillButton("Отмена", onClick = Browser::refuseOffers)
             PillButton("Скачать", filled = true) { Downloads.answerOffers(true); toast("Загрузка началась") }
         }
@@ -170,7 +170,7 @@ fun DefaultBrowserQuestion() {
     }
     ConfirmDialog("Сделать MyBrowser браузером по умолчанию?", onDismiss = ::close) {
         Body("Ссылки из мессенджеров и других программ будут открываться здесь. Изменить это можно в настройках.")
-        Buttons {
+        DialogButtons {
             PillButton("Не сейчас", onClick = ::close)
             PillButton("Сделать", filled = true) { close(); DefaultBrowser.ask() }
         }

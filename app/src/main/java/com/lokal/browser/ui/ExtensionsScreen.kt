@@ -1,27 +1,173 @@
 package com.lokal.browser.ui
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.lokal.browser.data.AppData
+import com.lokal.browser.ext.Extensions
+import com.lokal.browser.ext.WebStore
+import com.lokal.browser.sync.SyncHub
 
-/** Extensions come at stage 11. */
+/** Extensions of this phone, on or off for the open profile, and those of other devices that can be installed (docs/agents/EXTENSIONS.md). */
 @Composable
 fun ExtensionsScreen() {
-    Column(Modifier.fillMaxSize().background(Lk.bg).blockTouches().systemBarsPadding()) {
-        Row(Modifier.padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
+    LaunchedEffect(AppData.session) { Extensions.refresh() }
+    Column(Modifier.fillMaxSize().background(Lk.bg).blockTouches().statusBarsPadding()) {
+        Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconBtn(Lucide.ArrowLeft, Ui::back, Modifier.label("Назад"))
-            Text("Расширения", style = Lk.sansStyle(18.sp, FontWeight.SemiBold, Lk.white))
+            Text("Расширения", Modifier.weight(1f), style = Lk.sansStyle(18.sp, FontWeight.SemiBold, Lk.white))
+            if (Extensions.installed.isNotEmpty()) IconBtn(Lucide.RefreshCw, { Extensions.update(asked = true) }, Modifier.label("Проверить обновления"), size = 20.dp)
+            IconBtn(Lucide.Plus, { Ui.addingExtension = true }, Modifier.label("Добавить расширение"))
         }
-        EmptyList("Расширений пока нет", "Они появятся в одной из следующих сборок.")
+        if (!Extensions.loaded) return@Column
+        val mine = Extensions.installed
+        val others = Extensions.offered
+        if (mine.isEmpty() && others.isEmpty()) return@Column EmptyList(
+            "Расширений пока нет", if (SyncHub.isEnabled) "Добавьте по ссылке из Chrome Web Store кнопкой «+»" else "Включите синхронизацию, чтобы видеть расширения с компьютера, или добавьте по ссылке из Chrome Web Store кнопкой «+»",
+        )
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = WindowInsets.navigationBars.asPaddingValues()) {
+            items(mine, key = { it.id }) { e -> Box(Modifier.animateItem(Motion.show(), Motion.move(), Motion.hide())) { InstalledRow(e) } }
+            if (mine.isNotEmpty()) item(key = "hint") { Box(Modifier.animateItem(Motion.show(), Motion.move(), Motion.hide())) { Hint("Включаются для открытого профиля. Уже открытую страницу после этого обновите.") } }
+            if (others.isNotEmpty()) item(key = "others") { SectionLabel("С других устройств", Modifier.animateItem(Motion.show(), Motion.move(), Motion.hide()).padding(top = 8.dp)) }
+            items(others, key = { it.id }) { e -> Box(Modifier.animateItem(Motion.show(), Motion.move(), Motion.hide())) { OfferedRow(e) } }
+        }
+    }
+}
+
+@Composable
+private fun InstalledRow(e: Extensions.View) {
+    val busy = Extensions.busy[e.id]
+    Row(Modifier.fillMaxWidth().clickable { openExtensionMenu(e) }.heightIn(min = 64.dp).padding(start = 16.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        ExtensionIcon(e.icon)
+        Column(Modifier.weight(1f).padding(horizontal = 14.dp, vertical = 8.dp), Arrangement.Center) {
+            Text(e.name, style = Lk.sansStyle(15.sp, FontWeight.Medium), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(busy ?: "Версия ${e.version}", style = Lk.sansStyle(13.sp, color = if (busy != null) Lk.accent else Lk.muted), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        LkSwitch(e.enabled, { Extensions.setEnabled(e.id, it) }, Modifier.label("${if (e.enabled) "Выключить" else "Включить"} ${e.name}"))
+    }
+}
+
+@Composable
+private fun OfferedRow(e: Extensions.Offered) {
+    val busy = Extensions.busy[e.id]
+    Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(start = 16.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        ExtensionIcon(null)
+        Column(Modifier.weight(1f).padding(horizontal = 14.dp, vertical = 8.dp), Arrangement.Center) {
+            Text(e.name, style = Lk.sansStyle(15.sp, FontWeight.Medium), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(busy ?: if (e.possible) "Не установлено на телефоне" else "На телефон не ставится", style = Lk.sansStyle(13.sp, color = if (busy != null) Lk.accent else Lk.muted), maxLines = 1)
+        }
+        if (e.possible) PillButton("Установить", enabled = busy == null) { Extensions.install(e.id) }
+    }
+}
+
+@Composable
+private fun ExtensionIcon(icon: android.graphics.Bitmap?) = Box(Modifier.size(32.dp), contentAlignment = Alignment.Center) {
+    if (icon != null) Image(remember(icon) { icon.asImageBitmap() }, null, Modifier.size(32.dp).clip(RoundedCornerShape(6.dp))) else Icon(Lucide.Puzzle, null, Modifier.size(26.dp), tint = Lk.muted)
+}
+
+private fun openExtensionMenu(e: Extensions.View) {
+    Ui.menu = MenuSpec(e.name, e.description.ifEmpty { null }, buildList {
+        if (e.enabled && e.hasWindow) add(MenuAction(Lucide.Puzzle, "Открыть") { Extensions.press(e.id) })
+        if (e.enabled && e.hasOptions) add(MenuAction(Lucide.Settings, "Настройки") { Extensions.openOptions(e.id) })
+        if (e.fromStore) add(MenuAction(Lucide.ExternalLink, "Страница в Chrome Web Store") { openInNewTab(WebStore.pageOf(e.id)) })
+        add(MenuAction(Lucide.Trash2, "Удалить", divider = size > 0) { Ui.deletingExtension = e })
+    })
+}
+
+/** What has to be asked about extensions, on any screen. */
+@Composable
+fun ExtensionQuestions() {
+    when (val q = Extensions.question) {
+        null -> {}
+        is Extensions.Question.Install -> ConfirmDialog("Установить «${q.name}»?", { q.answer(false) }) {
+            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+                Text("Версия ${q.version}", style = Lk.sansStyle(13.sp, color = Lk.muted))
+                Spacer(Modifier.height(10.dp))
+                Text(if (q.abilities.isEmpty()) "Особых разрешений не просит." else "Расширение сможет:", style = Lk.sansStyle(15.sp))
+                for (a in q.abilities) Text("• $a", Modifier.padding(top = 4.dp), style = Lk.sansStyle(15.sp))
+                Spacer(Modifier.height(10.dp))
+                Text("Останется выключенным, пока вы не включите его сами.", style = Lk.sansStyle(13.sp, color = Lk.muted))
+            }
+            DialogButtons { PillButton("Отмена") { q.answer(false) }; PillButton("Установить", filled = true) { q.answer(true) } }
+        }
+        is Extensions.Question.WithoutData -> ConfirmDialog("Включить «${q.name}» без ваших настроек?", { Extensions.answerWithoutData(q, false) }) {
+            Text("Настройки с других устройств получить не удалось: ${q.why} Потом они уже не придут.", style = Lk.sansStyle(15.sp))
+            DialogButtons { PillButton("Отмена") { Extensions.answerWithoutData(q, false) }; PillButton("Включить", filled = true) { Extensions.answerWithoutData(q, true) } }
+        }
+    }
+    Ui.deletingExtension?.let { e ->
+        fun close() { Ui.deletingExtension = null }
+        ConfirmDialog("Удалить «${e.name}»?", ::close) {
+            Text("Его настройки на телефоне сотрутся во всех профилях." + if (SyncHub.isEnabled) " «Удалить везде» уберёт расширение и с других устройств." else "", style = Lk.sansStyle(15.sp))
+            DialogButtons {
+                PillButton("Отмена", onClick = ::close)
+                if (SyncHub.isEnabled) PillButton("Удалить везде") { close(); Extensions.uninstall(e.id, everywhere = true) }
+                PillButton(if (SyncHub.isEnabled) "Только с телефона" else "Удалить", filled = true) { close(); Extensions.uninstall(e.id, everywhere = !SyncHub.isEnabled) }
+            }
+        }
+    }
+    if (Ui.addingExtension) AddDialog { Ui.addingExtension = false }
+}
+
+@Composable
+private fun AddDialog(close: () -> Unit) {
+    var text by remember { mutableStateOf(TextFieldValue()) }
+    val id = WebStore.idIn(text.text)
+    val focus = remember { FocusRequester() }
+    fun add() {
+        if (id == null) return
+        close()
+        if (Extensions.installed.any { it.id == id }) toast("Это расширение уже установлено") else { toast("Скачиваем расширение…"); Extensions.install(id) }
+    }
+    ConfirmDialog("Добавить расширение", close) {
+        Text("Вставьте ссылку на расширение из Chrome Web Store. На телефоне работают не все.", style = Lk.sansStyle(15.sp))
+        Spacer(Modifier.height(12.dp))
+        LaunchedEffect(Unit) { focus.requestFocus() }
+        LkTextField(text, { text = it }, Modifier.focusRequester(focus), "https://chromewebstore.google.com/detail/…", KeyboardType.Uri) { add() }
+        DialogButtons {
+            PillButton("Открыть магазин") { close(); openInNewTab("https://chromewebstore.google.com/") }
+            PillButton("Отмена", onClick = close)
+            PillButton("Добавить", filled = true, enabled = id != null) { add() }
+        }
     }
 }

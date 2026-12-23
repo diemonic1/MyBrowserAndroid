@@ -86,6 +86,8 @@ private fun Shell() {
         Ui.bookmark?.let { BookmarkDialog(it) }
         Ui.moving?.let { MoveDialog(it) }
         Ui.deleting?.let { DeleteFolderDialog(it) }
+        ExtensionWindow()
+        ExtensionQuestions()
         ProfileDialogs()
         SyncQuestions()
         FullScreenView()

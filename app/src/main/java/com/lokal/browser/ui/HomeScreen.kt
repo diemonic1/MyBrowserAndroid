@@ -206,7 +206,9 @@ private class HomeState(private val scope: CoroutineScope, start: HomeGrid) {
 private fun Picture(state: HomeState, status: Float) {
     Box(Modifier.fillMaxSize()) {
         val picture = Backgrounds.current
-        if (picture != null) Image(picture.image, null, Modifier.fillMaxSize().appear(1f), contentScale = ContentScale.Crop)
+        // Fades in only when it is late: otherwise it comes together with the screen.
+        val atOnce = remember { picture != null }
+        if (picture != null) Image(picture.image, null, Modifier.fillMaxSize().then(if (atOnce) Modifier else Modifier.appear(1f)), contentScale = ContentScale.Crop)
         // The top melts into grey; with all buttons shown the whole picture is dimmed, or their names are hard to read.
         Canvas(Modifier.fillMaxSize()) {
             drawRect(Brush.verticalGradient(0f to Haze.copy(alpha = HAZE), 1f to Color.Transparent, endY = status + HAZE_HEIGHT.toPx()))

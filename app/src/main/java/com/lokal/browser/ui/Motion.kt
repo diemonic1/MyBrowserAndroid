@@ -36,8 +36,14 @@ object Motion {
     const val HIDE = 110
     /** Something big moves across the screen. */
     const val MOVE = 220
+    /** A whole screen appears in its place. */
+    const val FADE = 240
     private val ease = CubicBezierEasing(0.16f, 0.84f, 0.3f, 1f)
 
+    /** Even from the beginning to the end: with [ease] most of it would pass in the first frames and look like a blink. */
+    private val even = CubicBezierEasing(0.35f, 0f, 0.4f, 1f)
+
+    fun <T> fade(): FiniteAnimationSpec<T> = tween(FADE, easing = even)
     fun <T> show(): FiniteAnimationSpec<T> = tween(SHOW, easing = ease)
     fun <T> hide(): FiniteAnimationSpec<T> = tween(HIDE, easing = ease)
     fun <T> move(): FiniteAnimationSpec<T> = tween(MOVE, easing = ease)
@@ -65,7 +71,7 @@ object Motion {
         val deeper = targetState.level > initialState.level
         val moving = if (deeper) targetState else initialState
         val change = if (deeper) moving.enter() togetherWith ExitTransition.KeepUntilTransitionsFinished
-        else EnterTransition.None togetherWith moving.exit()
+        else EnterTransition.None togetherWith moving.exit(targetState)
         return ContentTransform(change.targetContentEnter, change.initialContentExit, targetState.level.toFloat(), sizeTransform = null)
     }
 
@@ -82,15 +88,16 @@ object Motion {
 
     private fun Screen.enter(): EnterTransition = when (this) {
         Screen.Page -> EnterTransition.None
-        Screen.Home -> riseIn
+        Screen.Home -> fadeIn(fade())
         Screen.Tabs -> fadeIn(show()) + scaleIn(show(), 0.94f)
         else -> fadeIn(show()) + slideInHorizontally(show()) { it / 6 }
     }
 
     /** Leaving the main screen or the tabs is going into a page: they come nearer and melt. */
-    private fun Screen.exit(): ExitTransition = when (this) {
+    private fun Screen.exit(to: Screen): ExitTransition = when (this) {
         Screen.Page -> ExitTransition.None
-        Screen.Home, Screen.Tabs -> fadeOut(tween(150, easing = ease)) + scaleOut(tween(150, easing = ease), 1.05f)
+        // To a new tab: the main screen, which lies under the tabs, shows through them.
+        Screen.Home, Screen.Tabs -> if (to == Screen.Home) fadeOut(fade()) else fadeOut(tween(150, easing = ease)) + scaleOut(tween(150, easing = ease), 1.05f)
         else -> fadeOut(hide()) + slideOutHorizontally(hide()) { it / 6 }
     }
 }

@@ -3,8 +3,7 @@ package com.lokal.browser.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.AnimationVector1D
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.expandHorizontally
@@ -60,8 +59,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableFloatState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -79,6 +80,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
@@ -98,6 +100,7 @@ import com.lokal.browser.web.Browser
 import com.lokal.browser.web.SiteIcons
 import com.lokal.browser.web.Snapshots
 import com.lokal.browser.web.shortAddress
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -172,8 +175,8 @@ private fun Cards(shown: List<TabState>, top: Dp) {
     CardGrid(state, top) {
         items(shown, key = { it.id }) { tab ->
             // The one under the finger goes over its neighbours.
-            val shift = remember { Animatable(0f) }
-            val lifted by remember { derivedStateOf { shift.value != 0f } }
+            val shift = remember { mutableFloatStateOf(0f) }
+            val lifted by remember { derivedStateOf { shift.floatValue != 0f } }
             Box(Modifier.zIndex(if (lifted) 1f else 0f).animateItem(Motion.show(), Motion.move(), Motion.hide())) {
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) { Card(tab, tab.id == AppData.tabs.activeId, shift) }
             }
@@ -212,9 +215,11 @@ internal fun OtherCards(shown: List<SharedTab>, top: Dp, onOpen: (SharedTab) -> 
 }
 
 @Composable
-private fun Card(tab: TabState, active: Boolean, shift: Animatable<Float, AnimationVector1D>) {
+private fun Card(tab: TabState, active: Boolean, shift: MutableFloatState) {
     val scope = rememberCoroutineScope()
     var width by remember { mutableIntStateOf(1) }
+    // The finger writes the place itself, at once. Through a coroutine for every step a late one would stop the flying off, and the card would hang half way.
+    var flight by remember { mutableStateOf<Job?>(null) }
     val touch = remember { MutableInteractionSource() }
     // Thrown away: it closes when it has flown off, or at once if the screen is left before that.
     var leaving by remember { mutableStateOf(false) }
@@ -223,19 +228,23 @@ private fun Card(tab: TabState, active: Boolean, shift: Animatable<Float, Animat
     LaunchedEffect(tab.url) { SiteIcons.request(tab.url, fetch = true) }
 
     Column(
-        Modifier.graphicsLayer {
-            width = size.width.toInt().coerceAtLeast(1)
-            translationX = shift.value
-            alpha = (1f - abs(shift.value) / size.width * 0.9f).coerceIn(0f, 1f)
+        Modifier.onSizeChanged { width = it.width.coerceAtLeast(1) }.graphicsLayer {
+            translationX = shift.floatValue
+            alpha = (1f - abs(shift.floatValue) / size.width * 0.9f).coerceIn(0f, 1f)
         }.draggable(
-            rememberDraggableState { scope.launch { shift.snapTo(shift.value + it) } }, Orientation.Horizontal, enabled = !leaving,
+            rememberDraggableState { if (!leaving) shift.floatValue += it }, Orientation.Horizontal, enabled = !leaving,
+            onDragStarted = { if (!leaving) flight?.cancel() },
             onDragStopped = { velocity ->
-                val away = abs(shift.value) > width * 0.4f && velocity * shift.value >= 0 || abs(velocity) > width * 2.5f && velocity * shift.value > 0
-                if (away) {
-                    leaving = true
-                    shift.animateTo(if (shift.value > 0) width * 1.2f else -width * 1.2f, Motion.hide(), velocity)
-                    closeTab(tab.id)
-                } else shift.animateTo(0f, spring(stiffness = 600f), velocity)
+                if (leaving) return@draggable
+                val from = shift.floatValue
+                val away = abs(from) > width * 0.4f && velocity * from >= 0 || abs(velocity) > width * 2.5f && velocity * from > 0
+                leaving = away
+                flight = scope.launch {
+                    if (away) {
+                        animate(from, if (from > 0) width * 1.2f else -width * 1.2f, velocity, Motion.hide()) { at, _ -> shift.floatValue = at }
+                        closeTab(tab.id)
+                    } else animate(from, 0f, velocity, spring(stiffness = 600f)) { at, _ -> shift.floatValue = at }
+                }
             },
         ).clickable(touch, null, enabled = !leaving) { showTab(tab.id) },
     ) {

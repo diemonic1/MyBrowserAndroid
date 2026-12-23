@@ -16,6 +16,8 @@
 | `profiles/<id>/site-access.json` | ответы сайтам: камера, микрофон, место | `data/SiteAnswers.kt` |
 | `profiles/<id>/downloads.json` | список загрузок, до 500 (сами файлы — в общей папке «Загрузки») | `data/Download.kt` |
 | `profiles/<id>/tab-icons/`, `icon-misses.json` | значки сайтов; у кого не нашлось | `web/SiteIcons.kt` |
+| `profiles/<id>/extensions.json`, `ext/<id>/` | что включено; данные расширений | `EXTENSIONS.md` |
+| `extensions/` | пакеты расширений и общий список, на весь телефон | `EXTENSIONS.md` |
 | `profiles/<id>/avatar.png` | аватарка, 128×128, открыта всегда | `ui/Avatars.kt` |
 | `profiles/<id>/data.vault` | профиль с паролем: всё, что выше, кроме аватарки, одним зашифрованным файлом | `PROFILES.md` |
 | `profiles/<id>/sync-p.json`, `sync-h.json` | состояние синхронизации: профиль, история | `SYNC.md` |

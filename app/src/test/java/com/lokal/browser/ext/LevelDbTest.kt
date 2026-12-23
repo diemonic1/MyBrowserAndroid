@@ -6,7 +6,7 @@ import java.io.ByteArrayOutputStream
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
-/** Files are made here by the description of the format; with a real database of the engine it was checked on the phone (docs/agents/EXTENSIONS.md). */
+/** Files are made here by the description of the format; a real database of the engine has not been read yet (docs/checks/stage-11.md). */
 class LevelDbTest {
     private fun le(n: Long, bytes: Int) = ByteArray(bytes) { (n shr it * 8).toByte() }
     private fun v(n: Int): ByteArray = if (n < 128) byteArrayOf(n.toByte()) else byteArrayOf((n and 127 or 128).toByte()) + v(n ushr 7)

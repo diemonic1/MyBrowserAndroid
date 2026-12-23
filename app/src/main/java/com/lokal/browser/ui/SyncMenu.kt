@@ -15,7 +15,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -36,13 +38,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.lokal.browser.data.AppData
+import com.lokal.browser.sync.DeviceRequests
 import com.lokal.browser.sync.JournalEntry
+import com.lokal.browser.sync.RequestStats
 import com.lokal.browser.sync.SyncHub
 import com.lokal.browser.sync.SyncPhase
 import com.lokal.browser.sync.SyncQuestion
+import java.text.NumberFormat
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 // The state of the sync: its colour, the menu under the profiles, the journal (SYNC.md, 7). Settings of the sync — SyncScreen.
 
@@ -100,6 +106,7 @@ internal fun SyncState() {
         for (d in SyncHub.devices) SyncDevice(d.name, "Отправляло данные " + (runCatching { Instant.parse(d.utc).text(date) }.getOrNull() ?: "давно"))
     }
     SyncJournalList(SyncHub.journal)
+    SyncStatistics(SyncHub.requests)
 }
 
 @Composable
@@ -118,20 +125,52 @@ internal fun SyncButtons(content: @Composable () -> Unit) = FlowRow(Modifier.pad
 
 /** Folded until it is asked for. */
 @Composable
-internal fun SyncJournalList(entries: List<JournalEntry>, openAtFirst: Boolean = false) {
+private fun Folded(title: String, openAtFirst: Boolean, content: @Composable () -> Unit) {
     var open by remember { mutableStateOf(openAtFirst) }
     val turn by animateFloatAsState(if (open) 180f else 0f, Motion.show(), label = "turn")
     Row(Modifier.fillMaxWidth().clickable { open = !open }.padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text("Журнал синхронизации", Modifier.weight(1f), style = Lk.sansStyle(15.sp))
+        Text(title, Modifier.weight(1f), style = Lk.sansStyle(15.sp))
         Icon(Lucide.ChevronDown, null, Modifier.size(20.dp).graphicsLayer { rotationZ = turn }, tint = Lk.muted)
     }
     AnimatedVisibility(open, enter = expandVertically(Motion.move()) + fadeIn(Motion.show()), exit = shrinkVertically(Motion.show()) + fadeOut(Motion.hide())) {
-        Column(Modifier.padding(bottom = 6.dp)) {
-            if (entries.isEmpty()) Note("Здесь появится, что и когда отправлено и получено")
-            for (e in entries) Column(Modifier.padding(horizontal = 20.dp, vertical = 5.dp)) {
-                Text(Instant.ofEpochMilli(e.at).text(entryDate), style = Lk.sansStyle(12.sp, color = Lk.muted))
-                for (line in e.report.lines()) Text(line, style = Lk.sansStyle(14.sp))
-            }
-        }
+        Column(Modifier.padding(bottom = 6.dp)) { content() }
+    }
+}
+
+@Composable
+internal fun SyncJournalList(entries: List<JournalEntry>, openAtFirst: Boolean = false) = Folded("Журнал синхронизации", openAtFirst) {
+    if (entries.isEmpty()) Note("Здесь появится, что и когда отправлено и получено")
+    for (e in entries) Column(Modifier.padding(horizontal = 20.dp, vertical = 5.dp)) {
+        Text(Instant.ofEpochMilli(e.at).text(entryDate), style = Lk.sansStyle(12.sp, color = Lk.muted))
+        for (line in e.report.lines()) Text(line, style = Lk.sansStyle(14.sp))
+    }
+}
+
+/** Requests to the storage since the first day of the month: of all devices together, then of each. */
+@Composable
+internal fun SyncStatistics(devices: List<DeviceRequests>, openAtFirst: Boolean = false) = Folded("Статистика", openAtFirst) {
+    Note("Запросы к хранилищу с 1 числа этого месяца, со всех устройств")
+    for ((kind, n) in RequestStats.byKind(devices.map { it.requests })) CountRow(kind, n)
+    CountRow("Всего", devices.sumOf { it.requests.total }, strong = true)
+    Spacer(Modifier.height(10.dp))
+    for (d in devices) {
+        CountRow(d.name, d.requests.total)
+        val kinds = RequestStats.byKind(listOf(d.requests)).filter { it.second > 0 }
+        Text(
+            if (kinds.isEmpty()) "Запросов не было" else kinds.joinToString(", ") { (kind, n) -> "$kind — ${numbers.format(n)}" },
+            Modifier.padding(start = 20.dp, end = 20.dp, bottom = 5.dp), style = Lk.sansStyle(13.sp, color = Lk.muted),
+        )
+    }
+    Note("Числа других устройств — на момент, когда они последний раз отправляли данные")
+}
+
+private val numbers = NumberFormat.getIntegerInstance(Locale.forLanguageTag("ru"))
+
+@Composable
+private fun CountRow(title: String, n: Long, strong: Boolean = false) {
+    val style = Lk.sansStyle(15.sp, if (strong) FontWeight.SemiBold else FontWeight.Normal)
+    Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 3.dp)) {
+        Text(title, Modifier.weight(1f), style = style)
+        Text(numbers.format(n), style = style)
     }
 }

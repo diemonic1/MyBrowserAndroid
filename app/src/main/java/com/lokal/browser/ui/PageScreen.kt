@@ -49,6 +49,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -65,9 +66,10 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
+import kotlin.math.roundToInt
 
 /**
- * A page with the panel over its bottom (docs/PLAN.md, 1.4; why over — docs/agents/WEBVIEW.md). Stays in the composition
+ * A page and the panel under it: the panel takes its place from the page (docs/agents/WEBVIEW.md). Stays in the composition
  * under the other screens, [visible] — it is the one the user sees; [drawn] — also while another screen comes over it or leaves.
  */
 @Composable
@@ -75,7 +77,6 @@ fun PageScreen(page: Page, visible: Boolean, drawn: Boolean) {
     val density = LocalDensity.current
     val activity = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    var fullHeight by remember { mutableIntStateOf(0) }
     var panelHeight by remember { mutableIntStateOf(0) }
     val keyboard = WindowInsets.ime.getBottom(density) > 0
 
@@ -90,7 +91,7 @@ fun PageScreen(page: Page, visible: Boolean, drawn: Boolean) {
         // Not in the background: nothing should wake the phone there.
         if (visible) lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (true) {
-                page.checkHeight(fullHeight)
+                page.checkHeight()
                 delay(400)
             }
         }
@@ -111,10 +112,19 @@ fun PageScreen(page: Page, visible: Boolean, drawn: Boolean) {
         Modifier.fillMaxSize().background(Lk.bg)
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)).clipToBounds(),
     ) {
-        Box(Modifier.fillMaxSize().onSizeChanged { fullHeight = it.height }) {
-            val short = page.shortened && !keyboard
+        val away = if (page.panelShown && !keyboard && page.finding == null) 0f else 1f
+        // Leaving, the panel goes a bit later than the page grows: the engine draws the new part with a delay, and it would be seen empty.
+        val hidden = animateFloatAsState(away, if (away == 1f) Motion.moveAfter(PAGE_FIRST_MS) else Motion.move(), label = "panel")
+        val room = animateFloatAsState(away, Motion.move(), label = "room")
+        Box(Modifier.fillMaxSize()) {
             AndroidView(
-                modifier = Modifier.fillMaxSize().graphicsLayer { translationX = arrive.value * size.width / 3 }.padding(bottom = if (short) with(density) { panelHeight.toDp() } else 0.dp),
+                modifier = Modifier.fillMaxSize().graphicsLayer { translationX = arrive.value * size.width / 3 }.layout { it, all ->
+                    page.fullHeight = all.maxHeight
+                    // Read here and not above: only the layout is done again while the panel moves.
+                    val height = (all.maxHeight - (1f - room.value) * panelHeight).roundToInt().coerceAtLeast(0)
+                    val web = it.measure(all.copy(minHeight = height, maxHeight = height))
+                    layout(web.width, all.maxHeight) { web.place(0, 0) }
+                },
                 factory = { FrameLayout(it) },
                 update = { frame ->
                     val web = page.web
@@ -123,7 +133,6 @@ fun PageScreen(page: Page, visible: Boolean, drawn: Boolean) {
                         (web.parent as? ViewGroup)?.removeView(web)
                         frame.addView(web, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
                     }
-                    web.bottomInset = if (short) 0 else panelHeight
                     // Hidden, not gone: it keeps its size.
                     frame.visibility = if (drawn) View.VISIBLE else View.INVISIBLE
                 },
@@ -134,9 +143,8 @@ fun PageScreen(page: Page, visible: Boolean, drawn: Boolean) {
         page.error?.let { ErrorPage(page, it, with(density) { panelHeight.toDp() }) }
         PullIcon(page)
 
-        val hidden by animateFloatAsState(if (page.panelShown && !keyboard && page.finding == null) 0f else 1f, Motion.move(), label = "panel")
-        ProgressLine(page) { -(1f - hidden) * panelHeight }
-        Column(Modifier.align(Alignment.BottomCenter).graphicsLayer { translationY = hidden * size.height }) {
+        ProgressLine(page) { -(1f - hidden.value) * panelHeight }
+        Column(Modifier.align(Alignment.BottomCenter).graphicsLayer { translationY = hidden.value * size.height }) {
             TranslationStrip(page)
             BottomPanel(
                 address = page.address.takeIf { it.isNotEmpty() && it != "about:blank" }?.let(::shortAddress),
@@ -152,6 +160,7 @@ fun PageScreen(page: Page, visible: Boolean, drawn: Boolean) {
 
 // Yandex Browser's (docs/reference): the plate of its dark panels and the slightly grey white of its buttons.
 private val PagePanel = Color(0xFF3A3A3D)
+private const val PAGE_FIRST_MS = 150
 private val PageField = Color(0xFFEAEAEC)
 
 /** Right above the panel; [up] — how far from the bottom edge, changes while the panel hides. */

@@ -131,14 +131,32 @@ object SyncHub {
         try {
             val read = withContext(Dispatchers.IO) { SyncSettings.load(SyncSettings.store(AppData.syncFiles).read(), KeystoreBox, "${Build.MANUFACTURER} ${Build.MODEL}") }
             val was = withContext(Dispatchers.IO) { SyncJournal.fromJson(journalStore().read()) }
+            val counted = withContext(Dispatchers.IO) { statsStore().read() }
             if (settings != null) return
             journal = was
+            stats.load(counted)
+            requests = stats.devices(read.deviceName)
             settings = read
             stored = read
             loadError = null
         } catch (e: IOException) {
             ErrorReports.report(e, unhandled = false)
             loadError = "Не получилось прочитать настройки синхронизации. Закройте браузер и откройте снова."
+        }
+    }
+
+    private val stats = RequestStats()
+    /** Requests to the storage in this month, by devices; this one first. */
+    var requests by mutableStateOf(emptyList<DeviceRequests>())
+        private set
+
+    private fun statsStore() = JsonStore(AppData.syncFiles, RequestStats.FILE)
+
+    private fun saveStats() {
+        requests = stats.devices(settings?.deviceName.orEmpty())
+        val new = stats.toSave() ?: return
+        scope.launch(Dispatchers.IO) {
+            try { AppData.inOrder { statsStore().write(new) } } catch (e: IOException) { ErrorReports.report(e, unhandled = false) }
         }
     }
 
@@ -171,7 +189,7 @@ object SyncHub {
     suspend fun isPassword(text: String): Boolean = withContext(Dispatchers.IO) { settings?.password?.let(KeystoreBox::open) == text }
 
     private fun engine(c: SyncConnection, key: ByteArray, store: ObjectStore, s: SyncSettings, host: AppSyncHost, dry: Boolean = false, isCancelled: () -> Boolean = { false }) =
-        SyncEngine(host, store, key, c.folder, s.deviceId, s.deviceName.trim().ifEmpty { Build.MODEL }, dry, place = c.place, isCancelled = isCancelled)
+        SyncEngine(host, store, key, c.folder, s.deviceId, s.deviceName.trim().ifEmpty { Build.MODEL }, dry, place = c.place, isCancelled = isCancelled, requests = stats.takeUnless { dry })
 
     // ───────────────────────────── connecting ─────────────────────────────
 
@@ -180,7 +198,7 @@ object SyncHub {
         val s = settings ?: return emptyList()
         val c = connection(s)
         c.problem()?.let { throw SyncException(it) }
-        return withContext(Dispatchers.IO) { engine(c, c.deriveKey(), c.store(), s, AppSyncHost({ false })).run { test(); devices } }
+        return withContext(Dispatchers.IO) { engine(c, c.deriveKey(), c.store(stats::count), s, AppSyncHost({ false })).run { test(); devices } }.also { saveStats() }
     }
 
     /** How much would be sent, in words. Everything stays in memory. */
@@ -228,7 +246,7 @@ object SyncHub {
             val s = settings
             if (deleteCopy && s != null) {
                 val c = connection(s)
-                withContext(Dispatchers.IO) { engine(c, c.deriveKey(), c.store(), s, AppSyncHost({ false })).deleteOwn() }
+                withContext(Dispatchers.IO) { engine(c, c.deriveKey(), c.store(stats::count), s, AppSyncHost({ false })).deleteOwn() }
             }
         } finally {
             engine = null
@@ -344,6 +362,7 @@ object SyncHub {
             forgetLater.clear()
             passing = false
             gate.unlock()
+            saveStats()
         }
         if (again && isEnabled) pass(force = true) else { byUser = false; schedule() }
     }
@@ -370,7 +389,7 @@ object SyncHub {
             val c = connection(s)
             c.problem()?.let { throw SyncException(it) }
             val h = AppSyncHost({ cancelled }, ::massDelete)
-            val e = withContext(Dispatchers.Default) { engine(c, c.deriveKey(), c.store { cancelled }, s, h, isCancelled = { cancelled }) }
+            val e = withContext(Dispatchers.Default) { engine(c, c.deriveKey(), c.store(stats::count) { cancelled }, s, h, isCancelled = { cancelled }) }
             if (mine != generation) return false
             engine = e
             host = h

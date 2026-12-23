@@ -18,14 +18,6 @@ class BrowserWebView(context: Context) : WebView(context) {
 
     var onTouched: () -> Unit = {}
 
-    /** The panel lies over the page; sites that know about safe areas keep their bottom bars above it. */
-    var bottomInset = 0
-        set(value) {
-            if (field == value) return
-            field = value
-            ViewCompat.requestApplyInsets(this)
-        }
-
     private var touchY = 0f
     private var pullFrom: Float? = null
     private var touching = false
@@ -34,9 +26,9 @@ class BrowserWebView(context: Context) : WebView(context) {
 
     init {
         ViewCompat.setOnApplyWindowInsetsListener(this) { view, insets ->
-            // Built from what came, or the keyboard would be lost.
+            // The panel and the bars are outside the page. Built from what came, or the keyboard would be lost.
             val own = WindowInsetsCompat.Builder(insets)
-                .setInsets(WindowInsetsCompat.Type.systemBars(), Insets.of(0, 0, 0, bottomInset))
+                .setInsets(WindowInsetsCompat.Type.systemBars(), Insets.NONE)
                 .setInsets(WindowInsetsCompat.Type.displayCutout(), Insets.NONE)
                 .build()
             ViewCompat.onApplyWindowInsets(view, own)

@@ -92,9 +92,8 @@ class Page(context: Context, val tabId: String, val openerId: String?, desktop: 
     private var canGoBack by mutableStateOf(false)
     var panelShown by mutableStateOf(true)
         private set
-    /** The page doesn't scroll: it is made shorter so that the panel doesn't cover its bottom. */
-    var shortened by mutableStateOf(false)
-        private set
+    /** The height of the page without the panel, pixels; the screen tells it. */
+    var fullHeight = 0
     /** How far the page is pulled down, dp. */
     var pull by mutableFloatStateOf(0f)
         private set
@@ -120,7 +119,11 @@ class Page(context: Context, val tabId: String, val openerId: String?, desktop: 
     private val panel = PanelRules(panelWay)
     /** A restored page is not a new visit. */
     private var restoredUrl: String? = null
-    private var short = 0
+    private var tooShort = 0
+    /** Until then the page scrolls by itself (Yandex Video hides its banner so), the panel has nothing to do with that. */
+    private var touched = false
+    /** While the panel moves, the page changes its height and may scroll by itself. */
+    private var panelMovesTill = 0L
 
     /** The main page that is being asked for and hasn't answered yet; written from the engine's thread too. */
     @Volatile
@@ -140,8 +143,12 @@ class Page(context: Context, val tabId: String, val openerId: String?, desktop: 
         web.webChromeClient = Chrome()
         web.onScrolled = { dy, y ->
             // While a picture is on its way, the page scrolls by itself.
-            if (photo == null) panel.onScroll(dy, y, shortened)
-            panelShown = panel.shown
+            if (photo == null && (y <= 0 || SystemClock.uptimeMillis() >= panelMovesTill)) {
+                val content = web.contentRange
+                panel.onScroll(dy, y, y + web.height >= content, !touched || PanelRules.mustStay(content, fullHeight, panelWay))
+                if (panelShown != panel.shown) panelMovesTill = SystemClock.uptimeMillis() + PANEL_MOVES_MS
+                panelShown = panel.shown
+            }
         }
         web.onPull = { dp, released ->
             pull = if (released) 0f else dp
@@ -155,7 +162,7 @@ class Page(context: Context, val tabId: String, val openerId: String?, desktop: 
             finishLoading()
             events.onDownload(this, OfferedFile(address, disposition, mime.orEmpty(), size.takeIf { it > 0 }))
         }
-        web.onTouched = { offersRefused = false }
+        web.onTouched = { offersRefused = false; touched = true }
         web.setOnLongClickListener { onLongPress() }
         web.setFindListener { at, total, done -> if (done && finding != null) found = Found(if (total == 0) 0 else at + 1, total) }
     }
@@ -264,7 +271,8 @@ class Page(context: Context, val tabId: String, val openerId: String?, desktop: 
         web.clearHistory()
     }
 
-    fun load(address: String) {
+    fun load(given: String) {
+        val address = Detours.past(given) ?: given
         photo = null
         startLoading(address)
         error = null
@@ -443,18 +451,11 @@ class Page(context: Context, val tabId: String, val openerId: String?, desktop: 
         panelShown = true
     }
 
-    /** Looks from time to time whether the page scrolls: it can change at any moment. */
-    fun checkHeight(fullHeight: Int) {
-        if (fullHeight <= 0 || error != null) return
-        val must = PanelRules.mustShorten(shortened, web.contentRange, fullHeight, panelWay)
-        if (!must) {
-            short = 0
-            shortened = false
-        } else if (!loading && !shortened && ++short >= 2) {
-            // Twice in a row: right after loading a page may be still empty.
-            shortened = true
-            showPanel()
-        }
+    /** Looks from time to time whether the page still scrolls: with nothing to scroll the panel couldn't be brought back. */
+    fun checkHeight() {
+        if (panelShown || fullHeight <= 0 || !PanelRules.mustStay(web.contentRange, fullHeight, panelWay)) tooShort = 0
+        // Twice in a row: a page may be empty for a moment.
+        else if (++tooShort >= 2) showPanel()
     }
 
     private fun startLoading(address: String) {
@@ -487,7 +488,10 @@ class Page(context: Context, val tabId: String, val openerId: String?, desktop: 
                 openApp(request.url.toString(), request.hasGesture(), request.isForMainFrame)
                 return true
             }
-            if (request.isForMainFrame) pending = request.url.toString()
+            if (request.isForMainFrame) {
+                Detours.past(request.url.toString())?.let { load(it); return true }
+                pending = request.url.toString()
+            }
             return false
         }
 
@@ -503,16 +507,11 @@ class Page(context: Context, val tabId: String, val openerId: String?, desktop: 
             Extensions.tabLoading(tabId, newUrl, true)
             if (error?.url != newUrl) error = null
             showPanel()
+            touched = false
             windowsMuted = false
             askedApp = false
             Questions.drop(this@Page) { it is Kind.Access }
             closeFind()
-        }
-
-        /** The new page is on the screen instead of the old one. */
-        override fun onPageCommitVisible(view: WebView, newUrl: String) {
-            shortened = false
-            short = 0
         }
 
         override fun doUpdateVisitedHistory(view: WebView, newUrl: String, isReload: Boolean) {
@@ -543,6 +542,8 @@ class Page(context: Context, val tabId: String, val openerId: String?, desktop: 
 
         override fun onReceivedError(view: WebView, request: WebResourceRequest, why: WebResourceError) {
             if (!request.isForMainFrame || error?.kind == PageError.Kind.Certificate) return
+            // A tab restored on a counter.
+            Detours.past(request.url.toString())?.let { return load(it) }
             fail(PageError.network(request.url.toString(), why.errorCode, why.description?.toString().orEmpty()))
         }
 
@@ -663,6 +664,8 @@ class Page(context: Context, val tabId: String, val openerId: String?, desktop: 
     companion object {
         /** Let go after this many dp — the page is reloaded. */
         const val PULL_DP = 90f
+        /** The panel's animation and a bit for the engine to catch up. */
+        private const val PANEL_MOVES_MS = 500L
 
         /** Inside a frame of another site nothing is seen: players there are nearly always wide. */
         private const val IS_WIDE = "(()=>{let e=document.fullscreenElement;while(e&&e.shadowRoot&&e.shadowRoot.fullscreenElement)e=e.shadowRoot.fullscreenElement;" +

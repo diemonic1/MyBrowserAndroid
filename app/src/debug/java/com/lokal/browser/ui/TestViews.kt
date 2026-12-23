@@ -58,6 +58,16 @@ fun TestViews(view: String) {
             Spacer(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(150.dp).then(glass.pane(0.2f + 0.35f * (Backgrounds.current?.bottomLight ?: 0f)) { scroll.value }))
         }
         "address" -> AddressEditor("https://site.example/page?a=1", active = true)
+        "stats" -> Column(Modifier.fillMaxSize().background(Lk.card).statusBarsPadding()) {
+            fun of(vararg counts: Pair<String, Long>) = com.lokal.browser.sync.RequestCounts("2026-12", counts.toMap())
+            SyncStatistics(
+                listOf(
+                    com.lokal.browser.sync.DeviceRequests("Телефон", of("GET" to 1840L, "PUT" to 212L, "DELETE" to 9L)),
+                    com.lokal.browser.sync.DeviceRequests("ПК", of("GET" to 15320L, "PUT" to 604L, "PATCH" to 1L)),
+                    com.lokal.browser.sync.DeviceRequests("Ноутбук", of()),
+                ), openAtFirst = true,
+            )
+        }
         "journal" -> Column(Modifier.fillMaxSize().background(Lk.card).statusBarsPadding()) {
             val now = System.currentTimeMillis()
             SyncJournalList(

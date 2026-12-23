@@ -34,6 +34,8 @@ class S3Client(
     private val isCancelled: () -> Boolean = { false },
     private val now: () -> Instant = Instant::now,
     private val pause: ((Long) -> Unit)? = null,
+    /** The method of every attempt. */
+    private val onRequest: (String) -> Unit = {},
 ) : ObjectStore {
     private val endpoint = URL(endpoint.trimEnd('/') + "/")
 
@@ -126,6 +128,7 @@ class S3Client(
         while (true) {
             if (isCancelled()) throw CancellationException()
             try {
+                onRequest(method)
                 val r = cancellable { once(method, key, query, body, etag) }
                 // Cloud.ru: after rights are given, the same request now passes, now doesn't — a part of its servers remembers the old ones.
                 if (r.status == 403 && denied < DENIED_RETRIES && r.errorCode() == "AccessDenied") {

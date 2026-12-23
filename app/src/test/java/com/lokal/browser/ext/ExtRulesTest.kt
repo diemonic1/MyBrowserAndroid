@@ -143,7 +143,17 @@ class ExtRulesTest {
         assertEquals(NetType.SCRIPT, guess("https://a.com/x.js?y=1.png", "*/*"))
         assertEquals(0, guess("https://a.com/tag", "*/*") and NetType.XHR)
         assertNotEquals(0, guess("https://a.com/tag", "*/*", "Origin" to "https://b.com") and NetType.XHR)
-        assertEquals(NetType.XHR or NetType.PING, guess("https://a.com/tag", "*/*", method = "POST"))
+        assertEquals(NetType.PING, guess("https://a.com/tag", "*/*", "Content-Type" to "text/ping", method = "POST"))
+        assertEquals(NetType.XHR, guess("https://a.com/tag", "*/*", method = "POST"))
+    }
+
+    /** EasyPrivacy forbids every ping to another site; pieces of a YouTube video are asked for with POST. */
+    @Test fun videoIsNotPing() {
+        val r = rules()
+        r.change(false, emptyList(), listOf(rule("{\"domainType\":\"thirdParty\",\"resourceTypes\":[\"ping\"]}", "block", 100)))
+        val url = "https://rr5---sn-5hne6nsd.googlevideo.com/videoplayback?expire=1"
+        val type = NetType.guess(url, "POST", false, true) { mapOf("Accept" to "*/*", "Origin" to "https://m.youtube.com")[it] }
+        assertNull(r.decide(request(url, type, "m.youtube.com"), emptyList()))
     }
 
     @Test fun onlyNeededListsAreKept() {

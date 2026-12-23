@@ -33,6 +33,7 @@ class SyncEngine(
      */
     private val place: String = "",
     private val isCancelled: () -> Boolean = { false },
+    private val requests: RequestStats? = null,
 ) {
     /** A file to be sent. [quiet] — it changes all the time (history, tabs): it waits for [QUIET_MS]. */
     private class Outgoing(val data: ByteArray, val publicKey: String?, val quiet: Boolean = false, /** For the journal. */ val count: Int = 0) {
@@ -180,6 +181,7 @@ class SyncEngine(
             remote.manifest = manifest
             remote.isKnown = true
             remote.etag = r.etag
+            manifest.requests?.let { requests?.received(id, manifest.name, it) }
         }
         devices = remotes.values.map { OtherDevice(it.manifest.name, it.manifest.utc) }
     }
@@ -614,7 +616,7 @@ class SyncEngine(
         savePublished()
 
         val path = path(device, MANIFEST)
-        store.put(path, SyncCrypto.seal(key, path, SyncManifest(deviceName, SyncManifest.utc(now()), LinkedHashMap(published.files)).toJson().toByteArray()))
+        store.put(path, SyncCrypto.seal(key, path, SyncManifest(deviceName, SyncManifest.utc(now()), LinkedHashMap(published.files), requests = requests?.own()).toJson().toByteArray()))
         published.unfinished = false
         savePublished()
         for ((name, file) in changed) noteSent(name, file)

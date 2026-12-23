@@ -41,6 +41,8 @@ object Motion {
     fun <T> show(): FiniteAnimationSpec<T> = tween(SHOW, easing = ease)
     fun <T> hide(): FiniteAnimationSpec<T> = tween(HIDE, easing = ease)
     fun <T> move(): FiniteAnimationSpec<T> = tween(MOVE, easing = ease)
+    /** [move] after something it has to wait for. */
+    fun <T> moveAfter(ms: Int): FiniteAnimationSpec<T> = tween(MOVE, ms, ease)
 
     /** A layer over the screen: comes from a bit below. */
     val riseIn = fadeIn(show()) + slideInVertically(show()) { it / 16 }

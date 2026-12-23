@@ -29,8 +29,9 @@ class S3ClientTest {
     private var pageSize = 1000
     /** Answers instead of the storage; null — the storage itself. */
     @Volatile private var instead: (Request) -> Reply? = { null }
+    private val counted = CopyOnWriteArrayList<String>()
     private val at = Instant.parse("2026-12-22T19:00:00Z")
-    private val client = S3Client("http://127.0.0.1:${server.localPort}", "ru-central-1", "bucket", "tenant:key", "secret", now = { at }, pause = { pauses += it })
+    private val client = S3Client("http://127.0.0.1:${server.localPort}", "ru-central-1", "bucket", "tenant:key", "secret", now = { at }, pause = { pauses += it }, onRequest = { counted += it })
 
     init {
         thread(isDaemon = true) {
@@ -112,6 +113,7 @@ class S3ClientTest {
         instead = { if (left-- > 0) error(403, "AccessDenied") else null }
         client.put("a", byteArrayOf(1))
         assertEquals(listOf(400L, 800L, 1200L, 1600L, 2000L, 2400L), pauses)
+        assertEquals(requests.map { it.method }, counted.toList())
         requests.clear()
         instead = { error(403, "AccessDenied") }
         val e = assertThrows(S3Exception::class.java) { client.get("a") }

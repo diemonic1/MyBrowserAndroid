@@ -30,8 +30,9 @@ object NetType {
         if (accept.startsWith("text/html")) return FRAME
         if (accept.startsWith("text/css")) return STYLE
         if (accept.startsWith("image/")) return IMAGE
-        // `sendBeacon` and `<a ping>` are also POST with `*/*`.
-        if (method != "GET") return XHR or PING
+        // Never "maybe a ping": lists forbid every ping to another site (EasyPrivacy), and the video of YouTube comes as answers to POST.
+        // Only `<a ping>` names itself; `sendBeacon` can't be told from `fetch` and is stopped by its address.
+        if (method != "GET") return if (header("Content-Type").orEmpty().startsWith("text/ping") || header("Ping-To") != null) PING else XHR
         when (url.substringBefore('?').substringBefore('#').substringAfterLast('/').substringAfterLast('.', "").lowercase()) {
             "js", "mjs" -> return SCRIPT
             "woff2", "woff", "ttf", "otf", "eot" -> return FONT

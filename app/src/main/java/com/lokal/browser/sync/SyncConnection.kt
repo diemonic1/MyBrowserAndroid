@@ -46,9 +46,9 @@ class SyncConnection(
     val place: String get() = SyncCrypto.hash("${endpoint.trimEnd('/').lowercase()}|$bucket|$folder".toByteArray())
 
     /** Not every way here has asked for [problem] first, so the address is checked again. */
-    fun store(isCancelled: () -> Boolean = { false }): S3Client {
+    fun store(onRequest: (String) -> Unit = {}, isCancelled: () -> Boolean = { false }): S3Client {
         if (!isSafe) throw SyncException(NOT_SAFE)
-        return S3Client(endpoint, region, bucket, accessKey, secret, isCancelled = isCancelled)
+        return S3Client(endpoint, region, bucket, accessKey, secret, isCancelled = isCancelled, onRequest = onRequest)
     }
 
     private companion object {

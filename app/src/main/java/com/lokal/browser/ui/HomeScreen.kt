@@ -112,7 +112,7 @@ fun HomeScreen() {
         val tile = when (columns) { 2 -> 92.dp; 3 -> 76.dp; else -> 64.dp }
         val buttons = AppData.home
         // Two columns are capsules, lower than squares.
-        val capsule = if (columns == 2) DpSize(maxWidth * 0.42f, 58.dp.forText()) else null
+        val capsule = if (columns == 2) DpSize(maxWidth * 0.43f, 58.dp.forText()) else null
         val rowHeight = if (capsule != null) capsule.height + 14.dp else tile + 58.dp
         val grid = with(density) {
             HomeGrid(buttons.size, columns, (maxWidth - 16.dp).toPx() / columns, rowHeight.toPx(), status + 44.dp.toPx(), height - panel - 8.dp.toPx())

@@ -19,22 +19,24 @@ class PageRulesTest {
         p.onScroll(-5, 0); assertTrue(p.shown)
     }
 
-    @Test fun shortPageIsShortenedOnceAndDoesNotJump() {
+    @Test fun shortPageKeepsThePanel() {
         val full = 1000
-        assertTrue(PanelRules.mustShorten(false, 1000, full))
-        // Content between the short and the full height stays shortened.
-        assertTrue(PanelRules.mustShorten(true, 950, full))
-        assertFalse(PanelRules.mustShorten(true, 1500, full))
-        assertFalse(PanelRules.mustShorten(false, 0, full))
-        // Scrolls by less than it takes to hide the panel.
-        assertTrue(PanelRules.mustShorten(false, 1040, full, slack = 50))
-        assertFalse(PanelRules.mustShorten(false, 1051, full, slack = 50))
+        assertTrue(PanelRules.mustStay(950, full, slack = 50))
+        // Without the panel it would scroll by less than it takes to bring the panel back.
+        assertTrue(PanelRules.mustStay(1050, full, slack = 50))
+        assertFalse(PanelRules.mustStay(1051, full, slack = 50))
+        val p = PanelRules(50)
+        repeat(10) { p.onScroll(20, 20 * (it + 1), stays = true) }
+        assertTrue(p.shown)
     }
 
-    @Test fun shortenedPageKeepsThePanel() {
+    /** The panel hides at the very bottom: the page grows and is moved back by the engine, not by a finger. */
+    @Test fun panelDoesNotComeBackAtTheEnd() {
         val p = PanelRules(50)
-        repeat(10) { p.onScroll(20, 20 * (it + 1), shortened = true) }
-        assertTrue(p.shown)
+        p.onScroll(60, 900, atEnd = true); assertFalse(p.shown)
+        repeat(5) { p.onScroll(-30, 870 - it * 30, atEnd = true) }
+        assertFalse(p.shown)
+        p.onScroll(-60, 690); assertTrue(p.shown)
     }
 
     @Test fun pageStateBytes() {

@@ -56,7 +56,7 @@ object Snapshots {
     /** [page] is on the screen now. What the next frame shows doesn't get into the picture: the screen still holds the last one. */
     fun take(page: Page, activity: Activity) {
         val web = page.web
-        val height = minOf(web.height - web.bottomInset, (web.width * RATIO).toInt())
+        val height = minOf(web.height, (web.width * RATIO).toInt())
         if (page.isBlank || !web.isAttachedToWindow || web.width <= 0 || height <= 0) return
         val at = IntArray(2).also(web::getLocationInWindow)
         val area = Rect(at[0], at[1], at[0] + web.width, at[1] + height)

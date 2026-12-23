@@ -4,11 +4,22 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Bitmap
 import android.net.http.SslError
+import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
 import android.os.Message
+import android.view.View
 import android.webkit.CookieManager
+import android.webkit.GeolocationPermissions
+import android.webkit.HttpAuthHandler
+import android.webkit.JsPromptResult
+import android.webkit.JsResult
+import android.webkit.PermissionRequest
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.SslErrorHandler
+import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
@@ -21,9 +32,25 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.lokal.browser.data.SiteAccess
+import com.lokal.browser.web.Question.Kind
+import com.lokal.browser.web.Question.ScriptType
 
 /** A tab's page that is in memory: its WebView and what the screen shows about it. Main thread only. */
 class Page(context: Context, val tabId: String, val openerId: String?, private val events: Events) {
+    /** A file instead of a page. */
+    class OfferedFile(val url: String, val disposition: String?, val mime: String, val size: Long?)
+
+    /** What is under the finger; at least one of [link] and [image] is there. */
+    class PressTarget(val link: String?, val text: String, val image: String?)
+
+    /** A video (or anything else) over the whole screen. */
+    class FullScreen(val view: View, private val callback: WebChromeClient.CustomViewCallback) {
+        /** The video is wider than the screen is: turn it. */
+        var wide by mutableStateOf(false)
+        fun leave() = callback.onCustomViewHidden()
+    }
+
     interface Events {
         /** The address or the title changed. */
         fun onAddress(page: Page)
@@ -33,7 +60,11 @@ class Page(context: Context, val tabId: String, val openerId: String?, private v
         /** `window.open` and `target=_blank`: the page for the new window; null — not allowed. */
         fun onNewWindow(opener: Page): Page?
         fun onCloseWindow(page: Page)
-        fun onDownload(page: Page)
+        fun onDownload(page: Page, file: OfferedFile)
+        /** A long press on a link or a picture. */
+        fun onPress(page: Page, target: PressTarget)
+        /** There is no app for a link. */
+        fun onNoApp()
         /** The site's own icon came with the page, or the page named a bigger one. */
         fun onIcon(page: Page, icon: Bitmap)
         fun onIconAddress(page: Page, address: String)
@@ -66,7 +97,11 @@ class Page(context: Context, val tabId: String, val openerId: String?, private v
     var refreshing by mutableStateOf(false)
         private set
 
+    var fullScreen by mutableStateOf<FullScreen?>(null)
+        private set
+
     val web = BrowserWebView(context)
+    val files = PageFiles(web)
     private val panel = PanelRules((24 * context.resources.displayMetrics.density).toInt())
     /** A restored page is not a new visit. */
     private var restoredUrl: String? = null
@@ -96,7 +131,13 @@ class Page(context: Context, val tabId: String, val openerId: String?, private v
                 reload()
             }
         }
-        web.setDownloadListener { _, _, _, _, _ -> events.onDownload(this) }
+        web.setDownloadListener { address, _, disposition, mime, size ->
+            // No page comes for this address.
+            finishLoading()
+            events.onDownload(this, OfferedFile(address, disposition, mime.orEmpty(), size.takeIf { it > 0 }))
+        }
+        web.onTouched = { offersRefused = false }
+        web.setOnLongClickListener { onLongPress() }
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -187,6 +228,96 @@ class Page(context: Context, val tabId: String, val openerId: String?, private v
         load(failed.url)
     }
 
+    /** The user refused a file: this page doesn't offer others until it is touched. */
+    var offersRefused = false
+
+    /** Windows shown by the page in a row; the user can stop them until the next page. */
+    private var windowClosedAt = 0L
+    private var windowsMuted = false
+    /** This document has already tried to open an app by itself. */
+    private var askedApp = false
+    /** The site the last login was given to: asked again — it was wrong. */
+    private var loginGiven: String? = null
+
+    private fun ask(kind: Kind, onAnswer: (Answer?) -> Unit) = Questions.ask(Question(this, kind, onAnswer))
+
+    private fun askScript(address: String, text: String, type: ScriptType, default: String, onAnswer: (Answer?) -> Unit) {
+        if (windowsMuted) return onAnswer(null)
+        ask(Kind.Script(shortAddress(siteOf(address) ?: address).take(80), text.take(5000), type, default, canMute = SystemClock.uptimeMillis() - windowClosedAt < IN_A_ROW_MS)) { answer ->
+            windowClosedAt = SystemClock.uptimeMillis()
+            if (answer?.other == true) windowsMuted = true
+            onAnswer(answer?.takeIf { !it.other })
+        }
+    }
+
+    private fun onLongPress(): Boolean {
+        val hit = web.hitTestResult
+        val extra = hit.extra
+        when (hit.type) {
+            WebView.HitTestResult.IMAGE_TYPE -> if (extra != null) press(null, "", extra) else return false
+            WebView.HitTestResult.PHONE_TYPE -> press("tel:$extra", "", null)
+            WebView.HitTestResult.EMAIL_TYPE -> press("mailto:$extra", "", null)
+            WebView.HitTestResult.SRC_ANCHOR_TYPE, WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE -> {
+                // For a picture inside a link the hit gives only the picture.
+                val image = extra.takeIf { hit.type == WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE }
+                web.requestFocusNodeHref(Handler(Looper.getMainLooper()) { m ->
+                    val link = m.data.getString("url")?.takeUnless { it.startsWith("javascript:", true) }
+                    if (link != null || image != null) press(link, m.data.getString("title").orEmpty().trim(), image ?: m.data.getString("src"))
+                    true
+                }.obtainMessage())
+            }
+            else -> return false
+        }
+        return true
+    }
+
+    private fun press(link: String?, text: String, image: String?) = events.onPress(this, PressTarget(link, text, image?.ifEmpty { null }))
+
+    /** A link to another app. By itself a page may ask only once: maps and shops do it on every visit. */
+    private fun openApp(address: String, byUser: Boolean, main: Boolean) {
+        val link = AppLinks.parse(address)
+        if (link == null || (!byUser && (!main || askedApp))) return closeIfEmpty()
+        val intent = link.intent
+        if (intent == null) {
+            link.web?.let(web::loadUrl)
+            return
+        }
+        if (!byUser) askedApp = true
+        ask(link.kind) { answer ->
+            if (answer != null && !AppLinks.open(web.context, intent)) {
+                if (link.web != null) return@ask web.loadUrl(link.web)
+                events.onNoApp()
+            }
+            closeIfEmpty()
+        }
+    }
+
+    /** A window opened only for a file or another app. */
+    private fun closeIfEmpty() {
+        if (isBlank && openerId != null && error == null) web.post { events.onCloseWindow(this) }
+    }
+
+    fun leaveFullScreen() {
+        val shown = fullScreen ?: return
+        fullScreen = null
+        shown.leave()
+    }
+
+    /** The WebView is about to be destroyed. */
+    fun close() {
+        leaveFullScreen()
+        Questions.drop(this)
+        files.close()
+    }
+
+    /** The page learns that it is on the whole screen a bit later than we do. */
+    private fun findOutWide(shown: FullScreen, tries: Int = 8) {
+        if (fullScreen !== shown) return
+        web.evaluateJavascript(IS_WIDE) {
+            if (it != "null") shown.wide = it == "true" else if (tries > 0) web.postDelayed({ findOutWide(shown, tries - 1) }, 100)
+        }
+    }
+
     private var badCertificate: String? = null
 
     fun showPanel() {
@@ -231,8 +362,11 @@ class Page(context: Context, val tabId: String, val openerId: String?, private v
     private inner class Client : WebViewClient() {
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
             val scheme = request.url.scheme?.lowercase()
-            // Links to apps (intent:, tg:, tel:) are stage 5; WebView would show an error instead of the site.
-            if (scheme !in OPENED) return true
+            // WebView would show an error instead of the site.
+            if (scheme !in OPENED) {
+                openApp(request.url.toString(), request.hasGesture(), request.isForMainFrame)
+                return true
+            }
             if (request.isForMainFrame) pending = request.url.toString()
             return false
         }
@@ -247,6 +381,9 @@ class Page(context: Context, val tabId: String, val openerId: String?, private v
             loading = true
             if (error?.url != newUrl) error = null
             showPanel()
+            windowsMuted = false
+            askedApp = false
+            Questions.drop(this@Page) { it is Kind.Access }
         }
 
         /** The new page is on the screen instead of the old one. */
@@ -259,6 +396,7 @@ class Page(context: Context, val tabId: String, val openerId: String?, private v
             canGoBack = view.canGoBack()
             pending = null
             opening = null
+            loginGiven = null
             val changed = url != newUrl
             url = newUrl
             if (changed) title = view.title.orEmpty().takeIf { error == null && isRealTitle(it, newUrl) }.orEmpty()
@@ -286,6 +424,19 @@ class Page(context: Context, val tabId: String, val openerId: String?, private v
             val main = pending?.takeIf { hostOf(it) == hostOf(why.url) } ?: return
             badCertificate = key
             fail(PageError.certificate(main, why.primaryError))
+        }
+
+        override fun onReceivedHttpAuthRequest(view: WebView, handler: HttpAuthHandler, host: String, realm: String?) {
+            // A picture from another site must not ask for a password over this one.
+            val address = pending ?: url
+            if (hostOf(address) != host.lowercase().removePrefix("www.")) return handler.cancel()
+            val site = siteOf(address) ?: return handler.cancel()
+            ask(Kind.Login(shortAddress(site), address.startsWith("https:", true), again = loginGiven == site)) { answer ->
+                if (answer == null) handler.cancel() else {
+                    loginGiven = site
+                    handler.proceed(answer.text, answer.password)
+                }
+            }
         }
 
         override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
@@ -323,12 +474,68 @@ class Page(context: Context, val tabId: String, val openerId: String?, private v
             return true
         }
 
+        override fun onJsAlert(view: WebView, address: String, text: String, result: JsResult): Boolean {
+            askScript(address, text, ScriptType.Alert, "") { result.confirm() }
+            return true
+        }
+
+        override fun onJsConfirm(view: WebView, address: String, text: String, result: JsResult): Boolean {
+            askScript(address, text, ScriptType.Confirm, "") { if (it != null) result.confirm() else result.cancel() }
+            return true
+        }
+
+        override fun onJsPrompt(view: WebView, address: String, text: String, default: String?, result: JsPromptResult): Boolean {
+            askScript(address, text, ScriptType.Prompt, default.orEmpty()) { if (it != null) result.confirm(it.text) else result.cancel() }
+            return true
+        }
+
+        override fun onJsBeforeUnload(view: WebView, address: String, text: String, result: JsResult): Boolean {
+            // Not on the screen — nobody to ask, and nothing should hold the page.
+            if (!Browser.isShown(this@Page)) result.confirm()
+            else ask(Kind.Leave) { if (it != null) result.confirm() else { result.cancel(); finishLoading() } }
+            return true
+        }
+
+        override fun onPermissionRequest(request: PermissionRequest) = SiteRequests.camera(this@Page, request)
+
+        override fun onPermissionRequestCanceled(request: PermissionRequest) = Questions.drop(this@Page) { it is Kind.Access && SiteAccess.Location !in it.wanted }
+
+        override fun onGeolocationPermissionsShowPrompt(origin: String, callback: GeolocationPermissions.Callback) =
+            // Not kept by the engine: the answer is ours, in the profile.
+            SiteRequests.ask(this@Page, origin, setOf(SiteAccess.Location)) { callback.invoke(origin, it, false) }
+
+        override fun onGeolocationPermissionsHidePrompt() = Questions.drop(this@Page) { it is Kind.Access && SiteAccess.Location in it.wanted }
+
+        override fun onShowFileChooser(view: WebView, done: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
+            if (Browser.isShown(this@Page)) FileChooser.open(params, done::onReceiveValue) else done.onReceiveValue(null)
+            return true
+        }
+
+        override fun onShowCustomView(view: View, callback: CustomViewCallback) {
+            leaveFullScreen()
+            if (!Browser.isShown(this@Page)) return callback.onCustomViewHidden()
+            val shown = FullScreen(view, callback)
+            fullScreen = shown
+            findOutWide(shown)
+        }
+
+        /** Instead of WebView's own grey picture, stretched over the video. */
+        override fun getDefaultVideoPoster(): Bitmap = EMPTY
+
+        override fun onHideCustomView() { fullScreen = null }
+
         override fun onCloseWindow(window: WebView) = events.onCloseWindow(this@Page)
     }
 
     companion object {
         /** Let go after this many dp — the page is reloaded. */
         const val PULL_DP = 90f
+
+        /** Inside a frame of another site nothing is seen: players there are nearly always wide. */
+        private const val IS_WIDE = "(()=>{let e=document.fullscreenElement;while(e&&e.shadowRoot&&e.shadowRoot.fullscreenElement)e=e.shadowRoot.fullscreenElement;" +
+            "if(!e)return null;if(e.tagName==='IFRAME')return true;const v=e.tagName==='VIDEO'?e:e.querySelector('video');return v?(v.videoWidth?v.videoWidth>v.videoHeight:null):false})()"
+        private val EMPTY by lazy { Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888) }
+        private const val IN_A_ROW_MS = 1_500L
         private val OPENED = setOf("http", "https", "about", "blob", "data", "javascript")
     }
 }

@@ -17,10 +17,13 @@ data class Settings(
     val homeColumns: Int = 4,
     /** The file of the chosen background; null — the standard one. This phone's own. */
     val homeBackground: String? = null,
+    /** Making this browser the default one was already offered; this phone's own. */
+    val defaultBrowserOffered: Boolean = false,
 ) {
     fun toJson(): JSONObject = JSONObject()
         .put("SearchEngine", searchEngine.name).put("ImageSearchEngine", imageSearchEngine.name).putOpt("ErrorReports", errorReports)
         .put("HomeColumns", homeColumns).putOpt("HomeBackground", homeBackground)
+        .put("DefaultBrowserOffered", defaultBrowserOffered)
 
     companion object {
         const val FILE = "settings.json"
@@ -36,6 +39,7 @@ data class Settings(
                 o.opt("ErrorReports") as? Boolean,
                 o.optInt("HomeColumns", d.homeColumns).coerceIn(COLUMNS),
                 o.stringOrNull("HomeBackground")?.takeIf { FolderFiles.isSafePath(it) },
+                o.optBoolean("DefaultBrowserOffered"),
             )
         }
 

@@ -32,8 +32,10 @@ import androidx.compose.ui.zIndex
 /** One line of a menu; [divider] draws the line above it. */
 class MenuAction(val icon: ImageVector, val label: String, val divider: Boolean = false, val onClick: () -> Unit)
 
-/** A bottom menu: what it's for, then its actions; [extra] — a line of another kind under them. */
-class MenuSpec(val title: String, val subtitle: String?, val actions: List<MenuAction>, val extra: (@Composable () -> Unit)? = null)
+/** A bottom menu: what it's for, then its actions; [extra] — a line of another kind under them, [onClosed] — nothing was chosen. */
+class MenuSpec(val title: String, val subtitle: String?, val actions: List<MenuAction>, val onClosed: () -> Unit = {}, val extra: (@Composable () -> Unit)? = null) {
+    internal var chosen = false
+}
 
 /** The menu as a bottom sheet (VideoPlayer_Android ui/Menu.kt); shown while [Ui.menu] is set. */
 @Composable
@@ -71,7 +73,7 @@ fun ContextSheet(menu: MenuSpec, sheet: Modifier = Modifier) {
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .clickable(enabled = Ui.menu === menu) { Ui.menu = null; a.onClick() }
+                        .clickable(enabled = Ui.menu === menu) { menu.chosen = true; Ui.menu = null; a.onClick() }
                         .padding(horizontal = 20.dp, vertical = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {

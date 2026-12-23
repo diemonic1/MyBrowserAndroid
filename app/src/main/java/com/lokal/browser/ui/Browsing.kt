@@ -1,8 +1,11 @@
 package com.lokal.browser.ui
 
 import com.lokal.browser.data.HomeButton
+import com.lokal.browser.data.SiteAccess
 import com.lokal.browser.data.AppData
 import com.lokal.browser.web.Browser
+import com.lokal.browser.web.FileChooser
+import com.lokal.browser.web.SiteRequests
 import com.lokal.browser.web.addressOrSearch
 
 // What the screens do with tabs: the action itself (web/Browser) and where the user gets to.
@@ -27,6 +30,20 @@ fun showTab(id: String) {
     Ui.open(Screen.Page)
 }
 
+/** A link from another app; whatever was open here gives way to it. */
+fun openFromOutside(url: String) {
+    Ui.menu = null
+    Ui.editing = null
+    Ui.button = null
+    Browser.openTab(url)
+    Ui.open(Screen.Page)
+}
+
+fun openInNewTab(url: String) {
+    Browser.openTab(url)
+    Ui.open(Screen.Page)
+}
+
 fun closeTab(id: String) {
     val current = Browser.current?.tabId == id
     Browser.closeTab(id)
@@ -34,7 +51,19 @@ fun closeTab(id: String) {
 }
 
 fun connectBrowser() {
-    Browser.onNotReady = ::notReady
+    Browser.onMessage = ::toast
+    Browser.onPress = ::openPressMenu
+    FileChooser.onChoose = ::openFileSourceMenu
+    SiteRequests.onLocationOff = { toast("На телефоне выключена геолокация") }
+    SiteRequests.onBlockedByAndroid = {
+        toast(
+            when (it) {
+                SiteAccess.Camera -> "Камера для MyBrowser запрещена в настройках телефона"
+                SiteAccess.Microphone -> "Микрофон для MyBrowser запрещён в настройках телефона"
+                SiteAccess.Location -> "Местоположение для MyBrowser запрещено в настройках телефона"
+            },
+        )
+    }
     Browser.onClosedByPage = { opener ->
         if (opener != null) Browser.showTab(opener) else Ui.nav = Ui.nav.withoutPage()
     }

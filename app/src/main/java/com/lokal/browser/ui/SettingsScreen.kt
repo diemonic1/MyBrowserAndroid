@@ -1,24 +1,36 @@
 package com.lokal.browser.ui
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.lokal.browser.BrowserApp
 import com.lokal.browser.data.AppData
+import com.lokal.browser.data.SiteAccess
 import com.lokal.browser.errors.ErrorConsentText
+import com.lokal.browser.web.DefaultBrowser
+import com.lokal.browser.web.shortAddress
 
 /** Settings (docs/PLAN.md, 1.12): the switch of error reports and the version; the rest is stage 7. */
 @Composable
@@ -30,11 +42,47 @@ fun SettingsScreen() {
             Text("Настройки", style = Lk.sansStyle(18.sp, FontWeight.SemiBold, Lk.white))
         }
         Column(Modifier.verticalScroll(rememberScrollState())) {
-            SectionLabel("Отчёты об ошибках")
+            SectionLabel("Браузер по умолчанию")
+            var ours by remember { mutableStateOf(DefaultBrowser.isOurs()) }
+            // It could be changed in the phone's settings meanwhile.
+            LifecycleResumeEffect(Unit) { ours = DefaultBrowser.isOurs(); onPauseOrDispose { } }
+            if (ours) Hint("Ссылки из других программ открываются в MyBrowser") else {
+                Hint("Ссылки из других программ открывает другой браузер")
+                Box(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) { PillButton("Сделать MyBrowser") { DefaultBrowser.ask() } }
+            }
+            SiteAnswersList()
+            SectionLabel("Отчёты об ошибках", Modifier.padding(top = 12.dp))
             SwitchRow("Отправлять анонимные отчёты", AppData.settings.errorReports == true, ::setErrorReports)
             Hint(ErrorConsentText.WHAT)
             SectionLabel("О программе", Modifier.padding(top = 12.dp))
             Hint("MyBrowser $version")
+        }
+    }
+}
+
+/** What sites were allowed and refused; taken off the list — the site asks again. */
+@Composable
+private fun SiteAnswersList() {
+    val sites = AppData.siteAnswers.items
+    SectionLabel("Разрешения сайтов", Modifier.padding(top = 12.dp))
+    if (sites.isEmpty()) Hint("Здесь появятся сайты, которые просили камеру, микрофон или местоположение")
+    Column(Modifier.animateContentSize(Motion.move())) {
+        for ((site, answers) in sites) key(site) {
+            Row(Modifier.fillMaxWidth().appear(1f).padding(start = 16.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(shortAddress(site), style = Lk.sansStyle(15.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    fun names(allowed: Boolean) = answers.filterValues { it == allowed }.keys.joinToString(", ") {
+                        when (it) {
+                            SiteAccess.Camera -> "камера"
+                            SiteAccess.Microphone -> "микрофон"
+                            SiteAccess.Location -> "местоположение"
+                        }
+                    }
+                    val text = listOf("Можно: " to names(true), "Нельзя: " to names(false)).filter { it.second.isNotEmpty() }.joinToString(". ") { it.first + it.second }
+                    Text(text, style = Lk.sansStyle(13.sp, color = Lk.muted))
+                }
+                IconBtn(Lucide.X, { AppData.changeSiteAnswers { it.without(site) } }, Modifier.label("Забыть ответ"), tint = Lk.muted, size = 20.dp)
+            }
         }
     }
 }

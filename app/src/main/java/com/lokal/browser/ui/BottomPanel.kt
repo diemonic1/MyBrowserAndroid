@@ -94,5 +94,8 @@ internal fun Modifier.label(text: String) = semantics { contentDescription = tex
 
 /** The menu "☰": the rest of its items comes with their stages. */
 private fun openMainMenu() {
-    Ui.menu = MenuSpec("Меню", null, listOf(MenuAction(Lucide.Settings, "Настройки") { Ui.open(Screen.Settings) }))
+    Ui.menu = MenuSpec("Меню", null, listOf(
+        MenuAction(Lucide.Download, "Загрузки") { Ui.open(Screen.Downloads) },
+        MenuAction(Lucide.Settings, "Настройки") { Ui.open(Screen.Settings) },
+    ))
 }

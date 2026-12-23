@@ -14,6 +14,9 @@ import com.lokal.browser.data.AppData
 import com.lokal.browser.data.History
 import com.lokal.browser.data.HistoryEntry
 import com.lokal.browser.data.TabState
+import com.lokal.browser.downloads.DataUrl
+import com.lokal.browser.downloads.Downloads
+import com.lokal.browser.downloads.FileNames
 import com.lokal.browser.errors.ErrorReports
 
 /**
@@ -34,12 +37,29 @@ object Browser : Page.Events {
 
     /** The current tab was closed by its page; the argument — the tab to show instead (its opener) or null. */
     var onClosedByPage: (String?) -> Unit = {}
-    var onNotReady: () -> Unit = {}
+    var onPress: (Page.PressTarget) -> Unit = {}
+    /** Something to tell the user in passing. */
+    var onMessage: (String) -> Unit = {}
 
     private var started = false
     private var onScreen = false
 
-    fun attach(activity: Activity) { context.baseContext = activity }
+    fun attach(activity: Activity) {
+        val another = context.baseContext !== activity
+        context.baseContext = activity
+        // The engine keeps the activity it was created in, and with another one password managers don't work in it.
+        // Unless the page waits for a file chosen in another window.
+        if (another && pages.isNotEmpty() && !SystemAsk.waiting) {
+            val shown = current?.tabId
+            pages.values.toList().forEach(::unload)
+            current = null
+            shown?.let(::showTab)
+        }
+    }
+
+    /** The user sees this very page. */
+    fun isShown(page: Page) = onScreen && current === page
+
     fun detach(activity: Activity) { if (context.baseContext === activity) context.baseContext = BrowserApp.instance }
 
     fun openTab(url: String) {
@@ -97,7 +117,11 @@ object Browser : Page.Events {
 
     /** The page is seen (its screen is open). */
     fun setOnScreen(value: Boolean) {
-        if (!value) snapshot()
+        if (!value) {
+            snapshot()
+            current?.leaveFullScreen()
+            current?.let { Questions.drop(it) }
+        }
         onScreen = value
         updateActive()
     }
@@ -145,6 +169,8 @@ object Browser : Page.Events {
         val old = current
         if (old !== page) {
             snapshot()
+            old?.leaveFullScreen()
+            old?.let { Questions.drop(it) }
             old?.web?.onPause()
             old?.let(::saveState)
             current = page
@@ -171,6 +197,7 @@ object Browser : Page.Events {
     }
 
     private fun destroy(page: Page) {
+        page.close()
         val web = page.web
         (web.parent as? ViewGroup)?.removeView(web)
         // Not inside a call from this very WebView.
@@ -200,11 +227,44 @@ object Browser : Page.Events {
         if (shown) onClosedByPage(opener)
     }
 
-    override fun onDownload(page: Page) {
-        onNotReady()
-        // A window opened only for the file.
-        if (page.isBlank && page.openerId != null) onCloseWindow(page)
+    override fun onDownload(page: Page, file: Page.OfferedFile) {
+        // The page may have been opened only for the file by another one.
+        val opener = page.openerId?.let(pages::get)
+        if (!page.offersRefused && opener?.offersRefused != true) offer(listOfNotNull(page, opener), file)
+        if (page.isBlank && page.openerId != null) page.web.post { onCloseWindow(page) }
     }
+
+    /** [from] — the page and the one that opened it. */
+    private fun offer(from: List<Page>, file: Page.OfferedFile) {
+        val address = from.first().url.takeIf(::isWebUrl) ?: from.last().url
+        val given = from.firstNotNullOfOrNull { it.files.nameOf(file.url) }
+        fun offer(mime: String, size: Long?, source: Downloads.Source = Downloads.Source.Web) = Downloads.offer(
+            Downloads.Offer(file.url, address, FileNames.guess(file.url, file.disposition, given, mime, Downloads::extensionOf), mime, size, source),
+        )
+        when (file.url.substringBefore(':').lowercase()) {
+            "data" -> DataUrl.parse(file.url)?.let { offer(it.mime, it.bytes.size.toLong(), Downloads.Source.Bytes(it.bytes)) } ?: onMessage("Не получилось скачать файл")
+            "blob" -> findBlob(from, file.url) { blob ->
+                if (blob != null) offer(blob.mime, blob.size, Downloads.Source.Page(blob))
+                else onMessage(if (PageFiles.isSupported) "Страница уже удалила этот файл" else "Обновите Android System WebView, чтобы скачивать такие файлы")
+            }
+            else -> offer(file.mime, file.size)
+        }
+    }
+
+    private fun findBlob(from: List<Page>, url: String, done: (PageFiles.Blob?) -> Unit) {
+        val page = from.firstOrNull() ?: return done(null)
+        page.files.find(url) { if (it != null) done(it) else findBlob(from.drop(1), url, done) }
+    }
+
+    /** The user refused the offered files. */
+    fun refuseOffers() {
+        pages.values.forEach { it.offersRefused = true }
+        Downloads.answerOffers(false)
+    }
+
+    override fun onPress(page: Page, target: Page.PressTarget) { if (isShown(page)) onPress(target) }
+
+    override fun onNoApp() = onMessage("На телефоне нет программы для такой ссылки")
 
     override fun onIcon(page: Page, icon: Bitmap) = SiteIcons.fromPage(page.url, icon)
 

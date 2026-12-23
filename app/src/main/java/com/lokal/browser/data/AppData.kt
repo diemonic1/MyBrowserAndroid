@@ -22,6 +22,8 @@ object AppData {
     private lateinit var tabsSave: DelayedSave
     private lateinit var historySave: DelayedSave
     private lateinit var homeSave: DelayedSave
+    private lateinit var siteAnswersSave: DelayedSave
+    private lateinit var downloadsSave: DelayedSave
     /** One thread for all delayed writes, so that they never overtake each other. */
     private val writer: ScheduledExecutorService = Executors.newSingleThreadScheduledExecutor { Thread(it, "app-data") }
     private val tabStates = ConcurrentHashMap<String, ByteArray>()
@@ -46,6 +48,14 @@ object AppData {
     /** Site buttons of the main screen. */
     var home by mutableStateOf(emptyList<HomeButton>())
         private set
+
+    /** What sites were allowed and refused. */
+    var siteAnswers by mutableStateOf(SiteAnswers())
+        private set
+    /** Newest first. How far the running ones are — `downloads/Downloads`. */
+    var downloads by mutableStateOf(emptyList<Download>())
+        private set
+
     /** Files common for all profiles. */
     val common: ProfileFiles get() = FolderFiles(root)
 
@@ -78,6 +88,12 @@ object AppData {
         homeSave = DelayedSave(homeStore, 1_000, writer)
         tabsSave = DelayedSave(tabsStore, 1_000, writer)
         historySave = DelayedSave(historyStore, 10_000, writer)
+        val answersStore = JsonStore(files, SiteAnswers.FILE)
+        siteAnswers = SiteAnswers.fromJson(answersStore.read())
+        siteAnswersSave = DelayedSave(answersStore, 100, writer)
+        val downloadsStore = JsonStore(files, Download.FILE)
+        downloads = Download.listFromJson(downloadsStore.read())
+        downloadsSave = DelayedSave(downloadsStore, 100, writer)
         val known = tabs.items.map { it.id }.toSet()
         // Closed just before the app was.
         writer.execute { for (folder in listOf(TAB_STATES, TAB_SHOTS)) files.list(folder.trimEnd('/')).filter { it.removePrefix(folder) !in known }.forEach(files::delete) }
@@ -128,6 +144,20 @@ object AppData {
         historySave.put { History.toJson(new) }
     }
 
+    fun changeSiteAnswers(update: (SiteAnswers) -> SiteAnswers) {
+        val new = update(siteAnswers)
+        if (new == siteAnswers) return
+        siteAnswers = new
+        siteAnswersSave.put(new::toJson)
+    }
+
+    fun changeDownloads(update: (List<Download>) -> List<Download>) {
+        val new = update(downloads)
+        if (new == downloads) return
+        downloads = new
+        downloadsSave.put { Download.listToJson(new) }
+    }
+
     /** The WebView's own "back" list of a tab: lets an unloaded tab come back as it was. */
     fun saveTabState(id: String, state: ByteArray) {
         if (tabs.items.none { it.id == id }) return
@@ -140,7 +170,7 @@ object AppData {
 
     /** The app goes to the background and may be killed there: write what waits. */
     fun flush() {
-        for (save in listOf(tabsSave, historySave, homeSave)) {
+        for (save in listOf(tabsSave, historySave, homeSave, siteAnswersSave, downloadsSave)) {
             try {
                 save.flush()
             } catch (e: IOException) {

@@ -18,7 +18,7 @@ object ErrorText {
         // IPv6: at least three groups, so that times (12:30) stay.
         Regex("$I(?:[0-9a-f]{0,4}:){3,7}[0-9a-f]{0,4}(?![\\p{L}\\d:])", RegexOption.IGNORE_CASE) to "<ip>",
         // The name of a site or a file; native libraries are needed to make sense of the error.
-        Regex("$I(?:[\\p{L}\\d_-]+\\.)+(?!so(?![\\p{L}\\d]))\\p{Ll}{2,}(?::\\d+)?(?:/[^\\s]*)?(?![\\p{L}\\d.])") to "<имя>",
+        Regex("$I(?:[\\p{L}\\d_-]+\\.){1,60}(?!so(?![\\p{L}\\d]))\\p{Ll}{2,}(?::\\d+)?(?:/[^\\s]*)?(?![\\p{L}\\d.])") to "<имя>",
     )
 
     /** [names] — words to remove as they are (the phone's name). */

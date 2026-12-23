@@ -53,3 +53,23 @@ fun searchUrl(engine: SearchEngine, text: String): String =
     (if (engine == SearchEngine.Yandex) "https://yandex.ru/search/?text=" else "https://www.google.com/search?q=") + encode(text.trim())
 
 internal fun encode(text: String): String = URLEncoder.encode(text, "UTF-8").replace("+", "%20")
+
+/** `https://site:port` — whose answers and permissions these are; null — not a site. */
+fun siteOf(url: String): String? =
+    Regex("^(https?)://(?:[^/?#@]*@)?([^/?#@]+)", RegexOption.IGNORE_CASE).find(url)?.let { m ->
+        val scheme = m.groupValues[1].lowercase()
+        val host = m.groupValues[2].lowercase()
+        "$scheme://" + host.removeSuffix(if (scheme == "https") ":443" else ":80")
+    }
+
+/** What [target] learns about the page a link to it was on — as browsers do by default. */
+fun refererFor(page: String, target: String): String? {
+    val from = siteOf(page) ?: return null
+    if (from.startsWith("https:") && !target.startsWith("https:", true)) return null
+    if (from != siteOf(target)) return "$from/"
+    return page.substringBefore('#').replace(Regex("^(https?://)[^/?#@]*@", RegexOption.IGNORE_CASE), "$1")
+}
+
+/** Search by a picture that has an address (PC MainWindow.ImageSearch.cs). */
+fun imageSearchUrl(engine: SearchEngine, image: String): String =
+    (if (engine == SearchEngine.Yandex) "https://yandex.ru/images/search?rpt=imageview&url=" else "https://lens.google.com/uploadbyurl?url=") + encode(image)

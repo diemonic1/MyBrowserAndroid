@@ -1,0 +1,254 @@
+package com.lokal.browser.downloads
+
+import android.Manifest
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.webkit.CookieManager
+import android.webkit.MimeTypeMap
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.lokal.browser.BrowserApp
+import com.lokal.browser.data.AppData
+import com.lokal.browser.data.Download
+import com.lokal.browser.data.HistoryEntry
+import com.lokal.browser.errors.ErrorReports
+import com.lokal.browser.web.AppLinks
+import com.lokal.browser.web.BrowserIdentity
+import com.lokal.browser.web.PageFiles
+import com.lokal.browser.web.SystemAsk
+import com.lokal.browser.web.refererFor
+import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executors
+
+/**
+ * Downloads (docs/agents/DOWNLOADS.md): a site offers a file → the user agrees → it goes into the common "Downloads"
+ * folder, three at a time, while [DownloadService] keeps the app awake. Main thread only, the work itself is on others.
+ */
+object Downloads {
+    sealed interface Source {
+        data object Web : Source
+        class Bytes(val bytes: ByteArray) : Source
+        class Page(val blob: PageFiles.Blob) : Source
+    }
+
+    /** A file the page wants to give. [name] null — known only from the server's answer. */
+    class Offer(val url: String, val page: String, val name: String?, val mime: String, val size: Long?, val source: Source = Source.Web)
+
+    data class Progress(val got: Long, val size: Long?, val speed: Long)
+
+    /** Waiting for the user's yes. */
+    var offers by mutableStateOf(emptyList<Offer>())
+        private set
+    val progress = mutableStateMapOf<String, Progress>()
+
+    private val workers = Executors.newFixedThreadPool(3) { Thread(it, "download") }
+    private val aside = Executors.newSingleThreadExecutor { Thread(it, "download-aside") }
+    private val running = ConcurrentHashMap<String, Job>()
+    private val main = Handler(Looper.getMainLooper())
+    private val app get() = BrowserApp.instance
+
+    /** At the start of the app: what was going on then is over, half-files are deleted. */
+    fun afterStart() {
+        val halves = AppData.downloads.filter { it.active }.mapNotNull { it.file }
+        AppData.changeDownloads(Download::afterRestart)
+        if (halves.isNotEmpty()) aside.execute { halves.forEach { SavedFile.delete(app, Uri.parse(it)) } }
+    }
+
+    fun extensionOf(mime: String): String? = MimeTypeMap.getSingleton().getExtensionFromMimeType(mime)
+
+    fun offer(offer: Offer) { offers = offers + offer }
+
+    fun answerOffers(agree: Boolean) {
+        val all = offers
+        offers = emptyList()
+        if (agree) start(all) else all.forEach { (it.source as? Source.Page)?.blob?.close() }
+    }
+
+    fun start(all: List<Offer>) {
+        val permission = when {
+            Build.VERSION.SDK_INT >= 33 -> Manifest.permission.POST_NOTIFICATIONS
+            Build.VERSION.SDK_INT < 29 -> Manifest.permission.WRITE_EXTERNAL_STORAGE
+            else -> return all.forEach(::begin)
+        }
+        // Without notifications files are downloaded all the same.
+        SystemAsk.permission(permission) { all.forEach(::begin) }
+    }
+
+    private fun begin(offer: Offer) {
+        val scheme = offer.url.substringBefore(':')
+        val name = offer.name ?: FileNames.guess(offer.url, null, null, offer.mime, ::extensionOf)
+        val new = Download(
+            HistoryEntry.newId(), name, if (offer.source == Source.Web) offer.url else "$scheme:", offer.page, offer.mime,
+            Download.State.Waiting, System.currentTimeMillis(), offer.size,
+        )
+        AppData.changeDownloads { listOf(new) + it }
+        run(new, offer.source, nameKnown = offer.name != null)
+    }
+
+    fun retry(id: String) {
+        val old = AppData.downloads.firstOrNull { it.id == id && it.canRetry } ?: return
+        change(id) { it.copy(state = Download.State.Waiting, error = null, file = null) }
+        run(old, Source.Web, nameKnown = true)
+    }
+
+    private fun run(item: Download, source: Source, nameKnown: Boolean) {
+        val job = Job(item, source, nameKnown, CookieManager.getInstance())
+        running[item.id] = job
+        workers.execute(job)
+        DownloadService.start(app)
+    }
+
+    fun cancel(id: String) = stop(id) { it.copy(state = Download.State.Cancelled, file = null) }
+
+    fun cancelAll() = AppData.downloads.filter { it.active }.forEach { cancel(it.id) }
+
+    /** Android doesn't let the service work any longer. */
+    fun stopBySystem() = AppData.downloads.filter { it.active }.forEach { d ->
+        stop(d.id) { it.copy(state = Download.State.Failed, error = "Android остановил долгую загрузку", file = null) }
+    }
+
+    private fun stop(id: String, result: (Download) -> Download) {
+        val job = running.remove(id) ?: return
+        job.cancelled = true
+        aside.execute { job.http?.disconnect() }
+        change(id, result)
+        progress.remove(id)
+    }
+
+    /** Off the list; the file stays. */
+    fun forget(id: String) = AppData.changeDownloads { all -> all.filter { it.id != id || it.active } }
+
+    fun forgetAll() = AppData.changeDownloads { all -> all.filter { it.active } }
+
+    /** False — the file isn't there any more or there is nothing to open it with. */
+    fun open(item: Download): OpenResult {
+        val uri = item.file?.let(Uri::parse) ?: return OpenResult.Gone
+        if (!SavedFile.exists(app, uri)) return OpenResult.Gone
+        val mime = SavedFile.mimeOf(item.name) ?: item.mime.ifEmpty { "*/*" }
+        if (mime == "application/vnd.android.package-archive") return OpenResult.Program
+        val intent = Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        return if (AppLinks.open(app, intent)) OpenResult.Opened else OpenResult.NoApp
+    }
+
+    enum class OpenResult { Opened, Gone, NoApp, Program }
+
+    private fun change(id: String, update: (Download) -> Download) =
+        AppData.changeDownloads { all -> all.map { if (it.id == id) update(it) else it } }
+
+    private class Job(private val item: Download, private val source: Source, private val nameKnown: Boolean, private val cookies: CookieManager) : Runnable {
+        @Volatile var cancelled = false
+        @Volatile var http: HttpDownload? = null
+        private var file: SavedFile? = null
+        private var shownAt = 0L
+        private var shownGot = 0L
+        private var speed = 0L
+        private var got = 0L
+
+        override fun run() {
+            if (cancelled) return finishSource()
+            tell { it.copy(state = Download.State.Running) }
+            try {
+                when (source) {
+                    Source.Web -> web()
+                    is Source.Bytes -> create(item.name).write(source.bytes, source.bytes.size).also { got = source.bytes.size.toLong() }
+                    is Source.Page -> page(source.blob)
+                }
+                if (cancelled) throw Cancelled()
+                val name = file!!.finish()
+                val done = file
+                file = null
+                tell(last = true, late = { done?.discard() }) { it.copy(state = Download.State.Done, name = name ?: it.name, size = got, file = done?.uri?.toString()) }
+            } catch (e: Exception) {
+                file?.discard()
+                if (e is Cancelled) return
+                // Not the network's or the phone's fault, but ours.
+                if (e !is IOException) ErrorReports.report(e, unhandled = false)
+                tell(last = true) { it.copy(state = Download.State.Failed, error = HttpDownload.errorText(e), file = null) }
+            } finally {
+                finishSource()
+            }
+        }
+
+        private fun finishSource() { (source as? Source.Page)?.blob?.close() }
+
+        private fun create(name: String): SavedFile = SavedFile.create(app, name, item.mime).also { f ->
+            file = f
+            tell { it.copy(name = name, file = f.uri.toString()) }
+        }
+
+        private fun web() {
+            val jar = object : HttpDownload.Cookies {
+                override fun get(url: String): String? = cookies.getCookie(url)
+                override fun set(url: String, cookie: String) = cookies.setCookie(url, cookie)
+            }
+            val load = HttpDownload(item.url, BrowserIdentity.userAgent, { refererFor(item.page, it) }, jar, { cancelled })
+            http = load
+            load.run({ head ->
+                create(if (nameKnown) item.name else FileNames.guess(head.url, head.disposition, null, head.mime, ::extensionOf))
+            }, ::show)
+        }
+
+        private fun page(blob: PageFiles.Blob) {
+            val sink = create(item.name)
+            while (got < blob.size) {
+                if (cancelled) throw Cancelled()
+                val part = blob.read(got)?.takeIf { it.isNotEmpty() } ?: throw IOException("The page is gone")
+                sink.write(part, part.size)
+                show(got + part.size, blob.size)
+            }
+        }
+
+        private fun show(now: Long, size: Long?) {
+            got = now
+            val time = SystemClock.elapsedRealtime()
+            if (time - shownAt < 300 && now > 0) return
+            if (shownAt > 0 && now >= shownGot) {
+                val fresh = (now - shownGot) * 1000 / (time - shownAt).coerceAtLeast(1)
+                speed = if (speed == 0L) fresh else (speed * 3 + fresh) / 4
+            }
+            shownAt = time
+            shownGot = now
+            val shown = Progress(now, size, speed)
+            main.post { if (!cancelled) progress[item.id] = shown }
+        }
+
+        /** [late] — the user cancelled it a moment before. */
+        private fun tell(last: Boolean = false, late: () -> Unit = {}, update: (Download) -> Download) {
+            main.post {
+                if (cancelled) return@post aside.execute(late)
+                if (last) {
+                    running.remove(item.id)
+                    progress.remove(item.id)
+                }
+                change(item.id, update)
+            }
+        }
+    }
+}
+
+/** "3,4 МБ" */
+fun sizeText(bytes: Long): String = when {
+    bytes < 1024 -> "$bytes Б"
+    bytes < 1024 * 1024 -> "${bytes / 1024} КБ"
+    bytes < 1024L * 1024 * 1024 -> "%.1f МБ".format(RU, bytes / 1048576.0)
+    else -> "%.2f ГБ".format(RU, bytes / 1073741824.0)
+}
+
+fun progressText(p: Downloads.Progress): String =
+    (if (p.size != null) "${sizeText(p.got)} из ${sizeText(p.size)}" else sizeText(p.got)) + if (p.speed > 0) " · ${sizeText(p.speed)}/с" else ""
+
+/** All running downloads as one, 0–100; null — not known. */
+fun overallPercent(all: List<Downloads.Progress>, waiting: Int): Int? {
+    if (all.isEmpty() || waiting > 0 || all.any { it.size == null }) return null
+    val size = all.sumOf { it.size!! }
+    return if (size <= 0) null else (all.sumOf { it.got } * 100 / size).toInt().coerceIn(0, 100)
+}
+
+private val RU = java.util.Locale("ru")

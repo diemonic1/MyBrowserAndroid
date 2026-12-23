@@ -16,6 +16,8 @@ class BrowserWebView(context: Context) : WebView(context) {
     /** How far the finger has pulled the page down, in dp; [released] — let go. A cancelled pull is 0 and released. */
     var onPull: (dp: Float, released: Boolean) -> Unit = { _, _ -> }
 
+    var onTouched: () -> Unit = {}
+
     /** The panel lies over the page; sites that know about safe areas keep their bottom bars above it. */
     var bottomInset = 0
         set(value) {
@@ -68,7 +70,7 @@ class BrowserWebView(context: Context) : WebView(context) {
         touchY = event.y
         touching = event.actionMasked != MotionEvent.ACTION_UP && event.actionMasked != MotionEvent.ACTION_CANCEL
         when (event.actionMasked) {
-            MotionEvent.ACTION_DOWN -> { pullOff = false; pullFrom = null }
+            MotionEvent.ACTION_DOWN -> { pullOff = false; pullFrom = null; onTouched() }
             MotionEvent.ACTION_POINTER_DOWN -> endPull(false)
             MotionEvent.ACTION_MOVE -> pullFrom?.let { onPull(((event.y - it) / resources.displayMetrics.density).coerceAtLeast(0f), false) }
             MotionEvent.ACTION_UP -> endPull(true)

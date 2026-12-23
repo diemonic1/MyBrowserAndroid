@@ -30,7 +30,7 @@ fun App() {
     Ui.menu?.let { menu = it }
     Ui.editing?.let { editing = it }
 
-    val over = Ui.menu != null || Ui.editing != null
+    val over = Ui.menu != null || Ui.editing != null || Browser.current?.fullScreen != null
     LaunchedEffect(over) {
         // Until what lay over the page has gone.
         if (!over) delay(Motion.MOVE + 50L)
@@ -49,6 +49,7 @@ fun App() {
                 Screen.Tabs -> TabsScreen()
                 Screen.Settings -> SettingsScreen()
                 Screen.EditButtons -> EditButtonsScreen()
+                Screen.Downloads -> DownloadsScreen()
             }
         }
         AnimatedVisibility(Ui.editing != null, enter = Motion.riseIn, exit = Motion.riseOut) { AddressEditor(editing, active = Ui.editing != null) }
@@ -57,6 +58,10 @@ fun App() {
         }
         BackHandler(enabled = Ui.menu != null) { Ui.menu = null }
         Ui.button?.let { ButtonDialog(it) }
+        FullScreenView()
+        PageQuestions()
+        DownloadQuestion()
         ErrorConsent()
+        DefaultBrowserQuestion()
     }
 }

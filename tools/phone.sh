@@ -1,5 +1,5 @@
 # Проверка на телефоне по adb. Из корня проекта, в Git Bash:  . tools/phone.sh
-# Нажатия идут, только если на экране наш браузер. Снимки и записи — в .cache/phone (в git не попадают).
+# Нажатия и снимки — только если на экране наш браузер (в системных окнах видны личные файлы). Снимки и записи — в .cache/phone (в git не попадают).
 export MSYS_NO_PATHCONV=1
 PKG=com.lokal.browser
 P=.cache/phone; mkdir -p $P
@@ -17,7 +17,7 @@ hold(){ inp swipe $1 $2 $1 $2 700; sleep 0.8; }
 back(){ inp keyevent 4; sleep 0.8; }
 start(){ adb shell am start -n $PKG/.MainActivity >/dev/null; sleep ${1:-2}; }
 stop(){ adb shell am force-stop $PKG; }
-shot(){ adb shell screencap -p /sdcard/Download/mbprobe.png; adb pull /sdcard/Download/mbprobe.png $P/$1.png >/dev/null 2>&1; adb shell rm /sdcard/Download/mbprobe.png; }
+shot(){ rm -f $P/$1.png; ours || return 1; adb shell screencap -p /sdcard/Download/mbprobe.png; adb pull /sdcard/Download/mbprobe.png $P/$1.png >/dev/null 2>&1; adb shell rm /sdcard/Download/mbprobe.png; }
 sheet(){ local o=$1; shift; python - $P $o "$@" <<'P'
 import sys
 from PIL import Image

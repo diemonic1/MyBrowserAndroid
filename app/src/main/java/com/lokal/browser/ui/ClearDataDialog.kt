@@ -31,7 +31,8 @@ fun ClearDataDialog(onClose: () -> Unit) {
     var history by rememberSaveable { mutableStateOf(false) }
     var sites by rememberSaveable { mutableStateOf(false) }
     var cache by rememberSaveable { mutableStateOf(false) }
-    ConfirmDialog("Что удалить?", onDismiss = onClose) {
+    // Only of the open profile.
+    ConfirmDialog(if (AppData.profiles.items.size > 1) "Что удалить из «${AppData.profile.name}»?" else "Что удалить?", onDismiss = onClose) {
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
             CheckRow("Историю", "Все открытые страницы. Закладки и загрузки останутся", history) { history = it }
             CheckRow("Данные сайтов", "Cookie и всё, что сайты хранят на телефоне. На всех сайтах придётся войти заново", sites) { sites = it }

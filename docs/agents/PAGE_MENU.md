@@ -31,7 +31,7 @@
 `openVoiceSearch` → системное окно (`ACTION_RECOGNIZE_SPEECH`), разрешение на микрофон нам не нужно. Нет службы — `SystemAsk.open(onNoApp)`.
 
 ## Очистка (`web/SiteData.kt`, `ui/ClearDataDialog.kt`)
-- `SiteData.clear(web, …)` чистит профиль, которому принадлежит `web`. После очистки данных сайтов страницы загружаются заново (`Browser.openAnew`).
+- `SiteData.clear(web, …)` чистит профиль, которому принадлежит `web`. Из настроек — открытый профиль, его имя в заголовке окна. После очистки данных сайтов страницы загружаются заново (`Browser.openAnew`).
 - **На телефоне пользователя настоящую очистку не запускать:** там его входы, копии cookies нет. Проверка на отдельном профиле —
   `am start -n com.lokal.browser/.TestSiteDataActivity`, после — перезапуск и `--ez delete true`.
 

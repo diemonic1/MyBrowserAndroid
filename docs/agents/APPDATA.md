@@ -6,7 +6,7 @@
 | Файл | Что | Код |
 |---|---|---|
 | `settings.json` | настройки, общие для профилей; имена и значения — как в `UiSettings` ПК | `data/Settings.kt` |
-| `profiles.json` | список профилей; `default` есть всегда, первый, без пароля | `data/Profiles.kt` |
+| `profiles.json` | список профилей; `default` есть всегда, первый, без пароля. `Last` — открыть при запуске, `Deleted` — удалить профили WebView | `data/Profiles.kt` |
 | `profiles/<id>/tabs.json` | открытые вкладки; `Desktop` — версия для ПК, только этот телефон | `data/Tabs.kt` |
 | `profiles/<id>/bookmarks.json` | закладки: записи `bm/` и порядок `bmo/` раздельно, как в `SYNC.md` | `data/Bookmarks.kt`, `BOOKMARKS.md` |
 | `profiles/<id>/history.json` | история, до 5000, новые первыми | `data/History.kt` |
@@ -16,13 +16,15 @@
 | `profiles/<id>/site-access.json` | ответы сайтам: камера, микрофон, место | `data/SiteAnswers.kt` |
 | `profiles/<id>/downloads.json` | список загрузок, до 500 (сами файлы — в общей папке «Загрузки») | `data/Download.kt` |
 | `profiles/<id>/tab-icons/`, `icon-misses.json` | значки сайтов; у кого не нашлось | `web/SiteIcons.kt` |
+| `profiles/<id>/avatar.png` | аватарка, 128×128, открыта всегда | `ui/Avatars.kt` |
+| `profiles/<id>/data.vault` | профиль с паролем: всё, что выше, кроме аватарки, одним зашифрованным файлом | `PROFILES.md` |
 | `background-<время>.webp` | свой фон главного экрана (имя — в `settings.json`) | `ui/Backgrounds.kt` |
 
 Вне `data/`: `files/error-reports/` — неотправленные отчёты об ошибках (`ERRORS.md`).
 
 ## Правила
-- Читать и писать только через `JsonStore` поверх `ProfileFiles`. Профиль с паролем (этап 8) — другая реализация
-  `ProfileFiles`, код выше неё не меняется.
+- Читать и писать только через `JsonStore` поверх `ProfileFiles`. Профиль с паролем — другая реализация
+  `ProfileFiles` (`VaultFiles`), код выше неё не меняется.
 - Запись атомарная: `<имя>.tmp` → переименование. Файл испорчен или новее нас → копия `<имя>.broken-<время>`, начинаем с пустого.
 - Поменялся формат — поднять `version` у `JsonStore` и дописать `migrate`.
 - Id профиля и пути файлов могут прийти из облака: проверки — `ProfileInfo.isValidId`, `FolderFiles.isSafePath`.

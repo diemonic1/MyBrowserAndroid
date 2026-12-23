@@ -33,6 +33,9 @@ object Ui {
     /** The open bottom menu. */
     var menu by mutableStateOf<MenuSpec?>(null)
 
+    /** The address field being typed in; the value — the text to start with. Null — closed. */
+    var editing by mutableStateOf<String?>(null)
+
     fun open(screen: Screen) { nav = nav.open(screen) }
     fun back() { nav.back()?.let { nav = it } }
 }

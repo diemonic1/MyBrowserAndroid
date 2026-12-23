@@ -1,81 +1,171 @@
 package com.lokal.browser.ui
 
-import android.annotation.SuppressLint
-import android.content.Context
-import android.webkit.WebResourceRequest
-import android.webkit.WebView
-import android.webkit.WebViewClient
+import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
-import com.lokal.browser.data.AppData
-import com.lokal.browser.data.TabState
-import com.lokal.browser.data.Tabs
-import com.lokal.browser.web.BrowserIdentity
+import com.lokal.browser.web.Browser
+import com.lokal.browser.web.Page
+import com.lokal.browser.web.PageError
 import com.lokal.browser.web.shortAddress
+import kotlinx.coroutines.delay
 
-private const val START_URL = "https://www.google.com/"
-private const val ONLY_TAB = "stub"
-
-/** Until stage 2 there is one tab and it opens Google. */
-fun openStartPage() {
-    if (AppData.tabs.items.isEmpty()) AppData.changeTabs { Tabs(listOf(TabState(ONLY_TAB, START_URL, "Google")), ONLY_TAB) }
-    Ui.open(Screen.Page)
-}
-
-/** A page with the panel under it. Real tabs, the address field and the hiding panel are stage 2. */
+/**
+ * A page with the panel over its bottom (docs/PLAN.md, 1.4; why over — docs/agents/WEBVIEW.md). Stays in the composition
+ * under the other screens, [visible] — it is the one the user sees.
+ */
 @Composable
-fun PageScreen(visible: Boolean) {
-    var webView by remember { mutableStateOf<WebView?>(null) }
-    var canGoBack by remember { mutableStateOf(false) }
-    val tab = AppData.tabs.items.firstOrNull() ?: return
+fun PageScreen(page: Page, visible: Boolean) {
+    val density = LocalDensity.current
+    var fullHeight by remember { mutableIntStateOf(0) }
+    var panelHeight by remember { mutableIntStateOf(0) }
+    val keyboard = WindowInsets.ime.getBottom(density) > 0
 
     // First through the page's history, then to the main screen; the tab stays.
-    BackHandler(enabled = visible && canGoBack) { webView?.goBack() }
+    BackHandler(enabled = visible && page.hasBack) { page.back() }
 
-    Column(Modifier.fillMaxSize().background(Lk.bg).statusBarsPadding().imePadding()) {
-        AndroidView(
-            modifier = Modifier.fillMaxWidth().weight(1f),
-            factory = { context ->
-                createWebView(context) { view ->
-                    canGoBack = view.canGoBack()
-                    val url = view.url ?: return@createWebView
-                    AppData.changeTabs { t -> t.copy(items = t.items.map { it.copy(url = url, title = view.title.orEmpty()) }) }
-                }.also {
-                    webView = it
-                    it.loadUrl(tab.url)
-                }
-            },
-            onRelease = { it.destroy() },
-        )
+    DisposableEffect(visible) {
+        Browser.setOnScreen(visible)
+        onDispose { Browser.setOnScreen(false) }
+    }
+    LaunchedEffect(page, visible) {
+        while (visible) {
+            page.checkHeight(fullHeight)
+            delay(400)
+        }
+    }
+
+    Box(
+        Modifier.fillMaxSize().background(Lk.bg)
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)).clipToBounds(),
+    ) {
+        Box(Modifier.fillMaxSize().onSizeChanged { fullHeight = it.height }) {
+            val short = page.shortened && !keyboard
+            AndroidView(
+                modifier = Modifier.fillMaxSize().padding(bottom = if (short) with(density) { panelHeight.toDp() } else 0.dp),
+                factory = { FrameLayout(it) },
+                update = { frame ->
+                    val web = page.web
+                    if (web.parent !== frame) {
+                        frame.removeAllViews()
+                        (web.parent as? ViewGroup)?.removeView(web)
+                        frame.addView(web, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+                    }
+                    web.bottomInset = if (short) 0 else panelHeight
+                    // Hidden, not gone: it keeps its size.
+                    frame.visibility = if (visible) View.VISIBLE else View.INVISIBLE
+                },
+                onRelease = { it.removeAllViews() },
+            )
+        }
+        if (!visible) return@Box
+        page.error?.let { ErrorPage(page, it, with(density) { panelHeight.toDp() }) }
+        ProgressLine(page)
+        PullIcon(page)
+
+        val hidden by animateFloatAsState(if (page.panelShown && !keyboard) 0f else 1f, tween(200), label = "panel")
         BottomPanel(
-            address = shortAddress(tab.url), leftIcon = Lucide.RefreshCw, leftLabel = "Обновить",
-            onLeft = { webView?.reload() }, onField = ::notReady,
+            address = page.address.takeIf { it.isNotEmpty() && it != "about:blank" }?.let(::shortAddress),
+            leftIcon = if (page.loading) Lucide.X else Lucide.RefreshCw, leftLabel = if (page.loading) "Остановить" else "Обновить",
+            onLeft = { if (page.loading) page.stop() else page.reload() },
+            onField = { Ui.editing = page.address.takeIf { it != "about:blank" }.orEmpty() },
+            modifier = Modifier.align(Alignment.BottomCenter).onSizeChanged { panelHeight = it.height }
+                .graphicsLayer { translationY = hidden * size.height }.background(Lk.bg),
         )
     }
 }
 
-@SuppressLint("SetJavaScriptEnabled")
-private fun createWebView(context: Context, onHistoryChanged: (WebView) -> Unit) = WebView(context).apply {
-    settings.javaScriptEnabled = true
-    settings.domStorageEnabled = true
-    BrowserIdentity.apply(this)
-    webViewClient = object : WebViewClient() {
-        // Web links open here; intent://, market:// and the like are ignored: WebView can't open them.
-        override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
-            request.url.scheme !in setOf("http", "https")
+@Composable
+private fun BoxScope.ProgressLine(page: Page) {
+    if (!page.loading) return
+    val part by animateFloatAsState((page.progress / 100f).coerceAtLeast(0.05f), label = "progress")
+    Box(Modifier.align(Alignment.TopStart).fillMaxWidth(part).height(2.dp).background(Lk.accent))
+}
 
-        override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) = onHistoryChanged(view)
+/** Comes from above after the finger, turns until the page is loaded. */
+@Composable
+private fun BoxScope.PullIcon(page: Page) {
+    if (page.pull <= 0f && !page.refreshing) return
+    val part = if (page.refreshing) 1f else (page.pull / Page.PULL_DP).coerceAtMost(1.3f)
+    val turn by rememberInfiniteTransition(label = "turn").animateFloat(0f, 360f, infiniteRepeatable(tween(800, easing = LinearEasing)), label = "turn")
+    Box(
+        Modifier.align(Alignment.TopCenter).padding(top = 14.dp).graphicsLayer { translationY = (part - 1f) * 56.dp.toPx() }
+            .shadow(6.dp, CircleShape).background(Lk.card, CircleShape).size(42.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            Lucide.RefreshCw, null, Modifier.size(22.dp).graphicsLayer { rotationZ = if (page.refreshing) turn else part * 270f },
+            tint = if (part >= 1f) Lk.accent else Lk.muted,
+        )
+    }
+}
+
+/** Our own page instead of the engine's (it is in English and looks foreign). */
+@Composable
+private fun ErrorPage(page: Page, error: PageError, bottom: androidx.compose.ui.unit.Dp) {
+    Column(
+        Modifier.fillMaxSize().background(Lk.bg).blockTouches().padding(bottom = bottom).verticalScroll(rememberScrollState()).padding(28.dp),
+        verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        val certificate = error.kind == PageError.Kind.Certificate
+        Spacer(Modifier.height(80.dp))
+        Icon(if (certificate) Lucide.TriangleAlert else Lucide.Globe, null, Modifier.size(44.dp), tint = if (certificate) Lk.red else Lk.muted)
+        Spacer(Modifier.height(18.dp))
+        Text(error.title, style = Lk.sansStyle(20.sp, FontWeight.SemiBold, Lk.white), textAlign = TextAlign.Center)
+        Spacer(Modifier.height(10.dp))
+        Text(error.text, style = Lk.sansStyle(15.sp, color = Lk.muted), textAlign = TextAlign.Center)
+        Spacer(Modifier.height(24.dp))
+        if (certificate) {
+            PillButton("Уйти с сайта", filled = true) { if (page.hasBack) page.back() else Ui.back() }
+            Spacer(Modifier.height(10.dp))
+            PillButton("Всё равно открыть") { page.openInsecure() }
+        } else PillButton("Обновить", filled = true) { page.reload() }
     }
 }

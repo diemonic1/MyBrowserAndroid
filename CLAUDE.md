@@ -4,7 +4,7 @@ Android-версия браузера с ПК (`../MyBrowserWindows`, WinUI 3 + 
 Android WebView. С пользователем общаться **по-русски**.
 
 ## Состояние
-Каркас (этап 1): данные, тема, экраны-заготовки, отчёты об ошибках. Дальше — по этапам, контекст между ними очищается:
+Сделаны каркас (этап 1), вкладки и веб-страница (этап 2); главный экран и список вкладок — ещё заготовки. Дальше — по этапам, контекст между ними очищается:
 
 1. `PROGRESS.md` — какой этап следующий, заметки и проблемы.
 2. `docs/PLAN.md` — разделы 0–2 и свой этап. Делать один этап, записать итог в `PROGRESS.md`, остановиться.
@@ -42,10 +42,11 @@ app/src/main/java/com/lokal/browser/
   BrowserApp.kt, MainActivity.kt   запуск; единственная Activity
   data/      данные: AppData (состояние для экранов), JsonStore, ProfileFiles, модели — docs/agents/APPDATA.md
   errors/    отчёты об ошибках — docs/agents/ERRORS.md
-  web/       BrowserIdentity (как представляемся сайтам, план 1.14), Address (короткий адрес)
+  web/       Browser (вкладки и их страницы), Page, BrowserWebView, PageError, PanelRules — docs/agents/TABS.md;
+             Address («адрес или поиск», короткий адрес), Suggest (подсказки), BrowserIdentity (как представляемся сайтам, план 1.14)
   ui/        App (оболочка), Nav (переходы, «Назад»), HomeScreen, PageScreen, TabsScreen, SettingsScreen,
-             BottomPanel, Menu (нижний лист), ErrorConsent, Components (кнопки, окно-вопрос, toast), Theme (Lk), Lucide
-app/src/debug/                     TestErrorActivity: пробная ошибка по adb
+             Browsing (действия с вкладками), AddressEditor (ввод адреса), BottomPanel, Menu (нижний лист), ErrorConsent, Components (кнопки, окно-вопрос, toast), Theme (Lk), Lucide
+app/src/debug/                     TestErrorActivity: пробная ошибка и пропажа движка по adb
 app/src/test/                      тесты на JVM: data, errors, ui, web
 docs/agents/WEBVIEW.md             что умеет WebView, числа и обходы — читать перед работой со страницами
 docs/SOURCES_NOTES.md              где в образцах лежит нужное каждому этапу

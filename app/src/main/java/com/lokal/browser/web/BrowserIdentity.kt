@@ -7,6 +7,7 @@ import androidx.webkit.UserAgentMetadata
 import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
+import com.lokal.browser.BrowserApp
 
 /**
  * How the browser introduces itself to sites (docs/PLAN.md, 1.14): like DuckDuckGo for Android, as an ordinary mobile
@@ -17,9 +18,12 @@ object BrowserIdentity {
     private const val BRAND = "MyBrowser"
     private const val REQUESTED_WITH = "X-Requested-With"
 
+    /** Also for the app's own requests: Android's standard one names the phone's model. */
+    val userAgent: String by lazy { mobileUserAgent(WebSettings.getDefaultUserAgent(BrowserApp.instance)) }
+
     fun apply(web: WebView) {
         val settings = web.settings
-        settings.userAgentString = mobileUserAgent(WebSettings.getDefaultUserAgent(web.context))
+        settings.userAgentString = userAgent
         applyBrands(settings)
         hidePackageName(web)
     }

@@ -18,7 +18,7 @@ fun HomeScreen() {
     Box(Modifier.fillMaxSize().blockTouches()) {
         Image(painterResource(R.drawable.default_background), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         BottomPanel(
-            address = null, leftIcon = Lucide.Plus, leftLabel = "Поиск по фото", onLeft = ::notReady, onField = ::openStartPage,
+            address = null, leftIcon = Lucide.Plus, leftLabel = "Поиск по фото", onLeft = ::notReady, onField = { Ui.editing = "" },
             modifier = Modifier.align(Alignment.BottomCenter).background(Color(0xCC24291F)),
         )
     }

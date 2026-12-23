@@ -30,9 +30,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.lokal.browser.data.AppData
 
-private val FieldIcon = Color(0xFF6A6A6A)
-private val FieldHint = Color(0xFFB4B4B4)
-private val FieldText = Color(0xFF202020)
+internal val FieldIcon = Color(0xFF6A6A6A)
+internal val FieldHint = Color(0xFFB4B4B4)
+internal val FieldText = Color(0xFF202020)
 
 /**
  * The panel of the main screen and of a page (docs/PLAN.md, 1.3 and 1.4): the search field and four buttons.
@@ -75,7 +75,7 @@ private fun TabCount(count: Int) {
     }
 }
 
-private fun Modifier.label(text: String) = semantics { contentDescription = text }
+internal fun Modifier.label(text: String) = semantics { contentDescription = text }
 
 /** The menu "☰": the rest of its items comes with their stages. */
 private fun openMainMenu() {

@@ -48,6 +48,7 @@ Samsung SM-S9210, Android 17 (API 37), WebView 159.0.8154.107, `androidx.webkit`
 
 ## Обновление потягиванием
 - Сигнал — переопределённый `WebView.overScrollBy` с `scrollY + deltaY < 0`: движок зовёт его, только когда жест никто не забрал.
+  `isTouchEvent` всегда `false` (сигнал приходит уже после касания): палец отслеживать самим (`BrowserWebView`).
   `deltaY` приходит умноженным на плотность экрана **второй раз** — делить на `density`. Порог — около 90 dp.
 - Проверено: срабатывает вверху страницы и вверху внутренней ленты; молчит в середине ленты, на карте (`touch-action: none`,
   `preventDefault`, Яндекс Карты). `overscroll-behavior: contain` не отменяет сигнал — читать стиль у `html` и `body` и не обновлять.
@@ -65,6 +66,9 @@ Samsung SM-S9210, Android 17 (API 37), WebView 159.0.8154.107, `androidx.webkit`
   Запасной способ — событие `new ClipboardEvent('paste', {clipboardData})` на `body`; тоже работает. Прямая отправка формы (`upfile`) **не** работает.
 
 ## Прочее
+- `http://` в WebView открывается только с `usesCleartextTraffic="true"` в манифесте.
+- Порядок при ошибке сети: `onReceivedError` раньше `doUpdateVisitedHistory`; служебная страница ошибки присылает свой заголовок — не брать.
+- В `onclick="open(…)"` и `onclick="close()"` вызываются методы `document`, а не `window`: в тестовых страницах писать `window.open`.
 - `intent://` приходит сам, без нажатия (Яндекс Карты): не пустить в `shouldOverrideUrlLoading`, иначе вместо сайта страница ошибки.
 - `window.open` — `onCreateWindow`; окно «Войти через Google» с Figma открывается.
 - `Notification` и `PublicKeyCredential` на страницах нет (второе включается `setWebAuthenticationSupport`, не пробовали).

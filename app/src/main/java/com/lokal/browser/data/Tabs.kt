@@ -8,6 +8,20 @@ data class TabState(val id: String, val url: String, val title: String)
 
 /** Open tabs of a profile, oldest first. [activeId] — the tab last looked at. */
 data class Tabs(val items: List<TabState> = emptyList(), val activeId: String? = null) {
+    /** The new tab is the last and the current one. */
+    fun plus(tab: TabState) = Tabs(items + tab, tab.id)
+
+    /** Closing the current tab leaves no current one: the main screen is shown. */
+    fun without(id: String) = Tabs(items.filterNot { it.id == id }, activeId.takeIf { it != id })
+
+    fun select(id: String) = if (items.any { it.id == id }) copy(activeId = id) else this
+
+    fun update(id: String, url: String, title: String): Tabs {
+        val i = items.indexOfFirst { it.id == id }
+        if (i < 0 || (items[i].url == url && items[i].title == title)) return this
+        return copy(items = items.toMutableList().also { it[i] = TabState(id, url, title) })
+    }
+
     fun toJson(): JSONObject = JSONObject()
         .put("Items", JSONArray(items.map { JSONObject().put("Id", it.id).put("Url", it.url).put("Title", it.title) }))
         .putOpt("Active", activeId)

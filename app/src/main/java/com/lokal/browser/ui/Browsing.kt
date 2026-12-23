@@ -1,0 +1,34 @@
+package com.lokal.browser.ui
+
+import com.lokal.browser.data.AppData
+import com.lokal.browser.web.Browser
+import com.lokal.browser.web.addressOrSearch
+
+// What the screens do with tabs: the action itself (web/Browser) and where the user gets to.
+
+/** What was typed or chosen in the address field: on a page it opens there, on the main screen — in a new tab. */
+fun openInput(text: String) {
+    if (text.isBlank()) return
+    val url = addressOrSearch(text, AppData.settings.searchEngine)
+    val page = Browser.current.takeIf { Ui.nav.current == Screen.Page }
+    if (page != null) page.load(url) else Browser.openTab(url)
+    Ui.open(Screen.Page)
+}
+
+fun showTab(id: String) {
+    Browser.showTab(id)
+    Ui.open(Screen.Page)
+}
+
+fun closeTab(id: String) {
+    val current = Browser.current?.tabId == id
+    Browser.closeTab(id)
+    if (current) Ui.nav = Ui.nav.withoutPage()
+}
+
+fun connectBrowser() {
+    Browser.onNotReady = ::notReady
+    Browser.onClosedByPage = { opener ->
+        if (opener != null) Browser.showTab(opener) else Ui.nav = Ui.nav.withoutPage()
+    }
+}

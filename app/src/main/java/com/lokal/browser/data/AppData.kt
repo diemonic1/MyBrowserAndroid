@@ -78,8 +78,9 @@ object AppData {
         homeSave = DelayedSave(homeStore, 1_000, writer)
         tabsSave = DelayedSave(tabsStore, 1_000, writer)
         historySave = DelayedSave(historyStore, 10_000, writer)
-        val known = tabs.items.map { TAB_STATES + it.id }
-        writer.execute { (files.list(TAB_STATES.trimEnd('/')) - known.toSet()).forEach(files::delete) }
+        val known = tabs.items.map { it.id }.toSet()
+        // Closed just before the app was.
+        writer.execute { for (folder in listOf(TAB_STATES, TAB_SHOTS)) files.list(folder.trimEnd('/')).filter { it.removePrefix(folder) !in known }.forEach(files::delete) }
     }
 
     fun change(update: (Settings) -> Settings) {
@@ -90,14 +91,28 @@ object AppData {
     fun changeTabs(update: (Tabs) -> Tabs) {
         val new = update(tabs)
         if (new == tabs) return
-        for (id in tabs.items.map { it.id } - new.items.map { it.id }.toSet()) {
-            tabStates.remove(id)
-            val files = filesOf(profile.id)
-            writer.execute { files.delete(TAB_STATES + id) }
-        }
         tabs = new
         tabsSave.put(new::toJson)
     }
+
+    /** A tab is closed for good. */
+    fun deleteTabFiles(id: String) {
+        tabStates.remove(id)
+        val files = filesOf(profile.id)
+        writer.execute {
+            files.delete(TAB_STATES + id)
+            files.delete(TAB_SHOTS + id)
+        }
+    }
+
+    /** The picture of a tab's page, WebP. */
+    fun saveTabShot(id: String, picture: ByteArray) {
+        if (tabs.items.none { it.id == id }) return
+        val files = filesOf(profile.id)
+        writer.execute { files.write(TAB_SHOTS + id, picture) }
+    }
+
+    fun tabShot(id: String): ByteArray? = filesOf(profile.id).read(TAB_SHOTS + id)
 
     fun changeHome(update: (List<HomeButton>) -> List<HomeButton>) {
         val new = update(home)
@@ -135,6 +150,7 @@ object AppData {
     }
 
     private const val TAB_STATES = "tab-state/"
+    private const val TAB_SHOTS = "tab-shots/"
 
     /** Settings this version doesn't know (a newer build was here) stay in the file. */
     private fun JSONObject.keepingUnknown(store: JsonStore): JSONObject {

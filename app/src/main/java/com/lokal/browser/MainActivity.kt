@@ -25,6 +25,12 @@ class MainActivity : ComponentActivity() {
         Browser.onStart()
     }
 
+    override fun onPause() {
+        super.onPause()
+        // The app may be killed later, and its window is gone by onStop.
+        Browser.snapshot()
+    }
+
     override fun onStop() {
         super.onStop()
         Browser.onStop()

@@ -14,6 +14,10 @@ data class Tabs(val items: List<TabState> = emptyList(), val activeId: String? =
     /** Closing the current tab leaves no current one: the main screen is shown. */
     fun without(id: String) = Tabs(items.filterNot { it.id == id }, activeId.takeIf { it != id })
 
+    /** Puts a closed tab back to its place. */
+    fun restore(tab: TabState, index: Int) =
+        if (items.any { it.id == tab.id }) this else copy(items = items.toMutableList().also { it.add(index.coerceIn(0, items.size), tab) })
+
     fun select(id: String) = if (items.any { it.id == id }) copy(activeId = id) else this
 
     fun update(id: String, url: String, title: String): Tabs {

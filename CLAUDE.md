@@ -4,7 +4,7 @@ Android-версия браузера с ПК (`../MyBrowserWindows`, WinUI 3 + 
 Android WebView. С пользователем общаться **по-русски**.
 
 ## Состояние
-Сделаны каркас (этап 1), вкладки и веб-страница (этап 2), главный экран (этап 3); список вкладок — ещё заготовка. Дальше — по этапам, контекст между ними очищается:
+Сделаны каркас (этап 1), вкладки и веб-страница (этап 2), главный экран (этап 3), экран вкладок (этап 4). Дальше — по этапам, контекст между ними очищается:
 
 1. `PROGRESS.md` — какой этап следующий, заметки и проблемы.
 2. `docs/PLAN.md` — разделы 0–2 и свой этап. Делать один этап, записать итог в `PROGRESS.md`, остановиться.
@@ -42,7 +42,7 @@ app/src/main/java/com/lokal/browser/
   BrowserApp.kt, MainActivity.kt   запуск; единственная Activity
   data/      данные: AppData (состояние для экранов), JsonStore, ProfileFiles, модели — docs/agents/APPDATA.md
   errors/    отчёты об ошибках — docs/agents/ERRORS.md
-  web/       Browser (вкладки и их страницы), Page, BrowserWebView, PageError, PanelRules — docs/agents/TABS.md;
+  web/       Browser (вкладки и их страницы), Snapshots (снимки для карточек), Page, BrowserWebView, PageError, PanelRules — docs/agents/TABS.md;
              Address («адрес или поиск», короткий адрес), Suggest (подсказки), BrowserIdentity (как представляемся сайтам, план 1.14)
              SiteIcons, IconFetch, LocalNetwork (значки сайтов) — docs/agents/HOME.md
   ui/        App (оболочка), Nav (переходы, «Назад»), Motion (все анимации, план 1.15), PageScreen,

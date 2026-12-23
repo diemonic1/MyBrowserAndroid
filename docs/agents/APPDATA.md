@@ -11,6 +11,7 @@
 | `profiles/<id>/bookmarks.json` | закладки: записи `bm/` и порядок `bmo/` раздельно, как в `SYNC.md` | `data/Bookmarks.kt` (пока только читаются: подсказки) |
 | `profiles/<id>/history.json` | история, до 5000, новые первыми | `data/History.kt` |
 | `profiles/<id>/tab-state/<вкладка>` | история «Назад» вкладки (`web/PageState.kt`); удаляется вместе с вкладкой |
+| `profiles/<id>/tab-shots/<вкладка>` | снимок страницы для карточки, WebP; удаляется вместе с вкладкой | `web/Snapshots.kt` |
 | `profiles/<id>/home.json` | кнопки главного экрана, только этот телефон | `data/Home.kt` |
 | `profiles/<id>/tab-icons/`, `icon-misses.json` | значки сайтов; у кого не нашлось | `web/SiteIcons.kt` |
 | `background-<время>.webp` | свой фон главного экрана (имя — в `settings.json`) | `ui/Backgrounds.kt` |

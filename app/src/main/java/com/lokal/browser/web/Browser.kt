@@ -56,7 +56,39 @@ object Browser : Page.Events {
         makeCurrent(pages[id] ?: newPage(null, id).also { it.restore(AppData.tabState(id), tab.url, tab.title) })
     }
 
+    /** Tabs that can still be brought back, the last closed is the last. */
+    var closed by mutableStateOf(emptyList<ClosedTab>())
+        private set
+
+    class ClosedTab(val tab: TabState, val index: Int)
+
+    /** Closed by the user: [undoClosing] brings it back until [forgetClosed]. */
     fun closeTab(id: String) {
+        val index = AppData.tabs.items.indexOfFirst { it.id == id }
+        if (index < 0) return
+        val tab = AppData.tabs.items[index]
+        pages[id]?.let(::saveState)
+        remove(id)
+        closed = closed + ClosedTab(tab, index)
+    }
+
+    fun undoClosing() {
+        // Backwards: each index was right after the closings before it.
+        for (c in closed.asReversed()) AppData.changeTabs { it.restore(c.tab, c.index) }
+        closed = emptyList()
+    }
+
+    fun forgetClosed() {
+        for (c in closed) deleteFiles(c.tab.id)
+        closed = emptyList()
+    }
+
+    private fun deleteFiles(id: String) {
+        Snapshots.forget(id)
+        AppData.deleteTabFiles(id)
+    }
+
+    private fun remove(id: String) {
         val page = pages.remove(id)
         if (current?.tabId == id) current = null
         AppData.changeTabs { it.without(id) }
@@ -65,8 +97,22 @@ object Browser : Page.Events {
 
     /** The page is seen (its screen is open). */
     fun setOnScreen(value: Boolean) {
+        if (!value) snapshot()
         onScreen = value
         updateActive()
+    }
+
+    /** Something of ours lies over the page: a menu, the address field. */
+    var covered = false
+        set(value) {
+            if (value && !field) snapshot()
+            field = value
+        }
+
+    /** The page is about to leave the screen: its picture for the tabs. */
+    fun snapshot() {
+        val page = current ?: return
+        if (onScreen && started && !covered) (context.baseContext as? Activity)?.let { Snapshots.take(page, it) }
     }
 
     fun onStart() {
@@ -84,7 +130,10 @@ object Browser : Page.Events {
     }
 
     /** The system is short of memory: only the current page stays. */
-    fun onLowMemory() = pages.values.filter { it !== current }.forEach(::unload)
+    fun onLowMemory() {
+        Snapshots.trim()
+        pages.values.filter { it !== current }.forEach(::unload)
+    }
 
     private fun newPage(opener: Page?, id: String = HistoryEntry.newId()): Page {
         val page = Page(context, id, opener?.tabId, this)
@@ -95,6 +144,7 @@ object Browser : Page.Events {
     private fun makeCurrent(page: Page) {
         val old = current
         if (old !== page) {
+            snapshot()
             old?.web?.onPause()
             old?.let(::saveState)
             current = page
@@ -145,7 +195,8 @@ object Browser : Page.Events {
     override fun onCloseWindow(page: Page) {
         val shown = current === page
         val opener = page.openerId?.takeIf { id -> AppData.tabs.items.any { it.id == id } }
-        closeTab(page.tabId)
+        remove(page.tabId)
+        deleteFiles(page.tabId)
         if (shown) onClosedByPage(opener)
     }
 

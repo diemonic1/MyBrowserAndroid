@@ -1,5 +1,7 @@
 package com.lokal.browser.ui
 
+import kotlinx.coroutines.delay
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
@@ -27,6 +29,13 @@ fun App() {
     var editing by remember { mutableStateOf("") }
     Ui.menu?.let { menu = it }
     Ui.editing?.let { editing = it }
+
+    val over = Ui.menu != null || Ui.editing != null
+    LaunchedEffect(over) {
+        // Until what lay over the page has gone.
+        if (!over) delay(Motion.MOVE + 50L)
+        Browser.covered = over
+    }
 
     Box(Modifier.fillMaxSize().background(Lk.bg)) {
         // The page stays alive under the other screens, otherwise it would load again on every return.

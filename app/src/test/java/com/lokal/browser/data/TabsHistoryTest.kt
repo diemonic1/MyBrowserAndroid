@@ -25,6 +25,37 @@ class TabsHistoryTest {
         assertSame(t, t.update("gone", "x", ""))
     }
 
+    @Test fun closedTabsComeBackToTheirPlaces() {
+        val all = Tabs(listOf("a", "b", "c", "d").map { TabState(it, it, "") }, "d")
+        var t = all.without("b").without("d")
+        assertEquals(listOf("a", "c"), t.items.map { it.id })
+        t = t.restore(all.items[3], 2).restore(all.items[1], 1)
+        assertEquals(all.items, t.items)
+        assertSame(t, t.restore(all.items[1], 0))
+        assertEquals("a", Tabs().restore(all.items[0], 7).items.single().id)
+    }
+
+    @Test fun cardsFillTheLowerRowsFirst() {
+        fun rows(n: Int) = TabCards.rows((1..n).toList())
+        assertEquals(emptyList<List<Int?>>(), rows(0))
+        assertEquals(listOf(listOf(null, 1)), rows(1))
+        assertEquals(listOf(listOf(1, 2)), rows(2))
+        assertEquals(listOf(listOf(null, 1), listOf(2, 3)), rows(3))
+        assertEquals(listOf(listOf(1, 2), listOf(3, 4)), rows(4))
+        assertEquals(listOf(listOf(null, 1), listOf(2, 3), listOf(4, 5)), rows(5))
+    }
+
+    @Test fun findsTabs() {
+        val tabs = listOf(TabState("1", "https://ya.ru/", "Яндекс"), TabState("2", "https://github.com/a", "GitHub · код"), TabState("3", "https://vk.com/", ""))
+        fun find(q: String) = TabCards.find(tabs, q).map { it.id }
+        assertEquals(listOf("1", "2", "3"), find("  "))
+        assertEquals(listOf("2"), find("код GIT"))
+        assertEquals(listOf("3"), find("vk"))
+        assertEquals(listOf("1"), find("zyltrc"))
+        assertEquals(listOf("2"), find("пшерги"))
+        assertEquals(emptyList<String>(), find("нет такого"))
+    }
+
     @Test fun historyDoesNotRepeat() {
         var h = History.record(emptyList(), "a", "A", 1000)
         h = History.record(h, "a", "", 2000)

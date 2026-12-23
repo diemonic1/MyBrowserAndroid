@@ -85,9 +85,9 @@ object Motion {
 }
 
 /** A button gives way under the finger. */
-fun Modifier.pressScale(source: InteractionSource): Modifier = composed {
+fun Modifier.pressScale(source: InteractionSource, to: Float = 0.9f): Modifier = composed {
     val pressed by source.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (pressed) 0.9f else 1f, tween(if (pressed) 50 else 140), label = "press")
+    val scale by animateFloatAsState(if (pressed) to else 1f, tween(if (pressed) 50 else 140), label = "press")
     graphicsLayer { scaleX = scale; scaleY = scale }
 }
 

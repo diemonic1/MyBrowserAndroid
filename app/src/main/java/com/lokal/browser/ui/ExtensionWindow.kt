@@ -49,12 +49,13 @@ import com.lokal.browser.ext.Extensions
 @Composable
 fun ExtensionWindow() {
     val now = Extensions.window
-    // The page itself is destroyed at once; its sheet goes away empty.
-    var last by remember { mutableStateOf<ExtWeb?>(null) }
-    if (now != null) last = now
-    val shown = last ?: return
+    // The page itself is destroyed at once; its sheet goes away empty. Settings opened from the small window: one goes while the other comes.
+    var sheet by remember { mutableStateOf<ExtWeb?>(null) }
+    var screen by remember { mutableStateOf<ExtWeb?>(null) }
+    if (now != null) if (now.popup) sheet = now else screen = now
     BackHandler(enabled = now != null) { if (now?.web?.canGoBack() == true) now.web.goBack() else Extensions.closeWindow() }
-    AnimatedVisibility(now != null && shown.popup, Modifier.zIndex(3f), enter = fadeIn(Motion.show()), exit = fadeOut(Motion.hide())) {
+    AnimatedVisibility(now != null && now.popup, Modifier.zIndex(3f), enter = fadeIn(Motion.show()), exit = fadeOut(Motion.hide())) {
+        val shown = sheet ?: return@AnimatedVisibility
         BoxWithConstraints(
             Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.5f)).clickable(interactionSource = null, indication = null) { Extensions.closeWindow() }.statusBarsPadding().imePadding(),
             contentAlignment = Alignment.BottomCenter,
@@ -68,13 +69,14 @@ fun ExtensionWindow() {
             }
         }
     }
-    AnimatedVisibility(now != null && !shown.popup, Modifier.zIndex(3f), enter = Motion.riseIn, exit = Motion.riseOut) {
+    AnimatedVisibility(now != null && !now.popup, Modifier.zIndex(3f), enter = Motion.riseIn, exit = Motion.riseOut) {
+        val shown = screen ?: return@AnimatedVisibility
         Column(Modifier.fillMaxSize().background(Lk.bg).blockTouches().statusBarsPadding().navigationBarsPadding().imePadding()) {
             Bar(shown)
             Page(shown, Modifier.fillMaxWidth().weight(1f))
         }
     }
-    now?.ask?.let { ScriptAsk(shown, it) }
+    now?.let { w -> w.ask?.let { ScriptAsk(w, it) } }
 }
 
 @Composable

@@ -242,7 +242,7 @@ class ExtApi(private val ext: RunningExtension) {
     fun ring(a: ExtAlarm) = ext.event("alarms.onAlarm", "[${alarmJson(a)}]", wake = true)
 
     companion object {
-        /** `hello`, `phase`, `ran` and `inject` — [PageExtensions]. */
+        /** `hello`, `idle`, `ran` and `inject` — [PageExtensions]. */
         private val FOR_CONTENT = setOf(
             "listen", "bye", "runtime.send", "reply", "runtime.connect", "port.accept", "port.post", "port.close",
             "storage.get", "storage.keys", "storage.bytes", "storage.set", "storage.remove", "storage.clear", "storage.access",

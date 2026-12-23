@@ -69,7 +69,7 @@ class PageExtensions(private val web: WebView, tabId: String) {
                 // Nothing of ours is there to check the address with, so each script does it itself.
                 g.mainWorld -> add("(()=>{if(!${ruleCheck(g)})return;\n${ext.text(path)}\n})()", if (g.runAt == RunAt.Start) start else WebViewCompat.INJECTION_EVENT_DOCUMENT_END, pageWorld, sites)
                 // Not inside a function: files of one extension share what they declare. The error stays in its world.
-                g.runAt == RunAt.Start -> add("if(!self.__mb||!__mb.fits($i))throw'not here';\n${ext.text(path)}\n//# sourceURL=${ext.base}$path", start, world, sites)
+                g.runAt != RunAt.Idle -> add("if(!self.__mb||!__mb.fits($i))throw'not here';\n${ext.text(path)}\n//# sourceURL=${ext.base}$path", if (g.runAt == RunAt.Start) start else WebViewCompat.INJECTION_EVENT_DOCUMENT_END, world, sites)
             }
         }
     }
@@ -109,7 +109,7 @@ class PageExtensions(private val web: WebView, tabId: String) {
             // Of a page from before it was turned off and on again.
             val frame = link.frames[id] ?: return over(proxy, call)
             when (m) {
-                "phase" -> run(ext, frame, if (JsonText.string(args.getOrNull(0)) == "end") RunAt.End else RunAt.Idle)
+                "idle" -> runIdle(ext, frame)
                 "ran" -> args.getOrNull(0)?.toIntOrNull()?.let { runs.remove(it)?.invoke(JsonText.string(args.getOrNull(1))) }
                 "inject" -> inject(ext, frame, call, JsonText.string(args.getOrNull(0)).orEmpty())
                 else -> ext.api.handle(frame, m, call, args)
@@ -141,8 +141,8 @@ class PageExtensions(private val web: WebView, tabId: String) {
         ext.router.contexts += frame
     }
 
-    private fun run(ext: RunningExtension, frame: Frame, at: RunAt) {
-        for (g in ext.groups) if (g.runAt == at && !g.mainWorld && g.rule.fits(frame.url, frame.frame == 0, frame.parent))
+    private fun runIdle(ext: RunningExtension, frame: Frame) {
+        for (g in ext.groups) if (g.runAt == RunAt.Idle && !g.mainWorld && g.rule.fits(frame.url, frame.frame == 0, frame.parent))
             for (path in g.js) frame.proxy.run("${ext.text(path)}\n//# sourceURL=${ext.base}$path")
     }
 

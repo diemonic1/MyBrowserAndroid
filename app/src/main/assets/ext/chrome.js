@@ -356,11 +356,38 @@ const run = async (id, fn) => {
 hide('__mb', { fits: i => fits(CFG.rules[i]), run });
 if (CONTENT) {
   for (const s of CFG.styles) if (fits(CFG.rules[s.rule])) addStyle(s.css);
+  // Styles that the extension itself puts into the page: Chrome lets them through whatever the page's CSP says. These methods are replaced only in
+  // the extension's own world, so the page's own forbidden styles stay forbidden.
+  const forced = new Map();
+  const force = n => {
+    if (n instanceof HTMLStyleElement && n.isConnected && !n.sheet && !forced.has(n) && n.getRootNode() === document) {
+      const made = new CSSStyleSheet(), fill = () => made.replaceSync(n.textContent), eye = new MutationObserver(fill);
+      fill();
+      eye.observe(n, { childList: true, characterData: true, subtree: true });
+      document.adoptedStyleSheets = [...document.adoptedStyleSheets, made];
+      forced.set(n, () => { eye.disconnect(); document.adoptedStyleSheets = document.adoptedStyleSheets.filter(x => x !== made); });
+    } else if (n instanceof DocumentFragment || n instanceof Element && n.firstElementChild) n.querySelectorAll('style').forEach(force);
+  };
+  const free = n => { if (forced.has(n) && !n.isConnected) { forced.get(n)(); forced.delete(n); } };
+  const wrap = (owner, name, after) => {
+    const own = owner[name];
+    owner[name] = function (...a) {
+      const parts = a.flatMap(n => n instanceof DocumentFragment ? [...n.childNodes] : n);
+      const r = own.apply(this, a);
+      try { for (const n of [this, ...parts]) after(n); } catch (e) { /* the page goes on without it */ }
+      return r;
+    };
+  };
+  const added = n => { if (n !== document.documentElement && n !== document.head && n !== document.body && n !== document) { free(n); force(n); } };
+  for (const m of ['appendChild', 'insertBefore', 'replaceChild']) wrap(Node.prototype, m, added);
+  wrap(Node.prototype, 'removeChild', free);
+  for (const o of [Element.prototype, Document.prototype, DocumentFragment.prototype]) for (const m of ['append', 'prepend']) wrap(o, m, added);
+  for (const m of ['before', 'after', 'replaceWith']) wrap(Element.prototype, m, added);
+  wrap(Element.prototype, 'remove', free);
   tell('hello', location.href, around);
   const phase = () => {
-    tell('phase', 'end');
     let idle = false;
-    const go = () => { if (!idle) { idle = true; tell('phase', 'idle'); } };
+    const go = () => { if (!idle) { idle = true; tell('idle'); } };
     if (document.readyState === 'complete') go(); else { addEventListener('load', go, { once: true }); setTimeout(go, 200); }
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', phase, { once: true }); else phase();

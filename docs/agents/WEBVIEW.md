@@ -72,3 +72,11 @@ Samsung SM-S9210, Android 17 (API 37), WebView 159.0.8154.107, `androidx.webkit`
 - `intent://` приходит сам, без нажатия (Яндекс Карты): не пустить в `shouldOverrideUrlLoading`, иначе вместо сайта страница ошибки.
 - `window.open` — `onCreateWindow`; окно «Войти через Google» с Figma открывается.
 - `Notification` и `PublicKeyCredential` на страницах нет (второе включается `setWebAuthenticationSupport`, не пробовали).
+- `blob:` из изолированного мира читается обычным `fetch`, но при строгом CSP (`connect-src`) нельзя и ему. Обход — `web/PageFiles.kt`.
+- `onShowCustomView` приходит раньше, чем `document.fullscreenElement`: размер видео спрашивать с повторами.
+- Без `getDefaultVideoPoster` на месте видео — серая растянутая картинка движка.
+- Выбор картинки через `GET_CONTENT` Android подменяет галереей, где нет «Файлов», — `OPEN_DOCUMENT`.
+- Геолокация выключена в телефоне — `getCurrentPosition` не отвечает никогда, отказывать самим.
+- Автозаполнение работает только в той Activity, в которой WebView создан: `MutableContextWrapper` не помогает, страницу загружать заново.
+- Старая Activity останавливается **позже**, чем запускается новая: общий `onPause()` из неё гасит уже новую страницу (чёрный экран) — `Browser.isIn`.
+- Что видит служба автозаполнения: `adb shell dumpsys autofill`, затем `logcat -s AssistStructure` — там `Web domain` и поля.

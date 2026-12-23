@@ -118,11 +118,18 @@ class PageFiles(web: WebView) {
         /**
          * In the page's own world. Sites forget a blob right after the click, before we can read it — so a bit later;
          * the link itself is often never put into the page, so its click is seen only here. Proxies look native to the page.
+         * A strict CSP forbids even our script to read the address, then the blob itself is handed over inside a file field:
+         * elements are the only thing both worlds see.
          */
         private const val WATCHER = """(()=>{
 const tell=a=>{try{if(a instanceof HTMLAnchorElement&&a.hasAttribute('download'))document.dispatchEvent(new CustomEvent('mybrowser-file',{detail:a.href+'\n'+a.download}))}catch(e){}};
 const wrap=(o,k,f)=>{const native=o[k];o[k]=new Proxy(native,{apply(t,self,args){return f(t,self,args)}})};
-wrap(URL,'revokeObjectURL',(t,self,args)=>{setTimeout(()=>{try{Reflect.apply(t,self,args)}catch(e){}},15000)});
+const blobs=new Map();
+wrap(URL,'createObjectURL',(t,self,args)=>{const u=Reflect.apply(t,self,args);if(args[0] instanceof Blob)blobs.set(u,args[0]);return u});
+document.addEventListener('mybrowser-file-get',e=>{const b=blobs.get(e.detail);if(!b)return;
+ const d=new DataTransfer(),i=document.createElement('input');d.items.add(new File([b],'file',{type:b.type}));i.type='file';i.files=d.files;
+ document.dispatchEvent(new MouseEvent('mybrowser-file-take',{relatedTarget:i}))});
+wrap(URL,'revokeObjectURL',(t,self,args)=>{setTimeout(()=>{blobs.delete(args[0]);try{Reflect.apply(t,self,args)}catch(e){}},15000)});
 wrap(HTMLElement.prototype,'click',(t,self,args)=>{tell(self);return Reflect.apply(t,self,args)});
 wrap(EventTarget.prototype,'dispatchEvent',(t,self,args)=>{if(args[0]&&args[0].type==='click')tell(self);return Reflect.apply(t,self,args)});
 addEventListener('click',e=>{tell(e.composedPath().find(x=>x instanceof HTMLAnchorElement))},true);
@@ -134,7 +141,12 @@ const blobs=new Map(),say=(...a)=>mybrowserFiles.postMessage(a.join('\n'));
 document.addEventListener('mybrowser-file',e=>{const [u,...n]=String(e.detail).split('\n');say('name',u,n.join(' '))});
 mybrowserFiles.onmessage=async e=>{
  const m=JSON.parse(e.data);
- if(m.what==='open'){try{const b=await(await fetch(m.value)).blob();blobs.set(m.id,b);say('found',m.id,b.size,b.type)}catch(x){say('found',m.id)}}
+ if(m.what==='open'){let b;try{b=await(await fetch(m.value)).blob()}catch(x){
+  const take=e=>{b=e.relatedTarget&&e.relatedTarget.files[0]};
+  document.addEventListener('mybrowser-file-take',take);
+  document.dispatchEvent(new CustomEvent('mybrowser-file-get',{detail:m.value}));
+  document.removeEventListener('mybrowser-file-take',take)}
+  if(b){blobs.set(m.id,b);say('found',m.id,b.size,b.type)}else say('found',m.id)}
  else if(m.what==='read'){const b=blobs.get(m.id);if(!b)return say('lost',m.id);
   const r=new FileReader();r.onload=()=>say('part',m.id,r.result.slice(r.result.indexOf(',')+1));r.onerror=()=>say('lost',m.id);r.readAsDataURL(b.slice(m.value,m.value+1048576))}
  else blobs.delete(m.id);

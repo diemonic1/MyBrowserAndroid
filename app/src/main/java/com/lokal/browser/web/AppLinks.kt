@@ -27,6 +27,8 @@ object AppLinks {
         val intent = try { Intent.parseUri(address, Intent.URI_INTENT_SCHEME) } catch (_: URISyntaxException) { return null }
         val data = intent.dataString.orEmpty()
         if (data.substringBefore(':', "").lowercase() in BLOCKED || intent.`package` == BrowserApp.instance.packageName) return null
+        // No address and no app: it would open a list of everything on the phone.
+        if (data.isEmpty() && intent.`package` == null) return null
         val fallback = intent.getStringExtra("browser_fallback_url")?.takeIf(::isWebUrl)
         // An ordinary site for no app in particular: it is ours.
         if (isWebUrl(data) && intent.`package` == null) return Link(null, data, question(data, null))

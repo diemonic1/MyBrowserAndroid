@@ -48,6 +48,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -67,6 +68,7 @@ import kotlinx.coroutines.delay
 @Composable
 fun PageScreen(page: Page, visible: Boolean, drawn: Boolean) {
     val density = LocalDensity.current
+    val activity = LocalContext.current
     var fullHeight by remember { mutableIntStateOf(0) }
     var panelHeight by remember { mutableIntStateOf(0) }
     val keyboard = WindowInsets.ime.getBottom(density) > 0
@@ -75,8 +77,8 @@ fun PageScreen(page: Page, visible: Boolean, drawn: Boolean) {
     BackHandler(enabled = visible && page.hasBack) { page.back() }
 
     DisposableEffect(visible) {
-        Browser.setOnScreen(visible)
-        onDispose { Browser.setOnScreen(false) }
+        if (Browser.isIn(activity)) Browser.setOnScreen(visible)
+        onDispose { if (Browser.isIn(activity)) Browser.setOnScreen(false) }
     }
     LaunchedEffect(page, visible) {
         while (visible) {
@@ -107,7 +109,7 @@ fun PageScreen(page: Page, visible: Boolean, drawn: Boolean) {
                 factory = { FrameLayout(it) },
                 update = { frame ->
                     val web = page.web
-                    if (web.parent !== frame) {
+                    if (web.parent !== frame && Browser.isIn(activity)) {
                         frame.removeAllViews()
                         (web.parent as? ViewGroup)?.removeView(web)
                         frame.addView(web, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))

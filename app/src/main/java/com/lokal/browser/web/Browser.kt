@@ -57,6 +57,9 @@ object Browser : Page.Events {
         }
     }
 
+    /** Two activities may live side by side for a moment; the pages belong to the newer one. */
+    fun isIn(activity: Context?) = context.baseContext === activity
+
     /** The user sees this very page. */
     fun isShown(page: Page) = onScreen && current === page
 

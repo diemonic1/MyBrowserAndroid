@@ -151,7 +151,7 @@ fun DownloadQuestion() {
         }
         Buttons {
             PillButton("Отмена", onClick = Browser::refuseOffers)
-            PillButton("Скачать", filled = true) { Downloads.answerOffers(true) }
+            PillButton("Скачать", filled = true) { Downloads.answerOffers(true); toast("Загрузка началась") }
         }
     }
 }

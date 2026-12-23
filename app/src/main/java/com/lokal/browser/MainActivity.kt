@@ -54,7 +54,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         super.onStop()
-        Browser.onStop()
+        // The previous activity stops later than the new one starts: its word must not put out the new one's page.
+        if (Browser.isIn(this)) Browser.onStop()
     }
 
     override fun onDestroy() {

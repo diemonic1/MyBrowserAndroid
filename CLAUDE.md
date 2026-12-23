@@ -4,7 +4,7 @@ Android-версия браузера с ПК (`../MyBrowserWindows`, WinUI 3 + 
 Android WebView. С пользователем общаться **по-русски**.
 
 ## Состояние
-Все этапы плана (0–13) сделаны, идёт ручная проверка пользователем по `docs/checks/ACCEPTANCE.md`. С настоящим облаком и ПК синхронизация ещё не проверена, Ads Block на телефоне не запускался.
+Все этапы плана (0–13) сделаны, идёт ручная проверка пользователем по `docs/checks/ACCEPTANCE.md`. **На телефоне пользователя синхронизация подключена к его настоящему облаку: данные там не подменять и не менять, они уедут на ПК.** Ads Block на телефоне не проверялся.
 Перед работой — `PROGRESS.md` (решения, вопросы, известные проблемы) и `docs/agents/*` по теме; ТЗ — `docs/PLAN.md`, раздел 1.
 
 Функции, которых нет в плане, — только по просьбе пользователя.
@@ -48,21 +48,21 @@ app/src/main/java/com/lokal/browser/
              Questions, SystemAsk, SiteRequests, FileChooser, AppLinks, DefaultBrowser (что просит сайт) — docs/agents/SITES.md
              PageTranslation, Translator, PageLanguage, DesktopView, PhotoSearch, SiteData (меню «☰», «+», очистка) — docs/agents/PAGE_MENU.md
   profiles/  ProfileManager (действия с профилями, автозакрытие), ProfileVault, ProfileSealing, VaultFiles (шифрование), WebProfiles (cookies) — docs/agents/PROFILES.md
-  sync/      SyncEngine (проход), SyncState (diff, merge), ProfileRecords (данные ↔ записи), SyncHost, SyncCrypto, S3Client, SyncConnection, JsonText;
+  sync/      SyncEngine (проход), SyncState (diff, merge), ProfileRecords (данные ↔ записи), SyncHost, SyncCrypto, S3Client, SyncConnection, JsonText, OtherTabs (вкладки других устройств, просьбы закрыть), SyncJournal;
              SyncHub (когда и что в приложении), AppSyncHost, CommonRecords, SyncSettings, KeystoreBox, SyncRhythm, SyncTexts — docs/agents/SYNC.md
   ext/       Extensions (всё вместе), ExtPackage и CrxFile (пакет), PageExtensions (скрипты на сайтах), ExtApi (`chrome.*`), ExtWeb (окна и фон), RuleIndex и ExtRules (блокировка запросов) — docs/agents/EXTENSIONS.md
   downloads/ Downloads (очередь и список), HttpDownload, SavedFile, FileNames, DownloadService (уведомление) — docs/agents/DOWNLOADS.md;
              файлы из самой страницы (`blob:`) — web/PageFiles.kt
   ui/        App (оболочка), Nav (переходы, «Назад»), Motion (все анимации, план 1.15), PageScreen,
-             HomeScreen, HomeGrid, Backgrounds, EditButtonsScreen (главный экран) — docs/agents/HOME.md;
+             HomeScreen, HomeGrid, Backgrounds, Glass (размытие под панелью), IconColors (цвет капсул), EditButtonsScreen (главный экран) — docs/agents/HOME.md;
              HistoryScreen, BookmarksScreen, BookmarkDialogs, ListHeader (шапка списка с поиском) — docs/agents/BOOKMARKS.md;
-             TabsScreen, SettingsScreen, DownloadsScreen, PageQuestions (вопросы сайтов), PressMenu (меню удержания), FullScreenView,
+             TabsScreen, OtherDeviceTabs (вкладки других устройств), SettingsScreen (список разделов и их страницы), DownloadsScreen, PageQuestions (вопросы сайтов), PressMenu (меню удержания), FullScreenView,
              PageBars (поиск на странице, полоска перевода), SearchInput (фото и голос), ClearDataDialog — docs/agents/PAGE_MENU.md;
              ExtensionsScreen, ExtensionWindow — docs/agents/EXTENSIONS.md;
              Profiles, Avatars (список профилей, окна, аватарки) — docs/agents/PROFILES.md;
-             SyncScreen (настройки синхронизации и её вопросы) — docs/agents/SYNC.md;
+             SyncMenu (цвет, меню и журнал), SyncScreen (настройки синхронизации и её вопросы) — docs/agents/SYNC.md;
              Browsing (действия с вкладками), AddressEditor (ввод адреса), BottomPanel, Menu (нижний лист), ErrorConsent, Components (кнопки, окно-вопрос, toast), Theme (Lk), Lucide
-app/src/debug/                     проверки по adb: TestErrorActivity (пробная ошибка, пропажа движка), TestPhotoActivity (поиск по своей картинке), TestSiteDataActivity (очистка на отдельном профиле), TestProfilesActivity (шифрование и аватарка), TestSyncActivity (ядро синхронизации и его скорость), TestRulesActivity (скорость правил блокировки), TestLookActivity (окно на боку и крупный шрифт без настроек телефона)
+app/src/debug/                     проверки по adb: TestErrorActivity (пробная ошибка, пропажа движка), TestPhotoActivity (поиск по своей картинке), TestSiteDataActivity (очистка на отдельном профиле), TestProfilesActivity (шифрование и аватарка), TestSyncActivity (ядро синхронизации и его скорость), TestRulesActivity (скорость правил блокировки), TestLookActivity (окно на боку и крупный шрифт без настроек телефона), TestViewsActivity (виды с выдуманными данными: чужие вкладки, капсулы, журнал)
 app/src/main/assets/page-translate.js  скрипт перевода, копия с ПК
 app/src/main/assets/ext/chrome.js  `chrome.*` для расширений
 app/src/test/                      тесты на JVM: data, downloads, errors, ext, profiles, sync, ui, web; `resources/sync-vectors.json` — копия с ПК

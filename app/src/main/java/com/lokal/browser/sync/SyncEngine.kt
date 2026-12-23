@@ -458,6 +458,24 @@ class SyncEngine(
         return null
     }
 
+    /** A file of the common section by its hash: the package of an extension. Null — nobody has it. */
+    @Synchronized
+    fun commonFile(hash: String): ByteArray? = try { knowOthers(); blob("c", hash, null) } finally { packs.clear() }
+
+    /** Data of an extension in this profile (SYNC.md, 5.4), from the device that has written last. Only of profiles without a password. */
+    @Synchronized
+    fun extensionData(profileId: String, extension: String): ByteArray? {
+        knowOthers()
+        val name = "x-$profileId-$extension"
+        return remotes.entries.filter { name in it.value.manifest.files }.sortedByDescending { it.value.manifest.utc }.firstNotNullOfOrNull { readRemote(it.key, name, null) }
+    }
+
+    private fun knowOthers() {
+        if (listedAt != null) return
+        loadPublished()
+        readManifests(force = true)
+    }
+
     /** Puts together packs of the pictures that aren't in our folder yet: also of those got from others, whose devices may disappear. */
     private fun pack(group: String, state: SyncState, publicKey: String?, blobs: Map<String, () -> ByteArray?>, privateKey: ByteArray?, output: MutableMap<String, Outgoing>) {
         val index = LinkedHashMap(published!!.blobs[group].orEmpty())

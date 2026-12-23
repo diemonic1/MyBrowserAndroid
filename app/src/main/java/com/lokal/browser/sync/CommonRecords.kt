@@ -22,7 +22,7 @@ object CommonRecords {
 
     /** Records of all sections this phone shows and applies. */
     fun supports(key: String): Boolean = key in SETTINGS || KNOWN.any(key::startsWith)
-    private val KNOWN = listOf("profile/", "pcrypto/", "avatar/", "bm/", "bmo/", "h/", "f/tab-icons/", "f/bookmark-icons/")
+    private val KNOWN = listOf("profile/", "pcrypto/", "avatar/", "bm/", "bmo/", "h/", "ext/", "f/tab-icons/", "f/bookmark-icons/")
 
     fun capture(settings: Settings, profiles: Profiles): Map<String, String> = LinkedHashMap<String, String>().apply {
         for ((key, s) in SETTINGS) put(key, JsonText.quote(s.read(settings).name))

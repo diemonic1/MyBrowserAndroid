@@ -34,8 +34,9 @@ class SyncAppTest {
         val keys = CommonRecords.capture(Settings(errorReports = true, homeColumns = 3), default).keys
         assertEquals(setOf("ui/SearchEngine", "ui/ImageSearchEngine", "profile/default"), keys)
         assertTrue(keys.all(CommonRecords::supports))
-        for (key in listOf("ui/AccentColor", "ui/ErrorReports", "ui/HomeColumns", "ext/x", "site/x", "sites", "pins", "exh/x", "f/icons/x.png", "f/tablo/settings.json", "что угодно"))
+        for (key in listOf("ui/AccentColor", "ui/ErrorReports", "ui/HomeColumns", "site/x", "sites", "pins", "exh/x", "f/icons/x.png", "f/tablo/settings.json", "что угодно"))
             assertFalse(key, CommonRecords.supports(key))
+        assertTrue(CommonRecords.supports("ext/x"))
     }
 
     @Test fun settingsComeAndUnknownValuesChangeNothing() {

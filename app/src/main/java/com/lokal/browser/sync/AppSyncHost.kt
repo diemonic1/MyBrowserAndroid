@@ -9,6 +9,8 @@ import com.lokal.browser.data.History
 import com.lokal.browser.data.ProfileFiles
 import com.lokal.browser.data.ProfileInfo
 import com.lokal.browser.data.Session
+import com.lokal.browser.ext.ExtensionLibrary
+import com.lokal.browser.ext.Extensions
 import com.lokal.browser.profiles.ProfileSealing
 import com.lokal.browser.ui.Avatars
 import com.lokal.browser.web.SiteIcons
@@ -58,12 +60,13 @@ class AppSyncHost(
             map["avatar/${p.id}"] = "\"b:$hash\""
             blobs[hash] = { png }
         }
-        return map
+        return map + AppData.extensions.capture()
     }
 
     override fun applyCommon(changes: Map<String, String?>, blob: (hash: String) -> ByteArray?): Set<String> {
         if (changes.keys.any { it.startsWith("profile/") || it.startsWith("pcrypto/") }) AppData.syncProfiles { CommonRecords.apply(it, changes) }
         if (changes.keys.any { it.startsWith("ui/") }) onMain { AppData.syncSettings { CommonRecords.apply(it, changes) } }
+        if (changes.keys.any { it.startsWith(ExtensionLibrary.KEY) }) AppData.extensions.apply(changes).let { gone -> main.post { Extensions.sharedChanged(gone) } }
         val profiles = AppData.profiles
         val done = changes.keys.filterNotTo(HashSet()) { CommonRecords.waits(profiles, it) }
         for ((key, value) in changes) {

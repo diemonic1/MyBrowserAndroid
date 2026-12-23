@@ -2,6 +2,7 @@ package com.lokal.browser.data
 
 import com.lokal.browser.errors.ErrorReports
 import com.lokal.browser.sync.SyncEngine
+import org.json.JSONObject
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ScheduledExecutorService
@@ -11,7 +12,7 @@ import java.util.concurrent.ScheduledExecutorService
  * the main thread and then shown by [AppData.show].
  */
 class Session internal constructor(
-    val id: String, val files: ProfileFiles, writer: ScheduledExecutorService,
+    val id: String, val files: ProfileFiles, private val writer: ScheduledExecutorService,
     /** Only of a profile with a password (the sync reads others' files with it); wiped by [close]. */
     val privateKey: ByteArray? = null,
 ) {
@@ -40,11 +41,24 @@ class Session internal constructor(
     internal val answersSave = DelayedSave(answersStore, 100, writer)
     internal val downloadsSave = DelayedSave(downloadsStore, 100, writer)
 
+    /** Files of extensions, by their paths. */
+    private val extensionSaves = ConcurrentHashMap<String, DelayedSave>()
+
+    internal fun saveExtension(path: String, make: () -> JSONObject) =
+        extensionSaves.getOrPut(path) { DelayedSave(JsonStore(files, path), 300, writer) }.put(make)
+
+    /** Its data in this profile; what waits to be written there isn't written any more. */
+    internal fun deleteExtension(id: String) {
+        val folder = "ext/$id"
+        for ((path, save) in extensionSaves) if (path.startsWith("$folder/")) { save.drop(); extensionSaves.remove(path) }
+        writer.execute { files.list(folder).forEach(files::delete) }
+    }
+
     /** Those not yet written. */
     internal val tabStates = ConcurrentHashMap<String, ByteArray>()
 
     internal fun flush() {
-        for (write in listOf(tabsSave::flush, historySave::flush, bookmarksSave::flush, homeSave::flush, answersSave::flush, downloadsSave::flush, files::flush)) {
+        for (write in listOf<() -> Unit>(tabsSave::flush, historySave::flush, bookmarksSave::flush, homeSave::flush, answersSave::flush, downloadsSave::flush) + extensionSaves.values.map { it::flush } + listOf(files::flush)) {
             try {
                 write()
             } catch (e: IOException) {

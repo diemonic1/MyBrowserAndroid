@@ -332,6 +332,25 @@ object SyncHub {
         }
     }
 
+    // ───────────────────────────── extensions ─────────────────────────────
+
+    /** Something read from the cloud outside a pass; null — the sync is off, or nobody has it. Waits for the pass going on. */
+    private suspend fun <T> ask(action: (SyncEngine) -> T?): T? {
+        if (!isEnabled) return null
+        if (engine == null && !create()) throw SyncException(error ?: "Синхронизация сейчас занята. Попробуйте ещё раз.")
+        gate.lock()
+        try {
+            val e = engine ?: return null
+            cancelled = false
+            return withContext(Dispatchers.IO) { action(e) }
+        } finally {
+            gate.unlock()
+        }
+    }
+
+    suspend fun commonFile(hash: String): ByteArray? = ask { it.commonFile(hash) }
+    suspend fun extensionData(profileId: String, extension: String): ByteArray? = ask { it.extensionData(profileId, extension) }
+
     // ───────────────────────────── profiles ─────────────────────────────
 
     /** The pass going on will change nothing more; it may still take a moment to leave. */

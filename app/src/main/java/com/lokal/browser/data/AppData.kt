@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.lokal.browser.errors.ErrorReports
+import com.lokal.browser.ext.ExtensionLibrary
 import com.lokal.browser.profiles.ProfileSealing
 import com.lokal.browser.profiles.VaultFiles
 import com.lokal.browser.sync.SyncEngine
@@ -64,6 +65,9 @@ object AppData {
 
     /** The sync's own files, not of any profile. */
     val syncFiles: ProfileFiles by lazy { FolderFiles(File(root, "sync")) }
+
+    /** Packages of extensions, the same for all profiles. Reads the disk at first. */
+    val extensions: ExtensionLibrary by lazy { ExtensionLibrary(File(root, "extensions"), { syncFiles.delete(SyncEngine.COMMON) }) }
 
     /** Files common for all profiles. */
     val common: ProfileFiles get() = FolderFiles(root)

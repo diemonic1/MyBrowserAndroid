@@ -20,6 +20,10 @@ class DelayedSave(private val store: JsonStore, private val delayMs: Long, priva
         executor.schedule(::flush, delayMs, TimeUnit.MILLISECONDS)
     }
 
+    /** What waits isn't needed any more. */
+    @Synchronized
+    fun drop() { waiting = null }
+
     /** Writes now, if there is something to write. Couldn't — throws, and the data wait for the next time. */
     fun flush() = synchronized(writing) {
         take()?.let {

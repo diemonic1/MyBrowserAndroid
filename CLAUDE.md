@@ -4,7 +4,7 @@ Android-версия браузера с ПК (`../MyBrowserWindows`, WinUI 3 + 
 Android WebView. С пользователем общаться **по-русски**.
 
 ## Состояние
-Сделаны каркас (этап 1), вкладки и веб-страница (этап 2), главный экран (этап 3), экран вкладок (этап 4), загрузки, разрешения сайтов, ссылки и окна страниц (этап 5), история и закладки (этап 6), меню «☰», поиск по фото и голосом, настройки (этап 7), профили с паролем (этап 8), синхронизация (этапы 9–10; с настоящим облаком и ПК ещё не проверена), расширения (этап 11; Ads Block ждёт синхронизации, блокировка запросов — этап 12). Дальше — по этапам, контекст между ними очищается:
+Сделаны каркас (этап 1), вкладки и веб-страница (этап 2), главный экран (этап 3), экран вкладок (этап 4), загрузки, разрешения сайтов, ссылки и окна страниц (этап 5), история и закладки (этап 6), меню «☰», поиск по фото и голосом, настройки (этап 7), профили с паролем (этап 8), синхронизация (этапы 9–10; с настоящим облаком и ПК ещё не проверена), расширения (этап 11; Ads Block ждёт синхронизации), блокировка рекламы — uBlock Origin Lite и AdBlock (этап 12). Дальше — по этапам, контекст между ними очищается:
 
 1. `PROGRESS.md` — какой этап следующий, заметки и проблемы.
 2. `docs/PLAN.md` — разделы 0–2 и свой этап. Делать один этап, записать итог в `PROGRESS.md`, остановиться. Этапы 5–13 идут подряд отдельными агентами — план, 0.6.
@@ -51,7 +51,7 @@ app/src/main/java/com/lokal/browser/
   profiles/  ProfileManager (действия с профилями, автозакрытие), ProfileVault, ProfileSealing, VaultFiles (шифрование), WebProfiles (cookies) — docs/agents/PROFILES.md
   sync/      SyncEngine (проход), SyncState (diff, merge), ProfileRecords (данные ↔ записи), SyncHost, SyncCrypto, S3Client, SyncConnection, JsonText;
              SyncHub (когда и что в приложении), AppSyncHost, CommonRecords, SyncSettings, KeystoreBox, SyncRhythm, SyncTexts — docs/agents/SYNC.md
-  ext/       Extensions (всё вместе), ExtPackage и CrxFile (пакет), PageExtensions (скрипты на сайтах), ExtApi (`chrome.*`), ExtWeb (окна и фон) — docs/agents/EXTENSIONS.md
+  ext/       Extensions (всё вместе), ExtPackage и CrxFile (пакет), PageExtensions (скрипты на сайтах), ExtApi (`chrome.*`), ExtWeb (окна и фон), RuleIndex и ExtRules (блокировка запросов) — docs/agents/EXTENSIONS.md
   downloads/ Downloads (очередь и список), HttpDownload, SavedFile, FileNames, DownloadService (уведомление) — docs/agents/DOWNLOADS.md;
              файлы из самой страницы (`blob:`) — web/PageFiles.kt
   ui/        App (оболочка), Nav (переходы, «Назад»), Motion (все анимации, план 1.15), PageScreen,
@@ -63,7 +63,7 @@ app/src/main/java/com/lokal/browser/
              Profiles, Avatars (список профилей, окна, аватарки) — docs/agents/PROFILES.md;
              SyncScreen (настройки синхронизации и её вопросы) — docs/agents/SYNC.md;
              Browsing (действия с вкладками), AddressEditor (ввод адреса), BottomPanel, Menu (нижний лист), ErrorConsent, Components (кнопки, окно-вопрос, toast), Theme (Lk), Lucide
-app/src/debug/                     проверки по adb: TestErrorActivity (пробная ошибка, пропажа движка), TestPhotoActivity (поиск по своей картинке), TestSiteDataActivity (очистка на отдельном профиле), TestProfilesActivity (шифрование и аватарка), TestSyncActivity (ядро синхронизации и его скорость)
+app/src/debug/                     проверки по adb: TestErrorActivity (пробная ошибка, пропажа движка), TestPhotoActivity (поиск по своей картинке), TestSiteDataActivity (очистка на отдельном профиле), TestProfilesActivity (шифрование и аватарка), TestSyncActivity (ядро синхронизации и его скорость), TestRulesActivity (скорость правил блокировки)
 app/src/main/assets/page-translate.js  скрипт перевода, копия с ПК
 app/src/main/assets/ext/chrome.js  `chrome.*` для расширений
 app/src/test/                      тесты на JVM: data, downloads, errors, ext, profiles, sync, ui, web; `resources/sync-vectors.json` — копия с ПК

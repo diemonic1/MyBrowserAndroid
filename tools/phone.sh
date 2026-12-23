@@ -1,0 +1,37 @@
+# Проверка на телефоне по adb. Из корня проекта, в Git Bash:  . tools/phone.sh
+# Нажатия идут, только если на экране наш браузер. Снимки и записи — в .cache/phone (в git не попадают).
+export MSYS_NO_PATHCONV=1
+PKG=com.lokal.browser
+P=.cache/phone; mkdir -p $P
+UNITY=$(grep -oP '(?<=UNITY_ANDROID_PLAYER=).*' local.env | tr -d '\r"' | tr '\\' '/')
+ADB="$UNITY/SDK/platform-tools/adb.exe"
+# Телефон виден дважды (USB и Wi-Fi) — берём первый живой.
+[ -n "$ANDROID_SERIAL" ] || export ANDROID_SERIAL=$("$ADB" devices | awk '$2=="device"{print $1; exit}')
+adb(){ "$ADB" "$@"; }
+ours(){ adb shell dumpsys window | grep mCurrentFocus | grep -q $PKG || { echo "НЕ НАШЕ ОКНО: нажатие отменено" >&2; return 1; }; }
+inp(){ ours && adb shell input "$@"; }
+tap(){ inp tap $1 $2; sleep ${3:-0.8}; }                # tap x y [пауза]
+hold(){ inp swipe $1 $2 $1 $2 700; sleep 0.8; }
+back(){ inp keyevent 4; sleep 0.8; }
+start(){ adb shell am start -n $PKG/.MainActivity >/dev/null; sleep ${1:-2}; }
+stop(){ adb shell am force-stop $PKG; }
+shot(){ adb shell screencap -p /sdcard/Download/mbprobe.png; adb pull /sdcard/Download/mbprobe.png $P/$1.png >/dev/null 2>&1; adb shell rm /sdcard/Download/mbprobe.png; }
+sheet(){ local o=$1; shift; python - $P $o "$@" <<'P'
+import sys
+from PIL import Image
+d,o,n=sys.argv[1],sys.argv[2],sys.argv[3:]
+im=[Image.open(f'{d}/{i}.png').convert('RGB').resize((400,867)) for i in n]
+w=Image.new('RGB',(400*min(5,len(n)),867*((len(n)+4)//5)))
+for i,x in enumerate(im): w.paste(x,(400*(i%5),867*(i//5)))
+w.save(f'{d}/{o}.png')
+P
+}                                                          # sheet итог a b c — снимки одной картинкой
+rec(){ local n=$1 t=$2; shift 2; adb shell "screenrecord --time-limit $t --size 540x1170 /sdcard/Download/mb.mp4" & sleep 0.7; eval "$@"; wait $!
+ adb pull /sdcard/Download/mb.mp4 $P/$n.mp4 >/dev/null 2>&1; adb shell rm /sdcard/Download/mb.mp4
+ ffmpeg -y -v error -i $P/$n.mp4 -vf "select='gt(scene,0.001)',scale=190:-1,tile=10x3" -fps_mode vfr -frames:v 1 $P/$n.png; }   # rec имя секунды 'команды' — кадры анимации
+install(){ adb install -r "$(ls -t app/build/outputs/apk/debug/*.apk | head -1)" 2>&1 | tail -1; adb logcat -b crash -c; start; }
+crashes(){ adb logcat -b crash -d | tail -${1:-5}; }
+data(){ adb shell run-as $PKG cat files/data/profiles/default/$1; echo; }
+# Данные пользователя: перед проверками save_data, в конце restore_data.
+save_data(){ stop; adb shell "run-as $PKG sh -c 'test -d files/check-backup && echo УЖЕ ЕСТЬ КОПИЯ: сначала restore_data || { cp -r files/data files/check-backup && echo копия сделана; }'"; }
+restore_data(){ stop; adb shell "run-as $PKG sh -c 'test -s files/check-backup/profiles.json && rm -rf files/data && mv files/check-backup files/data && echo данные возвращены'"; }

@@ -1,0 +1,53 @@
+package com.lokal.browser.ui
+
+import android.content.Intent
+import android.net.Uri
+import android.speech.RecognizerIntent
+import com.lokal.browser.data.AppData
+import com.lokal.browser.errors.ErrorReports
+import com.lokal.browser.web.Browser
+import com.lokal.browser.web.FileChooser
+import com.lokal.browser.web.PhotoSearch
+import com.lokal.browser.web.SystemAsk
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.IOException
+
+// Other ways to search than typing: a picture ("+") and the voice.
+
+fun openPhotoMenu() {
+    Ui.menu = MenuSpec("Поиск по фото", null, listOf(
+        MenuAction(Lucide.Camera, "Сделать фото") { FileChooser.photo { if (it != null) searchPhoto(it) } },
+        MenuAction(Lucide.Image, "Выбрать из галереи") { FileChooser.picture { if (it != null) searchPhoto(it) } },
+    ))
+}
+
+private val scope = MainScope()
+
+fun searchPhoto(uri: Uri) {
+    scope.launch {
+        try {
+            val engine = AppData.settings.imageSearchEngine
+            val search = withContext(Dispatchers.IO) { PhotoSearch.read(uri, engine).also { FileChooser.forget(uri) } }
+            Browser.openPhotoSearch(search)
+            Ui.open(Screen.Page)
+        } catch (e: Exception) {
+            // Broken or unknown pictures come in many kinds of exceptions.
+            if (e !is IOException) ErrorReports.report(e, unhandled = false)
+            toast("Не получилось открыть эту картинку")
+        }
+    }
+}
+
+/** Android's own window listens and turns the speech into text; the app needs no access to the microphone for it. */
+fun openVoiceSearch() {
+    val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+        .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_WEB_SEARCH)
+        .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ru-RU").putExtra(RecognizerIntent.EXTRA_PROMPT, "Говорите")
+        .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+    SystemAsk.open(intent, onNoApp = { toast("На телефоне нет программы, которая распознаёт речь. Она есть в приложении Google") }) { result ->
+        result?.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.let(::openInput)
+    }
+}

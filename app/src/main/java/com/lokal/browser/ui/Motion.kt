@@ -71,21 +71,21 @@ object Motion {
         Screen.Page -> 0
         Screen.Home -> 1
         Screen.Tabs -> 2
-        Screen.Settings, Screen.EditButtons, Screen.Downloads, Screen.History, Screen.Bookmarks -> 3
+        Screen.Settings, Screen.EditButtons, Screen.Downloads, Screen.History, Screen.Bookmarks, Screen.Extensions -> 3
     }
 
     private fun Screen.enter(): EnterTransition = when (this) {
         Screen.Page -> EnterTransition.None
         Screen.Home -> riseIn
         Screen.Tabs -> fadeIn(show()) + scaleIn(show(), 0.94f)
-        Screen.Settings, Screen.EditButtons, Screen.Downloads, Screen.History, Screen.Bookmarks -> fadeIn(show()) + slideInHorizontally(show()) { it / 6 }
+        Screen.Settings, Screen.EditButtons, Screen.Downloads, Screen.History, Screen.Bookmarks, Screen.Extensions -> fadeIn(show()) + slideInHorizontally(show()) { it / 6 }
     }
 
     /** Leaving the main screen or the tabs is going into a page: they come nearer and melt. */
     private fun Screen.exit(): ExitTransition = when (this) {
         Screen.Page -> ExitTransition.None
         Screen.Home, Screen.Tabs -> fadeOut(tween(150, easing = ease)) + scaleOut(tween(150, easing = ease), 1.05f)
-        Screen.Settings, Screen.EditButtons, Screen.Downloads, Screen.History, Screen.Bookmarks -> fadeOut(hide()) + slideOutHorizontally(hide()) { it / 6 }
+        Screen.Settings, Screen.EditButtons, Screen.Downloads, Screen.History, Screen.Bookmarks, Screen.Extensions -> fadeOut(hide()) + slideOutHorizontally(hide()) { it / 6 }
     }
 }
 

@@ -133,7 +133,7 @@ fun HomeScreen() {
             )
         }
         BottomPanel(
-            address = null, leftIcon = Lucide.Plus, leftLabel = "Поиск по фото", onLeft = ::notReady, onField = { Ui.editing = "" },
+            address = null, leftIcon = Lucide.Plus, leftLabel = "Поиск по фото", onLeft = ::openPhotoMenu, onField = { Ui.editing = "" },
             modifier = Modifier.align(Alignment.BottomCenter).onSizeChanged { panel = it.height },
         )
 

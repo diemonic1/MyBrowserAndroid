@@ -63,6 +63,17 @@ object FileChooser {
         }
     }
 
+    /** A photo for the app itself; [forget] it afterwards. */
+    fun photo(done: (Uri?) -> Unit) = capture(false, done)
+
+    /** A picture from the gallery for the app itself. */
+    fun picture(done: (Uri?) -> Unit) = pickMedia(Accept(listOf("image/*")), many = false) { done(it.firstOrNull(::isForeign)) }
+
+    /** Our own photo is no longer needed; a picture of the user's is left alone. */
+    fun forget(uri: Uri) {
+        if (uri.scheme == "content" && !isForeign(uri)) BrowserApp.instance.contentResolver.delete(uri, null, null)
+    }
+
     /** Another app may answer with a path to our own files: a page must not get them. */
     private fun isForeign(uri: Uri) = uri.scheme == "content" && uri.authority?.startsWith(BrowserApp.instance.packageName) != true
 

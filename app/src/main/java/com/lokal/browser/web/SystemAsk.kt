@@ -51,8 +51,8 @@ object SystemAsk {
         }
     }
 
-    /** Null — cancelled, or there is no app for it. */
-    fun open(intent: Intent, done: (ActivityResult?) -> Unit) {
+    /** Null — cancelled, or there is no app for it (then [onNoApp] first). */
+    fun open(intent: Intent, onNoApp: () -> Unit = {}, done: (ActivityResult?) -> Unit) {
         val launcher = window
         if (launcher == null || onResult != null) return done(null)
         onResult = done
@@ -60,9 +60,11 @@ object SystemAsk {
             launcher.launch(intent)
         } catch (_: ActivityNotFoundException) {
             onResult = null
+            onNoApp()
             done(null)
         } catch (_: SecurityException) {
             onResult = null
+            onNoApp()
             done(null)
         }
     }

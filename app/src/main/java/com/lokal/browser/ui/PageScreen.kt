@@ -39,6 +39,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -126,15 +127,18 @@ fun PageScreen(page: Page, visible: Boolean, drawn: Boolean) {
         ProgressLine(page)
         PullIcon(page)
 
-        val hidden by animateFloatAsState(if (page.panelShown && !keyboard) 0f else 1f, Motion.move(), label = "panel")
-        BottomPanel(
-            address = page.address.takeIf { it.isNotEmpty() && it != "about:blank" }?.let(::shortAddress),
-            leftIcon = if (page.loading) Lucide.X else Lucide.RefreshCw, leftLabel = if (page.loading) "Остановить" else "Обновить",
-            onLeft = { if (page.loading) page.stop() else page.reload() },
-            onField = { Ui.editing = page.address.takeIf { it != "about:blank" }.orEmpty() },
-            modifier = Modifier.align(Alignment.BottomCenter).onSizeChanged { panelHeight = it.height }
-                .graphicsLayer { translationY = hidden * size.height }.background(Lk.bg),
-        )
+        val hidden by animateFloatAsState(if (page.panelShown && !keyboard && page.finding == null) 0f else 1f, Motion.move(), label = "panel")
+        Column(Modifier.align(Alignment.BottomCenter).graphicsLayer { translationY = hidden * size.height }) {
+            TranslationStrip(page)
+            BottomPanel(
+                address = page.address.takeIf { it.isNotEmpty() && it != "about:blank" }?.let(::shortAddress),
+                leftIcon = if (page.loading) Lucide.X else Lucide.RefreshCw, leftLabel = if (page.loading) "Остановить" else "Обновить",
+                onLeft = { if (page.loading) page.stop() else page.reload() },
+                onField = { Ui.editing = page.address.takeIf { it != "about:blank" }.orEmpty() },
+                modifier = Modifier.onSizeChanged { panelHeight = it.height }.background(Lk.bg),
+            )
+        }
+        key(page) { FindBar(page, visible, Modifier.align(Alignment.BottomCenter)) }
     }
 }
 

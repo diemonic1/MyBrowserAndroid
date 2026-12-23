@@ -67,4 +67,10 @@ object Lucide {
     val EllipsisVertical: ImageVector by lazy { lucide("EllipsisVertical", false, "M11 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0", "M11 5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0", "M11 19a1 1 0 1 0 2 0a1 1 0 1 0 -2 0") }
     val BookmarkX: ImageVector by lazy { lucide("BookmarkX", false, "m14.5 7.5-5 5", "M17 3a2 2 0 0 1 2 2v15a1 1 0 0 1-1.496.868l-4.512-2.578a2 2 0 0 0-1.984 0l-4.512 2.578A1 1 0 0 1 5 20V5a2 2 0 0 1 2-2z", "m9.5 7.5 5 5") }
     val BookmarkPlus: ImageVector by lazy { lucide("BookmarkPlus", false, "M12 7v6", "M15 10H9", "M17 3a2 2 0 0 1 2 2v15a1 1 0 0 1-1.496.868l-4.512-2.578a2 2 0 0 0-1.984 0l-4.512 2.578A1 1 0 0 1 5 20V5a2 2 0 0 1 2-2z") }
+    val Languages: ImageVector by lazy { lucide("Languages", false, "m5 8 6 6", "m4 14 6-6 2-3", "M2 5h12", "M7 2h1", "m22 22-5-10-5 10", "M14 18h6") }
+    val Monitor: ImageVector by lazy { lucide("Monitor", false, "M4 3h16a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-16a2 2 0 0 1 -2 -2v-10a2 2 0 0 1 2 -2Z", "M8 21L16 21", "M12 17L12 21") }
+    val Smartphone: ImageVector by lazy { lucide("Smartphone", false, "M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-16a2 2 0 0 1 2 -2Z", "M12 18h.01") }
+    val TextSearch: ImageVector by lazy { lucide("TextSearch", false, "M21 5H3", "M10 12H3", "M10 19H3", "M14 15a3 3 0 1 0 6 0a3 3 0 1 0 -6 0", "m21 19-1.9-1.9") }
+    val ChevronUp: ImageVector by lazy { lucide("ChevronUp", false, "m18 15-6-6-6 6") }
+    val ChevronDown: ImageVector by lazy { lucide("ChevronDown", false, "m6 9 6 6 6-6") }
 }

@@ -12,9 +12,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -51,6 +54,7 @@ fun ContextSheet(menu: MenuSpec, sheet: Modifier = Modifier) {
         Column(
             sheet
                 .fillMaxWidth()
+                .statusBarsPadding()
                 .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
                 .background(Lk.card)
                 .blockTouches()
@@ -66,20 +70,23 @@ fun ContextSheet(menu: MenuSpec, sheet: Modifier = Modifier) {
                     Text(menu.subtitle, style = Lk.sansStyle(13.sp, color = Lk.muted), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
-            for (a in menu.actions) {
-                if (a.divider) {
-                    Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).height(1.dp).background(Color.White.copy(alpha = 0.15f)))
-                }
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .clickable(enabled = Ui.menu === menu) { menu.chosen = true; Ui.menu = null; a.onClick() }
-                        .padding(horizontal = 20.dp, vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(a.icon, null, Modifier.size(20.dp), tint = Lk.text)
-                    Spacer(Modifier.width(16.dp))
-                    Text(a.label, style = Lk.sansStyle(16.sp))
+            // On a turned phone all of it doesn't fit.
+            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+                for (a in menu.actions) {
+                    if (a.divider) {
+                        Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).height(1.dp).background(Color.White.copy(alpha = 0.15f)))
+                    }
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .clickable(enabled = Ui.menu === menu) { menu.chosen = true; Ui.menu = null; a.onClick() }
+                            .padding(horizontal = 20.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(a.icon, null, Modifier.size(20.dp), tint = Lk.text)
+                        Spacer(Modifier.width(16.dp))
+                        Text(a.label, style = Lk.sansStyle(16.sp))
+                    }
                 }
             }
             menu.extra?.invoke()

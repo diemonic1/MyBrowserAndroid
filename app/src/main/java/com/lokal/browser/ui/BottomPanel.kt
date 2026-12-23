@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.sp
 import com.lokal.browser.data.AppData
 import com.lokal.browser.data.Bookmark
 import com.lokal.browser.web.Browser
+import com.lokal.browser.web.PageTranslation
 import com.lokal.browser.web.isWebUrl
 import com.lokal.browser.web.shortAddress
 
@@ -63,7 +64,7 @@ fun BottomPanel(address: String?, leftIcon: ImageVector, leftLabel: String, onLe
                 style = Lk.sansStyle(16.sp, color = if (address == null) FieldHint else FieldText),
                 textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
-            IconBtn(Lucide.Mic, ::notReady, Modifier.label("Голосовой ввод"), tint = FieldIcon)
+            IconBtn(Lucide.Mic, ::openVoiceSearch, Modifier.label("Голосовой ввод"), tint = FieldIcon)
         }
         Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.SpaceAround, verticalAlignment = Alignment.CenterVertically) {
             IconBtn(Lucide.User, ::notReady, Modifier.label("Профиль"), tint = Lk.white, size = 25.dp)
@@ -96,11 +97,21 @@ private fun TabCount(count: Int) {
 
 internal fun Modifier.label(text: String) = semantics { contentDescription = text }
 
-/** The menu "☰": the rest of its items comes with their stages. */
+/** The menu "☰" (docs/PLAN.md, 1.6): on a page — also what can be done with it. */
 private fun openMainMenu() {
     val page = Browser.current.takeIf { Ui.nav.current == Screen.Page && isWebUrl(it?.url) }
     Ui.menu = MenuSpec("Меню", null, buildList {
         if (page != null) {
+            add(MenuAction(Lucide.Share2, "Поделиться") { share(page.address) })
+            // Our own page of an error has nothing to look for in or to translate.
+            if (page.error == null) {
+                add(
+                    if (page.translation.state == PageTranslation.State.None) MenuAction(Lucide.Languages, "Перевести страницу") { page.translation.start() }
+                    else MenuAction(Lucide.Languages, "Показать оригинал") { page.translation.showOriginal() },
+                )
+                add(MenuAction(Lucide.TextSearch, "Найти на странице") { page.find("") })
+            }
+            add(MenuAction(if (page.desktop) Lucide.Smartphone else Lucide.Monitor, if (page.desktop) "Мобильная версия" else "Версия для ПК") { Browser.switchDesktop() })
             val saved = AppData.bookmarks.find(page.url)
             add(
                 if (saved == null) MenuAction(Lucide.BookmarkPlus, "Добавить в закладки") { Ui.bookmark = Bookmark(Bookmark.newId(), page.title.ifBlank { shortAddress(page.url) }, page.url) }
@@ -110,6 +121,7 @@ private fun openMainMenu() {
         add(MenuAction(Lucide.Clock, "История", divider = page != null) { Ui.open(Screen.History) })
         add(MenuAction(Lucide.Download, "Загрузки") { Ui.open(Screen.Downloads) })
         add(MenuAction(Lucide.Bookmark, "Закладки") { Ui.open(Screen.Bookmarks) })
+        add(MenuAction(Lucide.Puzzle, "Расширения") { Ui.open(Screen.Extensions) })
         add(MenuAction(Lucide.Settings, "Настройки") { Ui.open(Screen.Settings) })
     })
 }

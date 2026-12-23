@@ -17,6 +17,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -27,22 +28,30 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.lokal.browser.BrowserApp
 import com.lokal.browser.data.AppData
+import com.lokal.browser.data.SearchEngine
 import com.lokal.browser.data.SiteAccess
 import com.lokal.browser.errors.ErrorConsentText
 import com.lokal.browser.web.DefaultBrowser
 import com.lokal.browser.web.shortAddress
 
-/** Settings (docs/PLAN.md, 1.12): the switch of error reports and the version; the rest is stage 7. */
+/** Settings (docs/PLAN.md, 1.12); the sync comes at stage 10. */
 @Composable
 fun SettingsScreen() {
     val version = remember { BrowserApp.instance.run { packageManager.getPackageInfo(packageName, 0).versionName.orEmpty() } }
     Column(Modifier.fillMaxSize().background(Lk.bg).blockTouches().systemBarsPadding()) {
         Row(Modifier.padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconBtn(Lucide.ArrowLeft, Ui::back)
+            IconBtn(Lucide.ArrowLeft, Ui::back, Modifier.label("Назад"))
             Text("Настройки", style = Lk.sansStyle(18.sp, FontWeight.SemiBold, Lk.white))
         }
         Column(Modifier.verticalScroll(rememberScrollState())) {
-            SectionLabel("Браузер по умолчанию")
+            val settings = AppData.settings
+            SectionLabel("Поиск")
+            ChoiceRow("Google", settings.searchEngine == SearchEngine.Google) { AppData.change { it.copy(searchEngine = SearchEngine.Google) } }
+            ChoiceRow("Яндекс", settings.searchEngine == SearchEngine.Yandex) { AppData.change { it.copy(searchEngine = SearchEngine.Yandex) } }
+            SectionLabel("Поиск по картинке", Modifier.padding(top = 12.dp))
+            ChoiceRow("Яндекс", settings.imageSearchEngine == SearchEngine.Yandex) { AppData.change { it.copy(imageSearchEngine = SearchEngine.Yandex) } }
+            ChoiceRow("Google", settings.imageSearchEngine == SearchEngine.Google) { AppData.change { it.copy(imageSearchEngine = SearchEngine.Google) } }
+            SectionLabel("Браузер по умолчанию", Modifier.padding(top = 12.dp))
             var ours by remember { mutableStateOf(DefaultBrowser.isOurs()) }
             // It could be changed in the phone's settings meanwhile.
             LifecycleResumeEffect(Unit) { ours = DefaultBrowser.isOurs(); onPauseOrDispose { } }
@@ -51,6 +60,11 @@ fun SettingsScreen() {
                 Box(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) { PillButton("Сделать MyBrowser") { DefaultBrowser.ask() } }
             }
             SiteAnswersList()
+            SectionLabel("Очистка данных", Modifier.padding(top = 12.dp))
+            Hint("История, данные сайтов и кеш")
+            var clearing by rememberSaveable { mutableStateOf(false) }
+            Box(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) { PillButton("Очистить…") { clearing = true } }
+            if (clearing) ClearDataDialog { clearing = false }
             SectionLabel("Отчёты об ошибках", Modifier.padding(top = 12.dp))
             SwitchRow("Отправлять анонимные отчёты", AppData.settings.errorReports == true, ::setErrorReports)
             Hint(ErrorConsentText.WHAT)

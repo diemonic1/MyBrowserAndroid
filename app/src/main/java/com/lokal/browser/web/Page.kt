@@ -32,12 +32,13 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.lokal.browser.data.SearchEngine
 import com.lokal.browser.data.SiteAccess
 import com.lokal.browser.web.Question.Kind
 import com.lokal.browser.web.Question.ScriptType
 
 /** A tab's page that is in memory: its WebView and what the screen shows about it. Main thread only. */
-class Page(context: Context, val tabId: String, val openerId: String?, private val events: Events) {
+class Page(context: Context, val tabId: String, val openerId: String?, desktop: Boolean, private val events: Events) {
     /** A file instead of a page. */
     class OfferedFile(val url: String, val disposition: String?, val mime: String, val size: Long?)
 
@@ -69,6 +70,7 @@ class Page(context: Context, val tabId: String, val openerId: String?, private v
         fun onIcon(page: Page, icon: Bitmap)
         fun onIconAddress(page: Page, address: String)
         fun onEngineGone(page: Page, crashed: Boolean)
+        fun onMessage(page: Page, text: String)
     }
 
     var url by mutableStateOf("")
@@ -102,6 +104,13 @@ class Page(context: Context, val tabId: String, val openerId: String?, private v
 
     val web = BrowserWebView(context)
     val files = PageFiles(web)
+    val translation = PageTranslation(web) { events.onMessage(this, it) }
+    private val desktopView = DesktopView(web)
+    /** The "version for PC" was asked for. */
+    var desktop by mutableStateOf(desktop)
+        private set
+    /** A picture on its way to a search engine; null — its results are here, or it was never there. */
+    private var photo: PhotoSearch? = null
     private val panel = PanelRules((24 * context.resources.displayMetrics.density).toInt())
     /** A restored page is not a new visit. */
     private var restoredUrl: String? = null
@@ -138,6 +147,7 @@ class Page(context: Context, val tabId: String, val openerId: String?, private v
         }
         web.onTouched = { offersRefused = false }
         web.setOnLongClickListener { onLongPress() }
+        web.setFindListener { at, total, done -> if (done && finding != null) found = Found(if (total == 0) 0 else at + 1, total) }
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -158,10 +168,97 @@ class Page(context: Context, val tabId: String, val openerId: String?, private v
         }
         // As in Chrome: signing in through another site often needs them.
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, true)
-        BrowserIdentity.apply(web)
+        desktopView.set(desktop)
+    }
+
+    /** Opens the site again, as for a computer or as for a phone. */
+    fun switchDesktop(on: Boolean) {
+        desktop = on
+        desktopView.set(on)
+        // Asked as a phone, the site could have sent us to its version for phones: ask from the beginning.
+        val first = web.originalUrl
+        when {
+            error != null -> reload()
+            on && isWebUrl(first) && hostOf(first!!) != hostOf(url) -> load(first)
+            // Not a reload: it would bring back the zoom of the other version. Except where loading would only move to `#place`.
+            '#' in url -> reload()
+            else -> load(url)
+        }
+    }
+
+    /** What is being looked for on the page; null — nothing. */
+    var finding by mutableStateOf<String?>(null)
+        private set
+    var found by mutableStateOf<Found?>(null)
+        private set
+
+    /** The match shown, from 1, and how many there are. */
+    class Found(val at: Int, val total: Int)
+
+    fun find(text: String) {
+        finding = text
+        if (text.isEmpty()) {
+            found = null
+            web.clearMatches()
+        } else web.findAllAsync(text)
+    }
+
+    fun findNext(forward: Boolean) { if ((found?.total ?: 0) > 0) web.findNext(forward) }
+
+    fun closeFind() {
+        if (finding == null) return
+        finding = null
+        found = null
+        web.clearMatches()
+    }
+
+    fun searchPhoto(search: PhotoSearch) {
+        startLoading(search.start)
+        error = null
+        opening = search.start
+        photo = search
+        if (search.engine == SearchEngine.Google) web.loadDataWithBaseURL(PhotoSearch.GOOGLE, search.googlePage(System.currentTimeMillis()), "text/html", "utf-8", null)
+        else {
+            web.loadUrl(PhotoSearch.YANDEX)
+            web.postDelayed({ giveToYandex(search, 0, 0) }, YANDEX_STEP_MS)
+        }
+    }
+
+    /** The page of Yandex draws itself for a while, and may ask first whether we are a robot. [given] — how many steps ago it got the picture. */
+    private fun giveToYandex(search: PhotoSearch, step: Int, given: Int) {
+        if (photo !== search) return
+        if (step * YANDEX_STEP_MS > (if ("captcha" in url) 300_000 else 45_000)) {
+            photo = null
+            finishLoading()
+            return events.onMessage(this, "Яндекс не принял картинку. Попробуйте ещё раз или выберите Google в настройках")
+        }
+        fun again(given: Int) { web.postDelayed({ giveToYandex(search, step + 1, given) }, YANDEX_STEP_MS) }
+        when (given) {
+            0 -> web.evaluateJavascript(PhotoSearch.YANDEX_READY) { ready ->
+                if (photo !== search) return@evaluateJavascript
+                // It is there, but its page may still be waking up.
+                if (ready == "true" && url.startsWith(PhotoSearch.YANDEX)) web.postDelayed({ if (photo === search) web.evaluateJavascript(search.yandexScript(paste = false), null) }, 600)
+                again(if (ready == "true" && url.startsWith(PhotoSearch.YANDEX)) 1 else 0)
+            }
+            YANDEX_PATIENCE -> {
+                web.evaluateJavascript(search.yandexScript(paste = true), null)
+                again(given + 1)
+            }
+            else -> again(given + 1)
+        }
+    }
+
+    /** The results have opened: "Back" must not send the picture again. */
+    private fun photoFound(newUrl: String) {
+        val search = photo ?: return
+        val there = if (search.engine == SearchEngine.Yandex) PhotoSearch.isYandexResult(newUrl) else isWebUrl(newUrl) && newUrl != PhotoSearch.GOOGLE
+        if (!there) return
+        photo = null
+        web.clearHistory()
     }
 
     fun load(address: String) {
+        photo = null
         startLoading(address)
         error = null
         opening = address
@@ -191,7 +288,7 @@ class Page(context: Context, val tabId: String, val openerId: String?, private v
     }
 
     fun saveState(): ByteArray? {
-        if (isBlank) return null
+        if (isBlank || photo != null) return null
         val bundle = Bundle()
         web.saveState(bundle) ?: return null
         return PageState.toBytes(bundle)
@@ -200,6 +297,7 @@ class Page(context: Context, val tabId: String, val openerId: String?, private v
     fun reload() {
         val failed = error
         showPanel()
+        photo?.let { return searchPhoto(it) }
         if (failed != null && web.url != failed.url) load(failed.url) else {
             startLoading(address)
             web.reload()
@@ -207,6 +305,7 @@ class Page(context: Context, val tabId: String, val openerId: String?, private v
     }
 
     fun stop() {
+        photo = null
         web.stopLoading()
         finishLoading()
     }
@@ -308,6 +407,7 @@ class Page(context: Context, val tabId: String, val openerId: String?, private v
         leaveFullScreen()
         Questions.drop(this)
         files.close()
+        translation.close()
     }
 
     /** The page learns that it is on the whole screen a bit later than we do. */
@@ -347,6 +447,8 @@ class Page(context: Context, val tabId: String, val openerId: String?, private v
     }
 
     private fun finishLoading() {
+        // One page has loaded, but it is only on the way to the results.
+        if (photo != null && error == null) return
         loading = false
         refreshing = false
         pending = null
@@ -384,6 +486,7 @@ class Page(context: Context, val tabId: String, val openerId: String?, private v
             windowsMuted = false
             askedApp = false
             Questions.drop(this@Page) { it is Kind.Access }
+            closeFind()
         }
 
         /** The new page is on the screen instead of the old one. */
@@ -393,13 +496,16 @@ class Page(context: Context, val tabId: String, val openerId: String?, private v
         }
 
         override fun doUpdateVisitedHistory(view: WebView, newUrl: String, isReload: Boolean) {
-            canGoBack = view.canGoBack()
+            photoFound(newUrl)
+            val passing = photo != null
+            canGoBack = view.canGoBack() && !passing
             pending = null
-            opening = null
+            if (!passing) opening = null
             loginGiven = null
             val changed = url != newUrl
             url = newUrl
             if (changed) title = view.title.orEmpty().takeIf { error == null && isRealTitle(it, newUrl) }.orEmpty()
+            if (passing) return
             events.onAddress(this@Page)
             val restored = restoredUrl
             restoredUrl = null
@@ -536,6 +642,9 @@ class Page(context: Context, val tabId: String, val openerId: String?, private v
             "if(!e)return null;if(e.tagName==='IFRAME')return true;const v=e.tagName==='VIDEO'?e:e.querySelector('video');return v?(v.videoWidth?v.videoWidth>v.videoHeight:null):false})()"
         private val EMPTY by lazy { Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888) }
         private const val IN_A_ROW_MS = 1_500L
+        private const val YANDEX_STEP_MS = 400L
+        /** In steps: after that the other way is tried. */
+        private const val YANDEX_PATIENCE = 20
         private val OPENED = setOf("http", "https", "about", "blob", "data", "javascript")
     }
 }

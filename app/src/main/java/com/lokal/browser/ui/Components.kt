@@ -9,7 +9,12 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.remember
 import androidx.compose.material3.ripple
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -31,6 +36,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -93,6 +99,19 @@ fun SwitchRow(text: String, checked: Boolean, onChange: (Boolean) -> Unit) {
                 uncheckedThumbColor = Lk.muted, uncheckedTrackColor = Lk.card, uncheckedBorderColor = Lk.border2,
             ),
         )
+    }
+}
+
+/** A choice among a few: the chosen one in the accent colour with a check. */
+@Composable
+fun ChoiceRow(text: String, selected: Boolean, onClick: () -> Unit) {
+    val color by animateColorAsState(if (selected) Lk.accent else Lk.text, Motion.show(), label = "chosen")
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp).height(20.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(text, style = Lk.sansStyle(15.sp, color = color), modifier = Modifier.weight(1f))
+        AnimatedVisibility(selected, enter = fadeIn(Motion.show()) + scaleIn(Motion.show()), exit = fadeOut(Motion.hide())) { Icon(Lucide.Check, null, Modifier.size(18.dp), tint = Lk.accent) }
     }
 }
 

@@ -3,8 +3,8 @@ package com.lokal.browser.data
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** An open tab. [id] lives only on this phone (its snapshot, its WebView); sync gets `Url` and `Title` (SYNC.md, 5.4). */
-data class TabState(val id: String, val url: String, val title: String)
+/** An open tab. [id] and [desktop] ("version for PC") live only on this phone; sync gets `Url` and `Title` (SYNC.md, 5.4). */
+data class TabState(val id: String, val url: String, val title: String, val desktop: Boolean = false)
 
 /** Open tabs of a profile, oldest first. [activeId] — the tab last looked at. */
 data class Tabs(val items: List<TabState> = emptyList(), val activeId: String? = null) {
@@ -23,11 +23,13 @@ data class Tabs(val items: List<TabState> = emptyList(), val activeId: String? =
     fun update(id: String, url: String, title: String): Tabs {
         val i = items.indexOfFirst { it.id == id }
         if (i < 0 || (items[i].url == url && items[i].title == title)) return this
-        return copy(items = items.toMutableList().also { it[i] = TabState(id, url, title) })
+        return copy(items = items.toMutableList().also { it[i] = it[i].copy(url = url, title = title) })
     }
 
+    fun desktop(id: String, value: Boolean) = copy(items = items.map { if (it.id == id) it.copy(desktop = value) else it })
+
     fun toJson(): JSONObject = JSONObject()
-        .put("Items", JSONArray(items.map { JSONObject().put("Id", it.id).put("Url", it.url).put("Title", it.title) }))
+        .put("Items", JSONArray(items.map { JSONObject().put("Id", it.id).put("Url", it.url).put("Title", it.title).putOpt("Desktop", true.takeIf { _ -> it.desktop }) }))
         .putOpt("Active", activeId)
 
     /** The file `t-<profile>`: only web pages. */
@@ -42,7 +44,7 @@ data class Tabs(val items: List<TabState> = emptyList(), val activeId: String? =
         fun fromJson(o: JSONObject): Tabs {
             val items = o.optJSONArray("Items").objects()
                 .filter { it.optString("Id").isNotEmpty() }
-                .map { TabState(it.getString("Id"), it.optString("Url"), it.optString("Title")) }
+                .map { TabState(it.getString("Id"), it.optString("Url"), it.optString("Title"), it.optBoolean("Desktop")) }
                 .distinctBy { it.id }
             return Tabs(items, o.stringOrNull("Active")?.takeIf { a -> items.any { it.id == a } })
         }

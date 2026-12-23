@@ -21,12 +21,16 @@ object BrowserIdentity {
     /** Also for the app's own requests: Android's standard one names the phone's model. */
     val userAgent: String by lazy { mobileUserAgent(WebSettings.getDefaultUserAgent(BrowserApp.instance)) }
 
-    fun apply(web: WebView) {
+    fun apply(web: WebView, desktop: Boolean) {
         val settings = web.settings
-        settings.userAgentString = userAgent
-        applyBrands(settings)
+        settings.userAgentString = if (desktop) desktopUserAgent(userAgent) else userAgent
+        applyBrands(settings, desktop)
         hidePackageName(web)
     }
+
+    /** The "version for PC": the same browser on a computer. */
+    fun desktopUserAgent(mobile: String): String =
+        mobile.replaceFirst(Regex("\\([^)]*\\)"), "(X11; Linux x86_64)").replace(" Mobile ", " ")
 
     /** The real engine version, everything else is the same for all phones. */
     fun mobileUserAgent(webViewUserAgent: String): String {
@@ -34,14 +38,19 @@ object BrowserIdentity {
         return "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/$major.0.0.0 Mobile Safari/537.36"
     }
 
-    private fun applyBrands(settings: WebSettings) {
+    /** As the engine gives it, before anything was changed in it. */
+    private var standard: UserAgentMetadata? = null
+
+    private fun applyBrands(settings: WebSettings, desktop: Boolean) {
         if (!WebViewFeature.isFeatureSupported(WebViewFeature.USER_AGENT_METADATA)) return
         try {
-            val metadata = WebSettingsCompat.getUserAgentMetadata(settings)
+            val metadata = standard ?: WebSettingsCompat.getUserAgentMetadata(settings).also { standard = it }
             val brands = metadata.brandVersionList.map {
                 if (it.brand == WEBVIEW_BRAND) UserAgentMetadata.BrandVersion.Builder(it).setBrand(BRAND).build() else it
             }
-            WebSettingsCompat.setUserAgentMetadata(settings, UserAgentMetadata.Builder(metadata).setBrandVersionList(brands).build())
+            val new = UserAgentMetadata.Builder(metadata).setBrandVersionList(brands)
+            if (desktop) new.setMobile(false).setPlatform("Linux").setPlatformVersion("").setModel("").setArchitecture("x86").setBitness(64)
+            WebSettingsCompat.setUserAgentMetadata(settings, new.build())
         } catch (_: UnsupportedOperationException) {
             // Some WebView versions claim the feature but can't return the metadata: the hints stay as they are.
         }

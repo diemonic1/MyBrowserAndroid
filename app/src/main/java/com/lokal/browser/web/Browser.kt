@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.MutableContextWrapper
 import android.view.ViewGroup
 import android.webkit.CookieManager
+import android.webkit.WebView
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -50,10 +51,7 @@ object Browser : Page.Events {
         // The engine keeps the activity it was created in, and with another one password managers don't work in it.
         // Unless the page waits for a file chosen in another window.
         if (another && pages.isNotEmpty() && !SystemAsk.waiting) {
-            val shown = current?.tabId
-            pages.values.toList().forEach(::unload)
-            current = null
-            shown?.let(::showTab)
+            openAnew()
         }
     }
 
@@ -72,11 +70,43 @@ object Browser : Page.Events {
         page.load(url)
     }
 
+    fun openPhotoSearch(search: PhotoSearch) {
+        val page = newPage(null)
+        AppData.changeTabs { it.plus(TabState(page.tabId, search.start, "")) }
+        makeCurrent(page)
+        page.searchPhoto(search)
+    }
+
+    /** "Version for PC" of the current tab; the tab remembers it. */
+    fun switchDesktop() {
+        val page = current ?: return
+        val on = !page.desktop
+        AppData.changeTabs { it.desktop(page.tabId, on) }
+        page.switchDesktop(on)
+    }
+
+    /** Cookies and storages ([data]), the [cache]. Open pages would go on with what they remember, so they are opened anew. */
+    fun clearSiteData(data: Boolean, cache: Boolean, done: () -> Unit) {
+        val web = WebView(context)
+        SiteData.clear(web, data, cache) {
+            web.post { web.destroy() }
+            if (data) openAnew()
+            done()
+        }
+    }
+
+    private fun openAnew() {
+        val shown = current?.tabId
+        pages.values.toList().forEach(::unload)
+        current = null
+        shown?.let(::showTab)
+    }
+
     /** Shows a tab, loading its page if it was unloaded. */
     fun showTab(id: String) {
         val tab = AppData.tabs.items.firstOrNull { it.id == id } ?: return
         AppData.changeTabs { it.select(id) }
-        makeCurrent(pages[id] ?: newPage(null, id).also { it.restore(AppData.tabState(id), tab.url, tab.title) })
+        makeCurrent(pages[id] ?: newPage(null, id, tab.desktop).also { it.restore(AppData.tabState(id), tab.url, tab.title) })
     }
 
     /** Tabs that can still be brought back, the last closed is the last. */
@@ -162,8 +192,8 @@ object Browser : Page.Events {
         pages.values.filter { it !== current }.forEach(::unload)
     }
 
-    private fun newPage(opener: Page?, id: String = HistoryEntry.newId()): Page {
-        val page = Page(context, id, opener?.tabId, this)
+    private fun newPage(opener: Page?, id: String = HistoryEntry.newId(), desktop: Boolean = opener?.desktop == true): Page {
+        val page = Page(context, id, opener?.tabId, desktop, this)
         pages[id] = page
         return page
     }
@@ -174,6 +204,7 @@ object Browser : Page.Events {
             snapshot()
             old?.leaveFullScreen()
             old?.let { Questions.drop(it) }
+            old?.closeFind()
             old?.web?.onPause()
             old?.let(::saveState)
             current = page
@@ -217,7 +248,7 @@ object Browser : Page.Events {
 
     override fun onNewWindow(opener: Page): Page {
         val page = newPage(opener)
-        AppData.changeTabs { it.plus(TabState(page.tabId, "about:blank", "")) }
+        AppData.changeTabs { it.plus(TabState(page.tabId, "about:blank", "", page.desktop)) }
         makeCurrent(page)
         return page
     }
@@ -267,6 +298,8 @@ object Browser : Page.Events {
 
     override fun onPress(page: Page, target: Page.PressTarget) { if (isShown(page)) onPress(target) }
 
+    override fun onMessage(page: Page, text: String) { if (current === page) onMessage(text) }
+
     override fun onNoApp() = onMessage("На телефоне нет программы для такой ссылки")
 
     override fun onIcon(page: Page, icon: Bitmap) = SiteIcons.fromPage(page.url, icon)
@@ -282,7 +315,7 @@ object Browser : Page.Events {
         destroy(page)
         if (!shown) return
         val tab = AppData.tabs.items.firstOrNull { it.id == page.tabId } ?: return
-        val fresh = newPage(null, page.tabId)
+        val fresh = newPage(null, page.tabId, tab.desktop)
         // Killed for memory — just load again; crashed — it could crash again, so let the user decide.
         if (crashed) {
             fresh.showCrash(tab.url, tab.title)

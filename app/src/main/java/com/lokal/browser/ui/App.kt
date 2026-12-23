@@ -52,6 +52,7 @@ fun App() {
                 Screen.Downloads -> DownloadsScreen()
                 Screen.History -> HistoryScreen()
                 Screen.Bookmarks -> BookmarksScreen()
+                Screen.Extensions -> ExtensionsScreen()
             }
         }
         AnimatedVisibility(Ui.editing != null, enter = Motion.riseIn, exit = Motion.riseOut) { AddressEditor(editing, active = Ui.editing != null) }

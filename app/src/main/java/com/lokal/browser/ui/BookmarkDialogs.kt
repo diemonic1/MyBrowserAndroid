@@ -130,7 +130,7 @@ private fun FolderDialog(b: Bookmark, current: String, onDismiss: () -> Unit, on
             items(folders, key = { it.first.id }) { (folder, depth) ->
                 val chosen = folder.id == current
                 Row(
-                    Modifier.fillMaxWidth().height(46.dp).clip(RoundedCornerShape(10.dp)).background(if (chosen) Lk.border else Lk.card)
+                    Modifier.fillMaxWidth().height(46.dp.forText()).clip(RoundedCornerShape(10.dp)).background(if (chosen) Lk.border else Lk.card)
                         // Deep folders must still have room for their names.
                         .clickable { onChoose(folder.id) }.padding(start = 10.dp + 18.dp * minOf(depth, 7), end = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,

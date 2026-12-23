@@ -157,11 +157,14 @@ class SyncAppTest {
 
     @Test fun openHttpIsOnlyForTheComputerAtHandAndOnlyInADebugBuild() {
         assertNull(connection("https://s3.cloud.ru", false).problem())
-        for (bad in listOf("http://s3.cloud.ru", "http://127.0.0.1.evil.ru", "http://192.168.0.5:9000", "http://localhost@evil.ru", "ftp://127.0.0.1", "s3.cloud.ru", "https://"))
+        for (bad in listOf("http://s3.cloud.ru", "http://127.0.0.1.evil.ru", "http://192.168.0.5:9000", "http://localhost@evil.ru", "ftp://127.0.0.1", "s3.cloud.ru", "https://")) {
             assertNotNull(bad, connection(bad, true).problem())
+            assertThrows(SyncException::class.java) { connection(bad, true).store() }
+        }
         for (good in listOf("http://127.0.0.1:9000", "http://localhost:9000")) {
             assertNull(connection(good, true).problem())
             assertNotNull(connection(good, false).problem())
+            assertThrows(SyncException::class.java) { connection(good, false).store() }
         }
     }
 

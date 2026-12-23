@@ -7,6 +7,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import com.lokal.browser.data.AppData
 import com.lokal.browser.data.JsonStore
 import com.lokal.browser.data.ProfileFiles
+import com.lokal.browser.data.Recent
 import com.lokal.browser.errors.ErrorReports
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -30,11 +31,15 @@ object SiteIcons {
     private const val RETRY_MS = 7L * 24 * 3600 * 1000
     /** Bigger ones aren't looked for. */
     private const val ENOUGH = 64
+    /** Several times more than there may be on the screen: those on it must stay. */
+    private const val IN_MEMORY = 300
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val disk = Dispatchers.IO.limitedParallelism(1)
     private val net = Dispatchers.IO.limitedParallelism(3)
     private val icons = mutableStateMapOf<String, ImageBitmap>()
+    /** Hosts of [icons], the last asked for is the last: up to 64 KB each, so not all sites of a long history stay. */
+    private val recent = Recent<String>(IN_MEMORY)
     /** Being read or asked for, or already looked for this run. */
     private val asked = HashSet<String>()
     private val askedAddresses = Collections.synchronizedSet(HashSet<String>())
@@ -43,6 +48,7 @@ object SiteIcons {
     fun reset() {
         scope.coroutineContext.cancelChildren()
         icons.clear()
+        recent.clear()
         asked.clear()
         askedAddresses.clear()
     }
@@ -53,10 +59,12 @@ object SiteIcons {
     /** Reads the icon from the disk; [fetch] — and gets it from the site if there is none. */
     fun request(url: String, fetch: Boolean) {
         val host = hostOf(url)
-        if (host.isEmpty() || !asked.add("$fetch $host")) return
+        if (host.isEmpty()) return
+        touch(host)
+        if (!asked.add("$fetch $host")) return
         val files = AppData.files
         scope.launch {
-            if (icons[host] == null) withContext(disk) { read(files, host) }?.let { icons[host] = it.asImageBitmap() }
+            if (icons[host] == null) withContext(disk) { read(files, host) }?.let { put(host, it.asImageBitmap()) }
             if (!fetch || icons[host] != null || LocalNetwork.isLocalName(host)) return@launch
             if (withContext(disk) { missedLately(files, host) }) return@launch
             // A bookmark's address may be anything, even one that isn't an address.
@@ -71,7 +79,7 @@ object SiteIcons {
         // Also of those looked for in vain: they may be on the screen now.
         val hosts = (icons.keys + asked.map { it.substringAfter(' ') }).filter { path(it) in paths }
         val files = AppData.files
-        for (host in hosts) scope.launch { withContext(disk) { read(files, host) }?.let { icons[host] = it.asImageBitmap() } }
+        for (host in hosts) scope.launch { withContext(disk) { read(files, host) }?.let { put(host, it.asImageBitmap()) } }
     }
 
     /** An open page gave its icon; usually small. */
@@ -90,10 +98,23 @@ object SiteIcons {
         if (host.isEmpty() || !askedAddresses.add(address)) return
         val files = AppData.files
         scope.launch {
-            val old = icons[host] ?: withContext(disk) { read(files, host) }?.asImageBitmap()?.also { icons[host] = it }
+            val old = icons[host] ?: withContext(disk) { read(files, host) }?.asImageBitmap()?.also { put(host, it) }
             if (old != null && old.width >= ENOUGH) return@launch
             withContext(net) { IconFetch.one(address) }?.let { keep(files, host, it) }
         }
+    }
+
+    private fun put(host: String, icon: ImageBitmap) {
+        icons[host] = icon
+        touch(host)
+    }
+
+    /** The one forgotten is read from the disk when it is asked for again. */
+    private fun touch(host: String) {
+        val old = recent.touch(host) ?: return
+        icons.remove(old)
+        asked.remove("true $old")
+        asked.remove("false $old")
     }
 
     private suspend fun keep(files: ProfileFiles, host: String, icon: Bitmap) {
@@ -108,7 +129,7 @@ object SiteIcons {
             icon
         }
         if (saved != null) {
-            icons[host] = saved.asImageBitmap()
+            put(host, saved.asImageBitmap())
             AppData.onEdit(true)
         }
     }

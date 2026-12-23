@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.net.Uri
 import android.os.Message
+import android.webkit.ConsoleMessage
 import android.webkit.JsPromptResult
 import android.webkit.JsResult
 import android.webkit.RenderProcessGoneDetail
@@ -136,6 +137,9 @@ class ExtWeb(context: Context, val ext: RunningExtension, private val kind: ExtC
     }
 
     private inner class Chrome : WebChromeClient() {
+        /** Otherwise WebView writes it to the phone's log, with addresses of pages. DevTools still shows it. */
+        override fun onConsoleMessage(message: ConsoleMessage) = true
+
         override fun onReceivedTitle(view: WebView, text: String?) { if (text != null && !text.contains("://") && RunningExtension.HOST !in text) title = text }
 
         /** `window.open` and links to a new window: where to, is seen only when it starts to load. */

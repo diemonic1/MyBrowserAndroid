@@ -100,7 +100,7 @@ private fun VisitRow(e: HistoryEntry, time: DateTimeFormatter) {
     // Its icon came when the page was open: the network isn't asked for it.
     LaunchedEffect(site) { SiteIcons.request(e.url, fetch = false) }
     Row(
-        Modifier.fillMaxWidth().height(60.dp).clickable { openSaved(e.url) }.padding(start = 16.dp, end = 6.dp),
+        Modifier.fillMaxWidth().height(60.dp.forText()).clickable { openSaved(e.url) }.padding(start = 16.dp, end = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         SiteIcon(e.url, site, 28.dp)

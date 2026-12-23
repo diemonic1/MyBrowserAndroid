@@ -25,7 +25,8 @@ import kotlin.math.max
 
 /** The main screen's picture and its blurred copy for under the panel (made once: works on every Android and costs nothing to draw). */
 object Backgrounds {
-    class Picture(val image: ImageBitmap, val blurred: ImageBitmap)
+    /** [topLight] — how light its top is, 0–1: the clock and the icons over it are white. */
+    class Picture(val image: ImageBitmap, val blurred: ImageBitmap, val topLight: Float)
 
     private const val PREFIX = "background-"
     private const val BLUR_WIDTH = 90
@@ -93,12 +94,21 @@ object Backgrounds {
         val pixels = IntArray(w * h)
         small.getPixels(pixels, 0, w, 0, 0, w, h)
         repeat(3) { Blur.box(pixels, w, h, (w / 30).coerceAtLeast(1)) }
-        return Picture(bitmap.asImageBitmap(), Bitmap.createBitmap(pixels, w, h, Bitmap.Config.ARGB_8888).asImageBitmap())
+        return Picture(bitmap.asImageBitmap(), Bitmap.createBitmap(pixels, w, h, Bitmap.Config.ARGB_8888).asImageBitmap(), Blur.light(pixels, w * (h / 12).coerceAtLeast(1)))
     }
 }
 
 /** Box blur in place; three in a row look like a Gaussian one. */
 object Blur {
+    /** The average lightness of the first [count] pixels, 0–1. */
+    fun light(pixels: IntArray, count: Int): Float {
+        val n = count.coerceAtMost(pixels.size)
+        if (n == 0) return 0f
+        var sum = 0.0
+        for (i in 0 until n) pixels[i].let { sum += 0.2126 * (it shr 16 and 255) + 0.7152 * (it shr 8 and 255) + 0.0722 * (it and 255) }
+        return (sum / n / 255).toFloat()
+    }
+
     fun box(pixels: IntArray, w: Int, h: Int, radius: Int) {
         val line = IntArray(max(w, h))
         for (y in 0 until h) line(pixels, y * w, 1, w, radius, line)

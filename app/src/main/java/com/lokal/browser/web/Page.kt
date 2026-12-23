@@ -11,6 +11,7 @@ import android.os.Looper
 import android.os.SystemClock
 import android.os.Message
 import android.view.View
+import android.webkit.ConsoleMessage
 import android.webkit.GeolocationPermissions
 import android.webkit.HttpAuthHandler
 import android.webkit.JsPromptResult
@@ -574,6 +575,9 @@ class Page(context: Context, val tabId: String, val openerId: String?, desktop: 
     }
 
     private inner class Chrome : WebChromeClient() {
+        /** Otherwise WebView writes it to the phone's log, with addresses of pages. DevTools still shows it. */
+        override fun onConsoleMessage(message: ConsoleMessage) = true
+
         override fun onProgressChanged(view: WebView, percent: Int) {
             progress = percent
             if (percent >= 100) finishLoading()

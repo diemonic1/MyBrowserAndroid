@@ -64,7 +64,7 @@ private val RowHeight = 64.dp
 @Composable
 fun EditButtonsScreen() {
     val buttons = AppData.home
-    val rowHeight = with(LocalDensity.current) { RowHeight.toPx() }
+    val rowHeight = RowHeight.forText().let { with(LocalDensity.current) { it.toPx() } }
     val scroll = rememberScrollState()
     var dragged by remember { mutableStateOf<String?>(null) }
     /** The top of the dragged row, in the list. */
@@ -111,7 +111,7 @@ fun EditButtonsScreen() {
             return@Column
         }
         Column(Modifier.weight(1f).graphicsLayer { viewport = size.height }.verticalScroll(scroll)) {
-            Box(Modifier.fillMaxWidth().height(RowHeight * buttons.size)) {
+            Box(Modifier.fillMaxWidth().height(RowHeight.forText() * buttons.size)) {
                 for ((place, b) in buttons.withIndex()) {
                     key(b.id) {
                         val index = order?.indexOf(b.id)?.takeIf { it >= 0 } ?: place
@@ -149,7 +149,7 @@ fun EditButtonsScreen() {
 @Composable
 private fun ButtonRow(b: HomeButton, modifier: Modifier, grip: Modifier) {
     Row(
-        modifier.fillMaxWidth().height(RowHeight).appear(1f).clickable { Ui.button = b }.padding(start = 4.dp, end = 4.dp),
+        modifier.fillMaxWidth().height(RowHeight.forText()).appear(1f).clickable { Ui.button = b }.padding(start = 4.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(grip.size(44.dp).label("Переставить"), contentAlignment = Alignment.Center) { Icon(Lucide.GripVertical, null, Modifier.size(20.dp), tint = Lk.muted) }

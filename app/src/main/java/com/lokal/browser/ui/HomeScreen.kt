@@ -207,6 +207,9 @@ private fun Picture(state: HomeState, status: Float) {
         // The top melts into grey; with all buttons shown the whole picture is dimmed, or their names are hard to read.
         Canvas(Modifier.fillMaxSize()) {
             drawRect(Brush.verticalGradient(0f to Haze.copy(alpha = 0.75f), 1f to Color.Transparent, endY = status + 260.dp.toPx()))
+            // Under the white clock and icons of the phone, as dark as the picture is light.
+            val shade = 0.45f * (((picture?.topLight ?: 0f) - 0.3f) / 0.5f).coerceIn(0f, 1f)
+            if (shade > 0f) drawRect(Brush.verticalGradient(0f to Color.Black.copy(alpha = shade), 0.5f to Color.Black.copy(alpha = shade * 0.8f), 1f to Color.Transparent, endY = status * 2))
             drawRect(Color.Black, alpha = 0.4f * state.openness)
         }
     }

@@ -62,4 +62,11 @@ class HomeGridTest {
         assertTrue(p[44] and 255 > 0x30 && p[55] and 255 < 255)
         assertEquals(0x30, p[0] and 255)
     }
+
+    @Test fun lightnessOfTheTop() {
+        val p = IntArray(100) { if (it < 10) 0xFFFFFFFF.toInt() else 0xFF000000.toInt() }
+        assertEquals(1f, Blur.light(p, 10), 0.001f)
+        assertEquals(0.5f, Blur.light(p, 20), 0.001f)
+        assertEquals(0f, Blur.light(IntArray(0), 5), 0f)
+    }
 }

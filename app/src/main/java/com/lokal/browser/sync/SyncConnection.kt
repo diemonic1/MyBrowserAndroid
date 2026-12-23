@@ -20,11 +20,16 @@ class SyncConnection(
 
     val accessKey: String = if (tenantId.isBlank() || ':' in keyId) keyId.trim() else "${tenantId.trim()}:${keyId.trim()}"
 
+    /** Keys and data go only over https. */
+    private val isSafe: Boolean get() {
+        val address = try { URI(endpoint) } catch (_: URISyntaxException) { return false }
+        return address.host != null && ("https".equals(address.scheme, ignoreCase = true) || allowLocal && "http".equals(address.scheme, ignoreCase = true) && address.host in LOCAL)
+    }
+
     /** What is missing, for the user; null — everything is there. */
     fun problem(): String? {
-        val address = try { URI(endpoint) } catch (_: URISyntaxException) { null }
         return when {
-            address?.host == null || !("https".equals(address.scheme, ignoreCase = true) || allowLocal && "http".equals(address.scheme, ignoreCase = true) && address.host in LOCAL) -> "Адрес хранилища должен начинаться с https://."
+            !isSafe -> NOT_SAFE
             region.isEmpty() -> "Укажите регион."
             bucket.isEmpty() -> "Укажите название бакета."
             accessKey.isEmpty() || accessKey.endsWith(":") -> "Укажите Key ID."
@@ -40,9 +45,14 @@ class SyncConnection(
     /** The same cloud whatever the keys and the password are. */
     val place: String get() = SyncCrypto.hash("${endpoint.trimEnd('/').lowercase()}|$bucket|$folder".toByteArray())
 
-    fun store(isCancelled: () -> Boolean = { false }) = S3Client(endpoint, region, bucket, accessKey, secret, isCancelled = isCancelled)
+    /** Not every way here has asked for [problem] first, so the address is checked again. */
+    fun store(isCancelled: () -> Boolean = { false }): S3Client {
+        if (!isSafe) throw SyncException(NOT_SAFE)
+        return S3Client(endpoint, region, bucket, accessKey, secret, isCancelled = isCancelled)
+    }
 
     private companion object {
         val LOCAL = setOf("127.0.0.1", "localhost")
+        const val NOT_SAFE = "Адрес хранилища должен начинаться с https://."
     }
 }

@@ -60,6 +60,9 @@ import com.lokal.browser.web.Browser
 import com.lokal.browser.web.Page
 import com.lokal.browser.web.PageError
 import com.lokal.browser.web.shortAddress
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
 
 /**
@@ -70,6 +73,7 @@ import kotlinx.coroutines.delay
 fun PageScreen(page: Page, visible: Boolean, drawn: Boolean) {
     val density = LocalDensity.current
     val activity = LocalContext.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
     var fullHeight by remember { mutableIntStateOf(0) }
     var panelHeight by remember { mutableIntStateOf(0) }
     val keyboard = WindowInsets.ime.getBottom(density) > 0
@@ -82,9 +86,12 @@ fun PageScreen(page: Page, visible: Boolean, drawn: Boolean) {
         onDispose { if (Browser.isIn(activity)) Browser.setOnScreen(false) }
     }
     LaunchedEffect(page, visible) {
-        while (visible) {
-            page.checkHeight(fullHeight)
-            delay(400)
+        // Not in the background: nothing should wake the phone there.
+        if (visible) lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                page.checkHeight(fullHeight)
+                delay(400)
+            }
         }
     }
 

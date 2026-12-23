@@ -122,7 +122,7 @@ private fun FoundList(all: Bookmarks, query: String, found: List<Bookmark>, onFo
 @Composable
 private fun FolderList(all: Bookmarks, folder: String, list: LazyListState, onFolder: (String) -> Unit) {
     val saved = all.inFolder(folder)
-    val rowHeight = with(LocalDensity.current) { RowHeight.toPx() }
+    val rowHeight = RowHeight.forText().let { with(LocalDensity.current) { it.toPx() } }
     val scope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
     var dragged by remember { mutableStateOf<String?>(null) }
@@ -212,7 +212,7 @@ private fun FolderList(all: Bookmarks, folder: String, list: LazyListState, onFo
 @Composable
 private fun BookmarkRow(b: Bookmark, subtitle: String, modifier: Modifier) {
     LaunchedEffect(b.url) { b.url?.let { SiteIcons.request(it, fetch = true) } }
-    Row(modifier.fillMaxWidth().height(RowHeight).padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.fillMaxWidth().height(RowHeight.forText()).padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         if (b.isFolder) Icon(Lucide.Folder, null, Modifier.size(28.dp).padding(2.dp), tint = Lk.accent) else SiteIcon(b.url!!, b.title, 28.dp)
         Column(Modifier.weight(1f).padding(horizontal = 14.dp), Arrangement.Center) {
             Text(nameOf(b), style = Lk.sansStyle(15.sp, FontWeight.Medium), maxLines = 1, overflow = TextOverflow.Ellipsis)

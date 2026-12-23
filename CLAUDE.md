@@ -4,10 +4,8 @@ Android-версия браузера с ПК (`../MyBrowserWindows`, WinUI 3 + 
 Android WebView. С пользователем общаться **по-русски**.
 
 ## Состояние
-Сделаны каркас (этап 1), вкладки и веб-страница (этап 2), главный экран (этап 3), экран вкладок (этап 4), загрузки, разрешения сайтов, ссылки и окна страниц (этап 5), история и закладки (этап 6), меню «☰», поиск по фото и голосом, настройки (этап 7), профили с паролем (этап 8), синхронизация (этапы 9–10; с настоящим облаком и ПК ещё не проверена), расширения (этап 11; Ads Block ждёт синхронизации), блокировка рекламы — uBlock Origin Lite и AdBlock (этап 12). Дальше — по этапам, контекст между ними очищается:
-
-1. `PROGRESS.md` — какой этап следующий, заметки и проблемы.
-2. `docs/PLAN.md` — разделы 0–2 и свой этап. Делать один этап, записать итог в `PROGRESS.md`, остановиться. Этапы 5–13 идут подряд отдельными агентами — план, 0.6.
+Все этапы плана (0–13) сделаны, идёт ручная проверка пользователем по `docs/checks/ACCEPTANCE.md`. С настоящим облаком и ПК синхронизация ещё не проверена, Ads Block на телефоне не запускался.
+Перед работой — `PROGRESS.md` (решения, вопросы, известные проблемы) и `docs/agents/*` по теме; ТЗ — `docs/PLAN.md`, раздел 1.
 
 Функции, которых нет в плане, — только по просьбе пользователя.
 
@@ -27,6 +25,7 @@ JDK 17, Android SDK и Gradle 8.13 из Unity 6000.0.70f1 и направляе�
 gradlew.bat testDebugUnitTest      # тесты на JVM
 gradlew.bat assembleDebug          # app\build\outputs\apk\debug\MyBrowser_v1.0.<build>.apk
 gradlew.bat installDebug           # на подключённый телефон
+gradlew.bat assembleRelease        # выпускная, без подписи: на телефон не встанет, пока нет ключа (PROGRESS.md, этап 13)
 ```
 
 - Каждый `assemble*`/`install*` увеличивает номер сборки в `build-number.json` (коммитится); версия — `1.0.<build>`.
@@ -63,13 +62,13 @@ app/src/main/java/com/lokal/browser/
              Profiles, Avatars (список профилей, окна, аватарки) — docs/agents/PROFILES.md;
              SyncScreen (настройки синхронизации и её вопросы) — docs/agents/SYNC.md;
              Browsing (действия с вкладками), AddressEditor (ввод адреса), BottomPanel, Menu (нижний лист), ErrorConsent, Components (кнопки, окно-вопрос, toast), Theme (Lk), Lucide
-app/src/debug/                     проверки по adb: TestErrorActivity (пробная ошибка, пропажа движка), TestPhotoActivity (поиск по своей картинке), TestSiteDataActivity (очистка на отдельном профиле), TestProfilesActivity (шифрование и аватарка), TestSyncActivity (ядро синхронизации и его скорость), TestRulesActivity (скорость правил блокировки)
+app/src/debug/                     проверки по adb: TestErrorActivity (пробная ошибка, пропажа движка), TestPhotoActivity (поиск по своей картинке), TestSiteDataActivity (очистка на отдельном профиле), TestProfilesActivity (шифрование и аватарка), TestSyncActivity (ядро синхронизации и его скорость), TestRulesActivity (скорость правил блокировки), TestLookActivity (окно на боку и крупный шрифт без настроек телефона)
 app/src/main/assets/page-translate.js  скрипт перевода, копия с ПК
 app/src/main/assets/ext/chrome.js  `chrome.*` для расширений
 app/src/test/                      тесты на JVM: data, downloads, errors, ext, profiles, sync, ui, web; `resources/sync-vectors.json` — копия с ПК
 docs/agents/WEBVIEW.md             что умеет WebView, числа и обходы — читать перед работой со страницами
 docs/SOURCES_NOTES.md              где в образцах лежит нужное каждому этапу
-docs/checks/stage-<N>.md           что проверить руками
+docs/checks/                       что проверить руками: ACCEPTANCE.md — общий список, stage-<N>.md — подробно по этапам
 tools/phone.sh                     проверка на телефоне по adb: нажатия, снимки, запись анимаций, копия данных пользователя
 tools/sync_check.sh                проверка синхронизации на поддельном хранилище (fake_s3.py) со вторым «устройством» (SyncPeer.kt в тестах)
 tools/ext_check/                   тестовые расширения и страницы для них
@@ -77,4 +76,4 @@ tools/lucide2kt.mjs                значки: список внутри, со
 tools/make_icon.py                 иконка приложения из ../MyBrowserWindows/Assets/app.ico
 ```
 Вопросы пользователю — только своим окном (`ConfirmDialog`).
-Кнопка, чей этап не настал, вызывает `notReady()`.
+Высота строки с текстом — `dp.forText()` (`Components`), иначе крупный шрифт телефона обрежется.

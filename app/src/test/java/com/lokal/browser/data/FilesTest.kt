@@ -52,4 +52,13 @@ class FilesTest {
         assertEquals(100, store.read().getInt("n"))
         assertEquals(3, JSONObject(String(files.read("s.json")!!)).getInt("Version"))
     }
+
+    @Test fun recentForgetsTheOneNotUsedForLongest() {
+        val r = Recent<String>(2)
+        assertEquals(null, r.touch("a"))
+        assertEquals(null, r.touch("b"))
+        assertEquals(null, r.touch("a"))
+        assertEquals("b", r.touch("c"))
+        assertEquals("a", r.touch("b"))
+    }
 }

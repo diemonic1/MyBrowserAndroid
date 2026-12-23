@@ -46,6 +46,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -87,6 +88,10 @@ fun PillButton(text: String, filled: Boolean = false, enabled: Boolean = true, o
     }
 }
 
+/** The height of a row of text: grows with big letters chosen in the phone's settings. */
+@Composable
+internal fun Dp.forText(): Dp = this * LocalDensity.current.fontScale.coerceAtLeast(1f)
+
 @Composable
 fun SwitchRow(text: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(
@@ -112,7 +117,7 @@ fun LkSwitch(checked: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier =
 fun ChoiceRow(text: String, selected: Boolean, onClick: () -> Unit) {
     val color by animateColorAsState(if (selected) Lk.accent else Lk.text, Motion.show(), label = "chosen")
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp).height(20.dp),
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp).height(20.dp.forText()),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(text, style = Lk.sansStyle(15.sp, color = color), modifier = Modifier.weight(1f))

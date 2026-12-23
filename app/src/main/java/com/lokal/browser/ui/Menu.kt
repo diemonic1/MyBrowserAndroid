@@ -33,7 +33,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 
 /** One line of a menu; [divider] draws the line above it. */
-class MenuAction(val icon: ImageVector, val label: String, val divider: Boolean = false, val onClick: () -> Unit)
+class MenuAction(val icon: ImageVector, val label: String, val divider: Boolean = false, val tint: @Composable () -> Color = { Lk.text }, val onClick: () -> Unit)
 
 /** A bottom menu: what it's for, then its actions; [extra] — a line of another kind under them, [top] — rows of another kind above
  * them (what is chosen there goes through its argument), [onClosed] — nothing was chosen. */
@@ -91,7 +91,7 @@ fun ContextSheet(menu: MenuSpec, sheet: Modifier = Modifier) {
                             .padding(horizontal = 20.dp, vertical = 14.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Icon(a.icon, null, Modifier.size(20.dp), tint = Lk.text)
+                        Icon(a.icon, null, Modifier.size(20.dp), tint = a.tint())
                         Spacer(Modifier.width(16.dp))
                         Text(a.label, style = Lk.sansStyle(16.sp))
                     }

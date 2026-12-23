@@ -7,6 +7,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -25,11 +26,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -40,24 +43,25 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.lokal.browser.data.AppData
 import com.lokal.browser.data.Bookmark
+import com.lokal.browser.sync.SyncHub
 import com.lokal.browser.web.Browser
 import com.lokal.browser.web.PageTranslation
 import com.lokal.browser.web.isWebUrl
 import com.lokal.browser.web.shortAddress
 
 internal val FieldIcon = Color(0xFF6A6A6A)
-internal val FieldHint = Color(0xFFB4B4B4)
+internal val FieldHint = Color(0xFF8E8E93)
 internal val FieldText = Color(0xFF202020)
 
 /**
  * The panel of the main screen and of a page (docs/PLAN.md, 1.3 and 1.4): the search field and four buttons.
- * [address] — what the field shows; null — the hint.
+ * [address] — what the field shows; null — the hint; [field] — its colour.
  */
 @Composable
-fun BottomPanel(address: String?, leftIcon: ImageVector, leftLabel: String, onLeft: () -> Unit, onField: () -> Unit, modifier: Modifier = Modifier) {
+fun BottomPanel(address: String?, leftIcon: ImageVector, leftLabel: String, onLeft: () -> Unit, onField: () -> Unit, modifier: Modifier = Modifier, field: Color = Color.White) {
     Column(modifier.fillMaxWidth().blockTouches().navigationBarsPadding().padding(horizontal = 14.dp, vertical = 8.dp)) {
         Row(
-            Modifier.fillMaxWidth().height(50.dp).clip(CircleShape).background(Color.White).clickable(onClick = onField).padding(horizontal = 6.dp),
+            Modifier.fillMaxWidth().height(50.dp).clip(CircleShape).background(field).clickable(onClick = onField).padding(horizontal = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconBtn(leftIcon, onLeft, Modifier.label(leftLabel), tint = FieldIcon)
@@ -74,12 +78,22 @@ fun BottomPanel(address: String?, leftIcon: ImageVector, leftLabel: String, onLe
             Box(
                 Modifier.size(44.dp).clip(CircleShape).clickable(touch, ripple(), onClick = ::openProfiles).label("Профиль: ${AppData.profile.name}"),
                 contentAlignment = Alignment.Center,
-            ) { ProfileBadge(AppData.profile, 27.dp, Modifier.pressScale(touch)) }
+            ) {
+                SyncRing()
+                ProfileBadge(AppData.profile, 27.dp, Modifier.pressScale(touch))
+            }
             IconBtn(Lucide.SquarePlus, { Ui.open(Screen.Home) }, Modifier.label("Новая вкладка"), tint = Lk.white, size = 25.dp)
             TabCount(AppData.tabs.items.size)
             IconBtn(Lucide.Menu, ::openMainMenu, Modifier.label("Меню"), tint = Lk.white, size = 25.dp)
         }
     }
+}
+
+/** Round the profile's button, as on the PC: the colour of the sync; no ring while it is off. */
+@Composable
+private fun SyncRing() {
+    val shown by animateFloatAsState(if (SyncHub.isEnabled) 1f else 0f, Motion.show(), label = "ring")
+    if (shown > 0f) Box(Modifier.size(35.dp).graphicsLayer { alpha = shown }.border(2.dp, syncTint(), CircleShape))
 }
 
 @Composable

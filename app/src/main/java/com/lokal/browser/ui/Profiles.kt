@@ -7,6 +7,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -22,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -63,9 +65,18 @@ sealed interface ProfileQuestion {
 
 /** The first button of the panel. */
 fun openProfiles() {
-    Ui.menu = MenuSpec("Профили", null, listOf(MenuAction(Lucide.UserPlus, "Новый профиль", divider = true) { if (ProfileManager.canOpenOthers()) Ui.profile = ProfileQuestion.Name(null) }), top = { choose ->
+    val sync = if (SyncHub.isEnabled) listOf(MenuAction(Lucide.RefreshCw, "Синхронизация", divider = true, tint = { syncTint() }, onClick = ::openSyncMenu)) else emptyList()
+    Ui.menu = MenuSpec("Профили", null, sync, top = { choose ->
         for (p in AppData.profiles.items) ProfileRow(p, onOpen = { choose { openProfile(p) } }, onMore = { choose { openProfileMenu(p) } })
     })
+}
+
+/** Settings → "Профили": the same list and a new one, which is made only here. */
+@Composable
+fun ProfilesSettings() = SettingsPage("Профили") {
+    Hint("У каждого профиля свои вкладки, закладки, история, кнопки и входы на сайты.")
+    for (p in AppData.profiles.items) key(p.id) { ProfileRow(p, onOpen = { openProfile(p) }, onMore = { openProfileMenu(p) }) }
+    Box(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) { PillButton("Новый профиль") { if (ProfileManager.canOpenOthers()) Ui.profile = ProfileQuestion.Name(null) } }
 }
 
 @Composable

@@ -24,4 +24,9 @@ class NavTest {
     @Test fun sameScreenIsNotOpenedTwice() = assertEquals(path(Screen.Tabs), path(Screen.Tabs, Screen.Settings).open(Screen.Tabs))
 
     @Test fun closedPageIsNotReturnedTo() = assertEquals(path(), path(Screen.Page, Screen.Tabs).withoutPage().back())
+
+    @Test fun aPageOfTheSettingsReturnsToTheirList() {
+        for (s in Screen.entries.filter { it.name.startsWith("Set") && it != Screen.Settings } + Screen.Sync) assertEquals(path(Screen.Page, Screen.Settings), path(Screen.Page, Screen.Settings).open(s).back())
+        assertEquals(path(Screen.Settings, Screen.SetHome), path(Screen.Settings, Screen.SetHome).open(Screen.EditButtons).back())
+    }
 }

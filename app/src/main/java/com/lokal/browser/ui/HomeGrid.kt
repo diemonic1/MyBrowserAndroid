@@ -4,14 +4,17 @@ import kotlin.math.floor
 
 /**
  * Places of the main screen's buttons (docs/PLAN.md, 1.3). Rows grow upwards from a line; the line's height y is all that moves.
- * Usual: under [top] only the lowest row, the one above it peeps out of the haze. Pulled down: all of them, and if they
+ * Usual: under [top] only the lowest row ([usual] of them), the one above peeps out of the haze. Pulled down: all of them, and if they
  * don't fit, the list scrolls further down to the topmost row. Pure, in pixels.
  */
-data class HomeGrid(val count: Int, val columns: Int, val cellWidth: Float, val rowHeight: Float, val top: Float, val bottom: Float) {
+data class HomeGrid(val count: Int, val columns: Int, val cellWidth: Float, val rowHeight: Float, val top: Float, val bottom: Float,
+    /** How many rows are seen in the usual position. */
+    val usual: Int = 1,
+) {
     val rows: Int = ((count + columns - 1) / columns).coerceAtLeast(1)
 
     /** The line's place in the usual position. */
-    val closed: Float = top + rowHeight
+    val closed: Float = top + minOf(rows, usual) * rowHeight
     /** The topmost row is fully seen. */
     val last: Float = top + rows * rowHeight
     /** Pulled down: the lowest row stands on the panel, or everything is seen even earlier. */

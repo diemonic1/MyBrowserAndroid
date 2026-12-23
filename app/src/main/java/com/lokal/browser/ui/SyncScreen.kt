@@ -1,29 +1,22 @@
 package com.lokal.browser.ui
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -36,10 +29,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -47,11 +38,9 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.lokal.browser.data.AppData
 import com.lokal.browser.errors.ErrorReports
 import com.lokal.browser.sync.SyncException
 import com.lokal.browser.sync.SyncHub
-import com.lokal.browser.sync.SyncPhase
 import com.lokal.browser.sync.SyncQuestion
 import com.lokal.browser.sync.SyncSettings
 import com.lokal.browser.sync.SyncTexts
@@ -59,56 +48,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.launch
 import java.io.IOException
-import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 
 // Settings → "Синхронизация" (docs/PLAN.md, 1.9; PC SettingsPage.Sync.cs). What it does — sync/SyncHub.
-
-private val clock = DateTimeFormatter.ofPattern("HH:mm:ss")
-private val date = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm")
-private fun Instant.text(f: DateTimeFormatter) = atZone(ZoneId.systemDefault()).format(f)
-
-private fun isWaitingForUser() = SyncHub.phase == SyncPhase.Synced && SyncHub.questions.isNotEmpty()
-
-private fun statusText() = if (isWaitingForUser()) "Нужен ваш ответ" else when (SyncHub.phase) {
-    SyncPhase.Off -> "Выключена"
-    SyncPhase.Edited -> "Есть неотправленные правки"
-    SyncPhase.Working -> "Идёт синхронизация…"
-    SyncPhase.Synced -> "Всё синхронизировано"
-    SyncPhase.Error -> "Не получилось"
-}
-
-/** Green — everything but the history and tabs is in the cloud, white — not yet or a pass the user waits for, red — an error (SYNC.md, 7). */
-internal fun syncColor(phase: SyncPhase = SyncHub.phase): Color = when (phase) {
-    SyncPhase.Off -> Lk.subtle
-    SyncPhase.Synced -> Color(0xFF5BC46A)
-    SyncPhase.Error -> Lk.red
-    SyncPhase.Edited, SyncPhase.Working -> Lk.white
-}
-
-@Composable
-private fun StatusDot() {
-    val color by animateColorAsState(syncColor(), Motion.show(), label = "status")
-    Box(Modifier.size(9.dp).clip(CircleShape).background(color))
-}
-
-/** The first section of the settings. */
-@Composable
-fun SyncRow() {
-    SectionLabel("Синхронизация")
-    Row(Modifier.fillMaxWidth().clickable { Ui.open(Screen.Sync) }.padding(horizontal = 16.dp, vertical = 12.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-        StatusDot()
-        Column(Modifier.weight(1f)) {
-            Text(statusText(), style = Lk.sansStyle(15.sp))
-            Text(
-                SyncHub.error ?: "Закладки, история и профили на всех ваших устройствах",
-                style = Lk.sansStyle(13.sp, color = Lk.muted),
-            )
-        }
-        Icon(Lucide.ChevronRight, null, Modifier.size(20.dp), tint = Lk.muted)
-    }
-}
 
 /** What is asked on the way to turning the sync on or off. */
 private sealed interface Ask {
@@ -184,7 +125,8 @@ private object SyncActions {
 
 @Composable
 fun SyncScreen() {
-    LaunchedEffect(Unit) { SyncHub.load() }
+    // As in the menu: opened — checked.
+    LaunchedEffect(Unit) { SyncHub.load(); SyncHub.syncNow() }
     DisposableEffect(Unit) { onDispose { SyncActions.save(); SyncActions.result = null } }
     Column(Modifier.fillMaxSize().background(Lk.bg).blockTouches().systemBarsPadding().imePadding()) {
         Row(Modifier.padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -207,45 +149,14 @@ fun SyncScreen() {
 
 @Composable
 private fun Connected(s: SyncSettings) {
-    Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-        StatusDot()
-        Text(statusText(), style = Lk.sansStyle(16.sp, FontWeight.Medium))
-    }
-    Column(Modifier.animateContentSize(Motion.move())) {
-        SyncHub.error?.let { Text(it, Modifier.padding(horizontal = 16.dp, vertical = 4.dp).appear(1f), style = Lk.sansStyle(14.sp, color = Lk.red)) }
-        SyncHub.lastAt?.let { Hint("Последняя проверка: ${Instant.ofEpochMilli(it).text(clock)}") }
-        for (q in SyncHub.questions) key(q.key) {
-            Hint(if (q is SyncQuestion.MassDelete) "В профиле «${q.profile.name}» пропало много закладок. Он не синхронизируется, пока вы не ответите." else "Профиль «${q.profile.name}» удалён на другом устройстве. Он не синхронизируется, пока вы не ответите.")
-            Buttons { PillButton("Ответить", filled = true) { SyncHub.askNow(q) } }
-        }
-        for ((id, why) in SyncHub.skipped) if (SyncHub.questions.none { it.profile.id == id }) key(id) {
-            Hint(why)
-            AppData.profiles.of(id)?.takeIf { !it.hasPassword }?.let { p -> Buttons { PillButton("Задать пароль") { askNewPassword(p) } } }
-        }
-    }
-    Buttons { PillButton("Синхронизировать сейчас", enabled = SyncHub.phase != SyncPhase.Working) { SyncHub.syncNow() } }
-
-    SectionLabel("Устройства", Modifier.padding(top = 12.dp))
-    Device(s.deviceName, "Этот телефон")
-    Column(Modifier.animateContentSize(Motion.move())) { for (d in SyncHub.devices) Device(d.name, "Отправляло данные " + (runCatching { Instant.parse(d.utc).text(date) }.getOrNull() ?: "давно")) }
+    SyncState()
 
     SectionLabel("Хранилище", Modifier.padding(top = 12.dp))
-    Device("${s.bucket.trim()}/${s.folder.trim().trim('/')}", s.endpoint.trim() + ". Чтобы изменить подключение, отключите синхронизацию.")
+    SyncDevice("${s.bucket.trim()}/${s.folder.trim().trim('/')}", s.endpoint.trim() + ". Чтобы изменить подключение, отключите синхронизацию.")
     if (s.isTestFolder) Hint("Это тестовая папка: проверьте обмен, потом отключите синхронизацию и подключите рабочую папку.")
-    Buttons { PillButton(SyncActions.busy ?: "Отключить…", enabled = SyncActions.busy == null) { SyncActions.ask = Ask.Disconnect } }
+    SyncButtons { PillButton(SyncActions.busy ?: "Отключить…", enabled = SyncActions.busy == null) { SyncActions.ask = Ask.Disconnect } }
     Result()
 }
-
-@Composable
-private fun Device(title: String, text: String) {
-    Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
-        Text(title, style = Lk.sansStyle(15.sp))
-        Text(text, style = Lk.sansStyle(13.sp, color = Lk.muted))
-    }
-}
-
-@Composable
-private fun Buttons(content: @Composable () -> Unit) = FlowRow(Modifier.padding(horizontal = 16.dp, vertical = 6.dp), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) { content() }
 
 // ───────────────────────────── connecting ─────────────────────────────
 
@@ -274,7 +185,7 @@ private fun Connecting(s: SyncSettings) {
 
     Column(Modifier.padding(top = 8.dp).animateContentSize(Motion.move())) {
         val focus = LocalFocusManager.current
-        Buttons {
+        SyncButtons {
             PillButton("Включить…", filled = true, enabled = enabled) { focus.clearFocus(); SyncActions.connect() }
             PillButton("Проверить связь", enabled = enabled) { focus.clearFocus(); SyncActions.run("Проверяем связь…") { SyncActions.result = SyncTexts.connected(SyncHub.test()) } }
             PillButton("Посчитать размер", enabled = enabled) { focus.clearFocus(); SyncActions.run("Считаем размер…") { SyncActions.result = SyncHub.measure() } }
@@ -315,10 +226,10 @@ private fun FieldBox(title: String, hint: String, content: @Composable ColumnSco
 @Composable
 private fun WhatIsSynced() {
     SectionLabel("Что синхронизируется", Modifier.padding(top = 16.dp))
-    Hint("Профили и аватарки, закладки, история, значки сайтов, поисковик и поиск по картинке. Вкладки телефона видны на ПК. Приложения и остальные настройки ПК телефон хранит и передаёт дальше, но не показывает.")
+    Hint("Профили и аватарки, закладки, история, значки сайтов, поисковик и поиск по картинке. Вкладки видны на других устройствах и закрываются оттуда. Приложения и остальные настройки ПК телефон хранит и передаёт дальше, но не показывает.")
     Hint("Не переносятся: входы на сайты, загрузки, кнопки и фон главного экрана.")
     Hint("Профиль с паролем сверяется, только пока он открыт, и в облаке закрыт ещё и своим паролем.")
-    Hint("Синхронизация идёт, пока браузер на экране, и один раз, когда вы из него выходите.")
+    Hint("Синхронизация идёт, пока браузер на экране, и один раз, когда вы из него выходите. История и вкладки отправляются через 5 минут после изменения, остальное — почти сразу.")
 }
 
 // ───────────────────────────── windows ─────────────────────────────

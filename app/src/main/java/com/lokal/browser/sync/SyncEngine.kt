@@ -372,7 +372,7 @@ class SyncEngine(
             val tabs = readRemote(id, "t-${p.id}", privateKey)?.let { OtherTabs.readTabs(String(it)) }
             if (tabs == null) { silent += id; continue }
             fresh[id] = DeviceTabs(remote.manifest.name, version, tabs)
-            noteGot(id, mapOf(SyncKind.Tabs to tabs.size))
+            if (old != null || tabs.isNotEmpty()) noteGot(id, mapOf(SyncKind.Tabs to tabs.size))
         }
         if (asked.isNotEmpty()) host.closeTabs(p, asked).let { if (it > 0) { closed += it; urgent += "t-${p.id}" } }
         repeat(COMMIT_TRIES) {

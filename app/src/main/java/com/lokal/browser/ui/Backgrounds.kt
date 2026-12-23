@@ -23,10 +23,10 @@ import java.io.ByteArrayOutputStream
 import java.io.IOException
 import kotlin.math.max
 
-/** The main screen's picture and its blurred copy for under the panel (made once: works on every Android and costs nothing to draw). */
+/** The main screen's picture. */
 object Backgrounds {
-    /** [topLight] — how light its top is, 0–1: the clock and the icons over it are white. */
-    class Picture(val image: ImageBitmap, val blurred: ImageBitmap, val topLight: Float)
+    /** [topLight], [bottomLight] — how light its top and bottom are, 0–1: the clock and the buttons over them are white. */
+    class Picture(val image: ImageBitmap, val topLight: Float, val bottomLight: Float)
 
     private const val PREFIX = "background-"
     private const val BLUR_WIDTH = 90
@@ -94,7 +94,7 @@ object Backgrounds {
         val pixels = IntArray(w * h)
         small.getPixels(pixels, 0, w, 0, 0, w, h)
         repeat(3) { Blur.box(pixels, w, h, (w / 30).coerceAtLeast(1)) }
-        return Picture(bitmap.asImageBitmap(), Bitmap.createBitmap(pixels, w, h, Bitmap.Config.ARGB_8888).asImageBitmap(), Blur.light(pixels, w * (h / 12).coerceAtLeast(1)))
+        return Picture(bitmap.asImageBitmap(), Blur.light(pixels, w * (h / 12).coerceAtLeast(1)), Blur.light(pixels.copyOfRange(w * (h * 5 / 6), w * h), w * h))
     }
 }
 

@@ -16,6 +16,15 @@ class HomeGridTest {
         }
     }
 
+    @Test fun lowRowsAreSeenByTwo() {
+        fun two(count: Int) = HomeGrid(count, 2, 100f, 70f, 200f, 1700f, usual = 2)
+        assertEquals(270f, two(1).closed)
+        assertEquals(340f, two(4).closed)
+        assertFalse(two(4).canOpen)
+        assertEquals(340f, two(5).closed)
+        assertEquals(410f, two(5).open)
+    }
+
     @Test fun rowsGrowUpwards() {
         val g = grid(5)
         assertEquals(2, g.rows)

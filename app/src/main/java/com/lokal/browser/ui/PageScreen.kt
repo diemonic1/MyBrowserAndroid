@@ -47,6 +47,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
@@ -131,10 +132,10 @@ fun PageScreen(page: Page, visible: Boolean, drawn: Boolean) {
         }
         if (!drawn) return@Box
         page.error?.let { ErrorPage(page, it, with(density) { panelHeight.toDp() }) }
-        ProgressLine(page)
         PullIcon(page)
 
         val hidden by animateFloatAsState(if (page.panelShown && !keyboard && page.finding == null) 0f else 1f, Motion.move(), label = "panel")
+        ProgressLine(page) { -(1f - hidden) * panelHeight }
         Column(Modifier.align(Alignment.BottomCenter).graphicsLayer { translationY = hidden * size.height }) {
             TranslationStrip(page)
             BottomPanel(
@@ -142,19 +143,24 @@ fun PageScreen(page: Page, visible: Boolean, drawn: Boolean) {
                 leftIcon = if (page.loading) Lucide.X else Lucide.RefreshCw, leftLabel = if (page.loading) "Остановить" else "Обновить",
                 onLeft = { if (page.loading) page.stop() else page.reload() },
                 onField = { Ui.editing = page.address.takeIf { it != "about:blank" }.orEmpty() },
-                modifier = Modifier.onSizeChanged { panelHeight = it.height }.background(Lk.bg),
+                modifier = Modifier.onSizeChanged { panelHeight = it.height }.background(PagePanel), field = PageField,
             )
         }
         key(page) { FindBar(page, visible, Modifier.align(Alignment.BottomCenter)) }
     }
 }
 
+// Yandex Browser's (docs/reference): the plate of its dark panels and the slightly grey white of its buttons.
+private val PagePanel = Color(0xFF3A3A3D)
+private val PageField = Color(0xFFEAEAEC)
+
+/** Right above the panel; [up] — how far from the bottom edge, changes while the panel hides. */
 @Composable
-private fun BoxScope.ProgressLine(page: Page) {
+private fun BoxScope.ProgressLine(page: Page, up: () -> Float) {
     val alpha by animateFloatAsState(if (page.loading) 1f else 0f, Motion.move(), label = "line")
     if (alpha == 0f) return
     val part by animateFloatAsState(if (page.loading) (page.progress / 100f).coerceAtLeast(0.05f) else 1f, label = "progress")
-    Box(Modifier.align(Alignment.TopStart).graphicsLayer { this.alpha = alpha }.fillMaxWidth(part).height(2.dp).background(Lk.accent))
+    Box(Modifier.align(Alignment.BottomStart).graphicsLayer { this.alpha = alpha; translationY = up() }.fillMaxWidth(part).height(3.dp).background(Lk.accent))
 }
 
 /** Comes from above after the finger, turns until the page is loaded. */

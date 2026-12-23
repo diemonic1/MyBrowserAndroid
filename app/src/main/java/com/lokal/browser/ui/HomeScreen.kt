@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationState
 import androidx.compose.animation.core.DecayAnimationSpec
@@ -65,7 +66,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.Shadow
-import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -77,6 +77,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
@@ -106,35 +107,30 @@ fun HomeScreen() {
         val columns = AppData.settings.homeColumns
         val tile = when (columns) { 2 -> 92.dp; 3 -> 76.dp; else -> 64.dp }
         val buttons = AppData.home
+        // Two columns are capsules, lower than squares: two rows of them take the same place.
+        val capsule = if (columns == 2) DpSize(maxWidth * 0.42f, 58.dp.forText()) else null
+        val rowHeight = if (capsule != null) capsule.height + 14.dp else tile + 58.dp
         val grid = with(density) {
-            HomeGrid(buttons.size, columns, (maxWidth - 16.dp).toPx() / columns, (tile + 58.dp).toPx(), status + 44.dp.toPx(), height - panel - 8.dp.toPx())
+            HomeGrid(buttons.size, columns, (maxWidth - 16.dp).toPx() / columns, rowHeight.toPx(), status + 44.dp.toPx(), height - panel - 8.dp.toPx(), if (capsule != null) 2 else 1)
         }
         val scope = rememberCoroutineScope()
         val state = remember { HomeState(scope, grid) }
         state.grid = grid
         LaunchedEffect(grid) { state.fit() }
 
-        Picture(state, status)
-        Buttons(state, buttons, tile, status, onHold = {
-            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-            openHomeMenu { picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) }
-        })
-        // Under the panel — the same picture, blurred beforehand.
-        Backgrounds.current?.let {
-            Image(
-                it.blurred, null,
-                Modifier.fillMaxSize().drawWithContent {
-                    clipRect(top = size.height - panel) {
-                        this@drawWithContent.drawContent()
-                        drawRect(Color(0x73161A14))
-                    }
-                },
-                contentScale = ContentScale.Crop, filterQuality = FilterQuality.High,
-            )
+        val glass = rememberGlass()
+        Box(Modifier.fillMaxSize().then(glass.behind())) {
+            Picture(state, status)
+            Buttons(state, buttons, tile, capsule, status, onHold = {
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                openHomeMenu { picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) }
+            })
         }
+        // White icons are to be seen over a light picture too.
+        val shade = 0.2f + 0.35f * (Backgrounds.current?.bottomLight ?: 0f)
         BottomPanel(
             address = null, leftIcon = Lucide.Plus, leftLabel = "Поиск по фото", onLeft = ::openPhotoMenu, onField = { Ui.editing = "" },
-            modifier = Modifier.align(Alignment.BottomCenter).onSizeChanged { panel = it.height },
+            modifier = Modifier.align(Alignment.BottomCenter).onSizeChanged { panel = it.height }.then(glass.pane(shade) { state.shift; state.finger }),
         )
 
         val opened by remember { derivedStateOf { state.shift > 1f } }
@@ -216,7 +212,7 @@ private fun Picture(state: HomeState, status: Float) {
 }
 
 @Composable
-private fun Buttons(state: HomeState, buttons: List<HomeButton>, tile: Dp, status: Float, onHold: () -> Unit) {
+private fun Buttons(state: HomeState, buttons: List<HomeButton>, tile: Dp, capsule: DpSize?, status: Float, onHold: () -> Unit) {
     val hold = remember { mutableStateOf(onHold) }.also { it.value = onHold }
     val decay = rememberSplineBasedDecay<Float>()
     val haptic = LocalHapticFeedback.current
@@ -260,9 +256,9 @@ private fun Buttons(state: HomeState, buttons: List<HomeButton>, tile: Dp, statu
     ) {
         if (buttons.isEmpty()) {
             Tile(
-                "Добавить", tile, state.grid, { Offset(0f, state.line + state.grid.y(0)) }, Modifier.appear(),
+                "Добавить", null, tile, capsule, state.grid, { Offset(0f, state.line + state.grid.y(0)) }, Modifier.appear(),
                 onClick = { Ui.button = HomeButton("", "", "") },
-            ) { Icon(Lucide.Plus, null, Modifier.size(tile / 2.4f), tint = FieldIcon) }
+            ) { Icon(Lucide.Plus, null, Modifier.size(it / 1.7f), tint = FieldIcon) }
         }
         val order = state.order
         for ((place, b) in buttons.withIndex()) {
@@ -286,7 +282,7 @@ private fun Buttons(state: HomeState, buttons: List<HomeButton>, tile: Dp, statu
                     state.release(0f, decay)
                 }
                 Tile(
-                    b.name.ifEmpty { shortAddress(b.url) }, tile, state.grid,
+                    b.name.ifEmpty { shortAddress(b.url) }, b.url, tile, capsule, state.grid,
                     { if (state.dragged == b.id) state.finger else at.value + Offset(0f, state.line) },
                     Modifier.pointerInput(b.id) {
                             var way = 0f
@@ -317,7 +313,7 @@ private fun Buttons(state: HomeState, buttons: List<HomeButton>, tile: Dp, statu
                         }.appear().graphicsLayer { scaleX = lift; scaleY = lift },
                     above = isDragged,
                     onClick = { openButton(button.value) },
-                ) { SiteIcon(b.url, b.name, tile * 0.7f) }
+                ) { SiteIcon(b.url, b.name, it) }
             }
         }
         ghost?.let { (b, place) ->
@@ -325,33 +321,50 @@ private fun Buttons(state: HomeState, buttons: List<HomeButton>, tile: Dp, statu
                 val left = remember { Animatable(1f) }
                 LaunchedEffect(Unit) { left.animateTo(0f, Motion.hide()); ghost = null }
                 Tile(
-                    b.name.ifEmpty { shortAddress(b.url) }, tile, state.grid, { place + Offset(0f, state.line) },
+                    b.name.ifEmpty { shortAddress(b.url) }, b.url, tile, capsule, state.grid, { place + Offset(0f, state.line) },
                     Modifier.graphicsLayer { alpha = left.value; scaleX = 0.8f + 0.2f * left.value; scaleY = scaleX }, onClick = {},
-                ) { SiteIcon(b.url, b.name, tile * 0.7f) }
+                ) { SiteIcon(b.url, b.name, it) }
             }
         }
     }
 }
 
-/** A light square with an icon and the name under it, one cell of the grid; [place] — of its corner, read while drawing. */
+/**
+ * A button of the grid, one cell of it; [place] — of its corner, read while drawing. A light square with an icon and the name under it,
+ * or, of the size of [capsule], a capsule with both inside. [icon] gets its size.
+ */
 @Composable
-private fun Tile(name: String, size: Dp, grid: HomeGrid, place: () -> Offset, modifier: Modifier, above: Boolean = false, onClick: () -> Unit, icon: @Composable () -> Unit) {
+private fun Tile(
+    name: String, url: String?, size: Dp, capsule: DpSize?, grid: HomeGrid, place: () -> Offset, modifier: Modifier, above: Boolean = false, onClick: () -> Unit, icon: @Composable (Dp) -> Unit,
+) {
     val density = LocalDensity.current
     val touch = remember { MutableInteractionSource() }
     Box(
         Modifier.zIndex(if (above) 1f else 0f).graphicsLayer { place().let { translationX = it.x; translationY = it.y } }
             .size(with(density) { grid.cellWidth.toDp() }, with(density) { grid.rowHeight.toDp() }),
-        contentAlignment = Alignment.TopCenter,
+        contentAlignment = if (capsule == null) Alignment.TopCenter else Alignment.Center,
     ) {
         // The holding inside gets the finger first and keeps it from being a tap.
-        Column(Modifier.clickable(touch, null, onClick = onClick).then(modifier).padding(horizontal = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(Modifier.pressScale(touch).size(size).clip(RoundedCornerShape(size * 0.3f)).background(Color(0xD9E9E8EC)), contentAlignment = Alignment.Center) { icon() }
+        val holding = Modifier.clickable(touch, null, onClick = onClick).then(modifier)
+        if (capsule != null) Capsule(name, url, holding.pressScale(touch, 0.95f).size(capsule), icon = icon)
+        else Column(holding.padding(horizontal = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(Modifier.pressScale(touch).size(size).clip(RoundedCornerShape(size * 0.3f)).background(Color(0xD9E9E8EC)), contentAlignment = Alignment.Center) { icon(size * 0.7f) }
             Text(
                 // A single long word (an address) is cut, not broken in the middle.
                 name, Modifier.padding(top = 6.dp).fillMaxWidth(), maxLines = if (' ' in name) 2 else 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
                 style = Lk.sansStyle(13.sp, FontWeight.Medium, Lk.white).copy(lineHeight = 16.sp, shadow = Shadow(Color(0x99000000), Offset(0f, 1f), 6f)),
             )
         }
+    }
+}
+
+/** The icon on a light circle and the name, on the icon's own colour made calm. */
+@Composable
+internal fun Capsule(name: String, url: String?, modifier: Modifier, look: IconColors.Look = IconColors.of(url?.let(SiteIcons::of)), icon: @Composable (Dp) -> Unit) {
+    val color by animateColorAsState(look.capsule, Motion.show(), label = "capsule")
+    Row(modifier.clip(CircleShape).background(color).padding(start = 8.dp, end = 16.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+        Box(Modifier.size(42.dp).clip(CircleShape).background(look.circle), contentAlignment = Alignment.Center) { icon(27.dp) }
+        Text(name, Modifier.weight(1f), style = Lk.sansStyle(15.sp, FontWeight.Medium, Lk.white).copy(lineHeight = 18.sp), maxLines = if (' ' in name) 2 else 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -394,7 +407,7 @@ private fun openHomeMenu(onPicture: () -> Unit) {
 
 /** The number of columns; the menu stays, the buttons regroup behind it. */
 @Composable
-private fun ColumnsRow() {
+internal fun ColumnsRow() {
     Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 14.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(Lucide.LayoutGrid, null, Modifier.size(20.dp), tint = Lk.text)
         Spacer(Modifier.width(16.dp))

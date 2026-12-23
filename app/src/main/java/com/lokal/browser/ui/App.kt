@@ -75,6 +75,14 @@ private fun Shell() {
                 Screen.Bookmarks -> BookmarksScreen()
                 Screen.Extensions -> ExtensionsScreen()
                 Screen.Sync -> SyncScreen()
+                Screen.SetProfiles -> ProfilesSettings()
+                Screen.SetSearch -> SearchSettings()
+                Screen.SetHome -> HomeSettings()
+                Screen.SetSites -> SitesSettings()
+                Screen.SetData -> DataSettings()
+                Screen.SetDefault -> DefaultBrowserSettings()
+                Screen.SetReports -> ReportsSettings()
+                Screen.SetAbout -> AboutSettings()
             }
         }
         AnimatedVisibility(Ui.editing != null, enter = Motion.riseIn, exit = Motion.riseOut) { AddressEditor(editing, active = Ui.editing != null) }

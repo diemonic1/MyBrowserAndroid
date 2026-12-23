@@ -1,0 +1,76 @@
+package com.lokal.browser.ui
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.unit.dp
+import com.lokal.browser.sync.JournalEntry
+import com.lokal.browser.sync.SharedTab
+import com.lokal.browser.sync.SyncKind
+import com.lokal.browser.sync.SyncReport
+
+private val SITES = listOf("Почта", "Очень длинное название сайта", "Карты", "Новости", "Видео", "Погода", "Музыка", "Книги", "Работа", "Магазин")
+private val COLOURS = listOf(0xFFFF3B30, 0xFFFFCC00, 0xFF34C759, 0xFF29A9EB, 0xFF111111, 0xFF7D3CFF)
+
+/** For TestViewsActivity. */
+@Composable
+fun TestViews(view: String) {
+    when (view) {
+        "home" -> Box(Modifier.fillMaxSize().background(Lk.bg)) {
+            val glass = rememberGlass()
+            val scroll = rememberScrollState()
+            Box(Modifier.fillMaxSize().then(glass.behind())) {
+                Backgrounds.current?.let { Image(it.image, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+                Column(Modifier.fillMaxSize().verticalScroll(scroll).statusBarsPadding().padding(top = 60.dp)) {
+                    for (i in 0 until 24 step 2) Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 7.dp), Arrangement.SpaceEvenly) {
+                        for (n in i..i + 1) {
+                            val c = COLOURS[n % COLOURS.size]
+                            val calm = Color(IconColors.calm(IntArray(9) { c.toInt() }))
+                            Capsule(SITES[n % SITES.size], null, Modifier.width(165.dp).height(58.dp), IconColors.Look(calm, IconColors.None.circle)) { Box(Modifier.size(it).clip(CircleShape).background(Color(c))) }
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(150.dp).then(glass.pane(0.2f + 0.35f * (Backgrounds.current?.bottomLight ?: 0f)) { scroll.value }))
+        }
+        "journal" -> Column(Modifier.fillMaxSize().background(Lk.card).statusBarsPadding()) {
+            val now = System.currentTimeMillis()
+            SyncJournalList(
+                listOf(
+                    JournalEntry(now, SyncReport(mapOf(SyncKind.Bookmarks to 2, SyncKind.Settings to 1))),
+                    JournalEntry(now - 300_000, SyncReport(got = mapOf("ПК" to mapOf(SyncKind.Tabs to 12, SyncKind.History to 40)), closed = 1)),
+                    JournalEntry(now - 900_000, SyncReport(error = "Нет связи с хранилищем.")),
+                ), openAtFirst = true,
+            )
+        }
+        else -> Box(Modifier.fillMaxSize().background(Color.Black)) {
+            var tabs by remember { mutableStateOf(SITES.mapIndexed { i, n -> SharedTab(if (i == 8) null else "t$i", "https://site$i.example/page", n) }) }
+            OtherCards(tabs.asReversed(), 76.dp, onOpen = {}, onClose = { tabs = tabs - it })
+            Box(Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(12.dp)) { DeviceCapsule("ПК") {} }
+        }
+    }
+}

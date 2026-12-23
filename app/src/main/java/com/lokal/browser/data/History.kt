@@ -3,6 +3,11 @@ package com.lokal.browser.data
 import org.json.JSONArray
 import org.json.JSONObject
 import java.security.SecureRandom
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 /** A visited page: the sync record `h/<id>` (SYNC.md, 5.2). */
 data class HistoryEntry(
@@ -57,9 +62,45 @@ object History {
     fun trim(items: List<HistoryEntry>): List<HistoryEntry> =
         items.sortedWith(compareByDescending<HistoryEntry> { it.time }.thenBy { it.id }).take(MAX)
 
+    /** What the history screen shows, one after another. */
+    sealed interface Row { val key: String }
+    data class Day(val text: String, override val key: String) : Row
+    data class Visit(val entry: HistoryEntry) : Row { override val key get() = entry.id }
+
+    /** Entries, newest first, under the names of their days. */
+    fun rows(items: List<HistoryEntry>, zone: ZoneId, today: LocalDate): List<Row> = buildList(items.size + 32) {
+        val seen = HashMap<LocalDate, Int>()
+        var from = 0L
+        var to = 0L
+        for (e in items) {
+            if (e.time !in from until to) {
+                val day = Instant.ofEpochMilli(e.time).atZone(zone).toLocalDate()
+                from = day.atStartOfDay(zone).toInstant().toEpochMilli()
+                to = day.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+                // The clock may have been moved, and a day comes twice.
+                add(Day(dayText(day, today), "$day ${seen.merge(day, 1, Int::plus)}"))
+            }
+            add(Visit(e))
+        }
+    }
+
+    private val ru = Locale.forLanguageTag("ru")
+    private val thisYear = DateTimeFormatter.ofPattern("d MMMM, EEEE", ru)
+    private val otherYear = DateTimeFormatter.ofPattern("d MMMM yyyy", ru)
+
+    /** As on the PC (`BrowsingHistory.DayText`). */
+    fun dayText(day: LocalDate, today: LocalDate): String = when {
+        day == today -> "Сегодня"
+        day == today.minusDays(1) -> "Вчера"
+        day.year == today.year -> day.format(thisYear)
+        else -> day.format(otherYear)
+    }
+
+    fun search(items: List<HistoryEntry>, query: String): List<HistoryEntry> = items.matching(query) { "${it.title} ${it.url}" }
+
     fun toJson(items: List<HistoryEntry>): JSONObject =
         JSONObject().put("Items", JSONArray(items.map { it.toJson().put("id", it.id) }))
 
     fun fromJson(o: JSONObject): List<HistoryEntry> =
-        trim(o.optJSONArray("Items").objects().filter { it.optString("id").isNotEmpty() }.map { HistoryEntry.fromJson(it.getString("id"), it) })
+        trim(o.optJSONArray("Items").objects().filter { it.optString("id").isNotEmpty() }.map { HistoryEntry.fromJson(it.getString("id"), it) }.distinctBy { it.id })
 }

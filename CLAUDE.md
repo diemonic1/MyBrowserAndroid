@@ -4,7 +4,7 @@ Android-версия браузера с ПК (`../MyBrowserWindows`, WinUI 3 + 
 Android WebView. С пользователем общаться **по-русски**.
 
 ## Состояние
-Сделаны каркас (этап 1), вкладки и веб-страница (этап 2), главный экран (этап 3), экран вкладок (этап 4), загрузки, разрешения сайтов, ссылки и окна страниц (этап 5). Дальше — по этапам, контекст между ними очищается:
+Сделаны каркас (этап 1), вкладки и веб-страница (этап 2), главный экран (этап 3), экран вкладок (этап 4), загрузки, разрешения сайтов, ссылки и окна страниц (этап 5), история и закладки (этап 6). Дальше — по этапам, контекст между ними очищается:
 
 1. `PROGRESS.md` — какой этап следующий, заметки и проблемы.
 2. `docs/PLAN.md` — разделы 0–2 и свой этап. Делать один этап, записать итог в `PROGRESS.md`, остановиться. Этапы 5–13 идут подряд отдельными агентами — план, 0.6.
@@ -40,7 +40,8 @@ gradlew.bat installDebug           # на подключённый телефо�
 ```
 app/src/main/java/com/lokal/browser/
   BrowserApp.kt, MainActivity.kt   запуск; единственная Activity
-  data/      данные: AppData (состояние для экранов), JsonStore, ProfileFiles, модели — docs/agents/APPDATA.md
+  data/      данные: AppData (состояние для экранов), JsonStore, ProfileFiles, модели — docs/agents/APPDATA.md;
+             Bookmarks, History, Find (поиск в списках) — docs/agents/BOOKMARKS.md
   errors/    отчёты об ошибках — docs/agents/ERRORS.md
   web/       Browser (вкладки и их страницы), Snapshots (снимки для карточек), Page, BrowserWebView, PageError, PanelRules — docs/agents/TABS.md;
              Address («адрес или поиск», короткий адрес), Suggest (подсказки), BrowserIdentity (как представляемся сайтам, план 1.14)
@@ -50,6 +51,7 @@ app/src/main/java/com/lokal/browser/
              файлы из самой страницы (`blob:`) — web/PageFiles.kt
   ui/        App (оболочка), Nav (переходы, «Назад»), Motion (все анимации, план 1.15), PageScreen,
              HomeScreen, HomeGrid, Backgrounds, EditButtonsScreen (главный экран) — docs/agents/HOME.md;
+             HistoryScreen, BookmarksScreen, BookmarkDialogs, ListHeader (шапка списка с поиском) — docs/agents/BOOKMARKS.md;
              TabsScreen, SettingsScreen, DownloadsScreen, PageQuestions (вопросы сайтов), PressMenu (меню удержания), FullScreenView,
              Browsing (действия с вкладками), AddressEditor (ввод адреса), BottomPanel, Menu (нижний лист), ErrorConsent, Components (кнопки, окно-вопрос, toast), Theme (Lk), Lucide
 app/src/debug/                     TestErrorActivity: пробная ошибка и пропажа движка по adb
@@ -58,7 +60,7 @@ docs/agents/WEBVIEW.md             что умеет WebView, числа и об
 docs/SOURCES_NOTES.md              где в образцах лежит нужное каждому этапу
 docs/checks/stage-<N>.md           что проверить руками
 tools/phone.sh                     проверка на телефоне по adb: нажатия, снимки, запись анимаций, копия данных пользователя
-tools/lucide2kt.mjs                значки: список внутри, создаёт ui/Lucide.kt
+tools/lucide2kt.mjs                значки: список внутри, создаёт ui/Lucide.kt; сами значки — `node_modules/lucide-react/dist/esm/icons` видеоплеера для ПК
 tools/make_icon.py                 иконка приложения из ../MyBrowserWindows/Assets/app.ico
 ```
 Папки `sync/` и `ext/` появятся на своих этапах. Вопросы пользователю — только своим окном (`ConfirmDialog`).

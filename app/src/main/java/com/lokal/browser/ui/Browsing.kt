@@ -7,6 +7,7 @@ import com.lokal.browser.web.Browser
 import com.lokal.browser.web.FileChooser
 import com.lokal.browser.web.SiteRequests
 import com.lokal.browser.web.addressOrSearch
+import com.lokal.browser.web.isWebUrl
 
 // What the screens do with tabs: the action itself (web/Browser) and where the user gets to.
 
@@ -15,6 +16,14 @@ fun openInput(text: String) {
     if (text.isBlank()) return
     val url = addressOrSearch(text, AppData.settings.searchEngine)
     val page = Browser.current.takeIf { Ui.nav.current == Screen.Page }
+    if (page != null) page.load(url) else Browser.openTab(url)
+    Ui.open(Screen.Page)
+}
+
+/** From the history and bookmarks: in the page they were opened over, as on the PC; over the main screen — in a new tab. */
+fun openSaved(url: String) {
+    if (!isWebUrl(url)) return toast("Такой адрес на телефоне не открывается")
+    val page = Browser.current.takeIf { Screen.Page in Ui.nav.screens }
     if (page != null) page.load(url) else Browser.openTab(url)
     Ui.open(Screen.Page)
 }
@@ -35,6 +44,9 @@ fun openFromOutside(url: String) {
     Ui.menu = null
     Ui.editing = null
     Ui.button = null
+    Ui.bookmark = null
+    Ui.moving = null
+    Ui.deleting = null
     Browser.openTab(url)
     Ui.open(Screen.Page)
 }

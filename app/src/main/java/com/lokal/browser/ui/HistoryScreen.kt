@@ -1,0 +1,113 @@
+package com.lokal.browser.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.Crossfade
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.lokal.browser.data.AppData
+import com.lokal.browser.data.History
+import com.lokal.browser.data.HistoryEntry
+import com.lokal.browser.web.SiteIcons
+import com.lokal.browser.web.shortAddress
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+
+private class Found(val query: String, val rows: List<History.Row>)
+
+/** Visited pages by days (docs/PLAN.md, 1.7). */
+@Composable
+fun HistoryScreen() {
+    val all = AppData.history
+    val zone = remember { ZoneId.systemDefault() }
+    val time = remember { DateTimeFormatter.ofPattern("HH:mm").withZone(zone) }
+    val search = remember { ListSearch() }
+    var clearing by remember { mutableStateOf(false) }
+    var found by remember { mutableStateOf(Found("", History.rows(all, zone, LocalDate.now(zone)))) }
+    val list = rememberLazyListState()
+    BackHandler(enabled = search.open && Ui.nav.current == Screen.History && Ui.menu == null) { search.text = null }
+
+    val query = search.query
+    LaunchedEffect(all, query) {
+        found = withContext(Dispatchers.Default) { Found(query, History.rows(History.search(all, query), zone, LocalDate.now(zone))) }
+    }
+    val answered = found.query
+    var before by remember { mutableStateOf("") }
+    LaunchedEffect(answered) { if (answered != before) { before = answered; list.scrollToItem(0) } }
+
+    Column(Modifier.fillMaxSize().background(Lk.bg).blockTouches().statusBarsPadding()) {
+        ListHeader("История", search, "Поиск по истории", canSearch = all.isNotEmpty(), onBack = Ui::back) {
+            if (all.isNotEmpty()) IconBtn(Lucide.Trash2, { clearing = true }, Modifier.label("Очистить историю"), size = 20.dp)
+        }
+        Crossfade(if (all.isEmpty()) 0 else if (found.rows.isEmpty()) 1 else 2, animationSpec = Motion.show(), label = "history") { state ->
+            when (state) {
+                0 -> EmptyList("История пуста", "Здесь будут страницы, которые вы открывали")
+                1 -> EmptyList("Ничего не найдено", "Поиск идёт по названиям и адресам страниц")
+                else -> LazyColumn(Modifier.fillMaxSize().imePadding(), list, contentPadding = WindowInsets.navigationBars.asPaddingValues()) {
+                    items(found.rows, key = { it.key }, contentType = { it is History.Day }) { row ->
+                        Box(Modifier.animateItem(Motion.show(), Motion.move(), Motion.hide())) {
+                            when (row) {
+                                is History.Day -> Text(row.text, Modifier.padding(start = 16.dp, top = 16.dp, bottom = 6.dp), style = Lk.sansStyle(14.sp, FontWeight.SemiBold, Lk.muted))
+                                is History.Visit -> VisitRow(row.entry, time)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if (clearing) ConfirmDialog("Очистить историю?", onDismiss = { clearing = false }) {
+        Text("Удалятся все записи: ${all.size}. Вернуть их будет нельзя.", style = Lk.sansStyle(15.sp))
+        DialogButtons("Очистить", onCancel = { clearing = false }) { clearing = false; search.text = null; AppData.deleteHistory { emptyList() } }
+    }
+}
+
+@Composable
+private fun VisitRow(e: HistoryEntry, time: DateTimeFormatter) {
+    val site = remember(e.url) { shortAddress(e.url) }
+    // Its icon came when the page was open: the network isn't asked for it.
+    LaunchedEffect(site) { SiteIcons.request(e.url, fetch = false) }
+    Row(
+        Modifier.fillMaxWidth().height(60.dp).clickable { openSaved(e.url) }.padding(start = 16.dp, end = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        SiteIcon(e.url, site, 28.dp)
+        Column(Modifier.weight(1f).padding(horizontal = 14.dp), Arrangement.Center) {
+            Text(e.title.ifBlank { site }, style = Lk.sansStyle(15.sp, FontWeight.Medium), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("${time.format(Instant.ofEpochMilli(e.time))} · $site", style = Lk.sansStyle(13.sp, color = Lk.muted), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        IconBtn(Lucide.X, { AppData.deleteHistory { all -> all.filter { it.id != e.id } } }, Modifier.label("Удалить из истории"), tint = Lk.muted, size = 20.dp)
+    }
+}

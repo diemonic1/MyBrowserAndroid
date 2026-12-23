@@ -21,6 +21,7 @@ object AppData {
     private lateinit var profilesStore: JsonStore
     private lateinit var tabsSave: DelayedSave
     private lateinit var historySave: DelayedSave
+    private lateinit var bookmarksSave: DelayedSave
     private lateinit var homeSave: DelayedSave
     private lateinit var siteAnswersSave: DelayedSave
     private lateinit var downloadsSave: DelayedSave
@@ -82,7 +83,9 @@ object AppData {
         val historyStore = JsonStore(files, History.FILE)
         tabs = Tabs.fromJson(tabsStore.read())
         history = History.fromJson(historyStore.read())
-        bookmarks = Bookmarks.fromJson(JsonStore(files, Bookmarks.FILE).read())
+        val bookmarksStore = JsonStore(files, Bookmarks.FILE)
+        bookmarks = Bookmarks.fromJson(bookmarksStore.read())
+        bookmarksSave = DelayedSave(bookmarksStore, 500, writer)
         val homeStore = JsonStore(files, Home.FILE)
         home = Home.fromJson(homeStore.read())
         homeSave = DelayedSave(homeStore, 1_000, writer)
@@ -144,6 +147,20 @@ object AppData {
         historySave.put { History.toJson(new) }
     }
 
+    /** The user deleted it: this doesn't wait for the usual delay. */
+    fun deleteHistory(update: (List<HistoryEntry>) -> List<HistoryEntry>) {
+        changeHistory(update)
+        val save = historySave
+        writer.execute(save::flush)
+    }
+
+    fun changeBookmarks(update: (Bookmarks) -> Bookmarks) {
+        val new = update(bookmarks)
+        if (new === bookmarks) return
+        bookmarks = new
+        bookmarksSave.put(new::toJson)
+    }
+
     fun changeSiteAnswers(update: (SiteAnswers) -> SiteAnswers) {
         val new = update(siteAnswers)
         if (new == siteAnswers) return
@@ -170,7 +187,7 @@ object AppData {
 
     /** The app goes to the background and may be killed there: write what waits. */
     fun flush() {
-        for (save in listOf(tabsSave, historySave, homeSave, siteAnswersSave, downloadsSave)) {
+        for (save in listOf(tabsSave, historySave, bookmarksSave, homeSave, siteAnswersSave, downloadsSave)) {
             try {
                 save.flush()
             } catch (e: IOException) {

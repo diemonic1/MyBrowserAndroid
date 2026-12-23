@@ -36,6 +36,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.lokal.browser.data.AppData
+import com.lokal.browser.data.Bookmark
+import com.lokal.browser.web.Browser
+import com.lokal.browser.web.isWebUrl
+import com.lokal.browser.web.shortAddress
 
 internal val FieldIcon = Color(0xFF6A6A6A)
 internal val FieldHint = Color(0xFFB4B4B4)
@@ -94,8 +98,18 @@ internal fun Modifier.label(text: String) = semantics { contentDescription = tex
 
 /** The menu "☰": the rest of its items comes with their stages. */
 private fun openMainMenu() {
-    Ui.menu = MenuSpec("Меню", null, listOf(
-        MenuAction(Lucide.Download, "Загрузки") { Ui.open(Screen.Downloads) },
-        MenuAction(Lucide.Settings, "Настройки") { Ui.open(Screen.Settings) },
-    ))
+    val page = Browser.current.takeIf { Ui.nav.current == Screen.Page && isWebUrl(it?.url) }
+    Ui.menu = MenuSpec("Меню", null, buildList {
+        if (page != null) {
+            val saved = AppData.bookmarks.find(page.url)
+            add(
+                if (saved == null) MenuAction(Lucide.BookmarkPlus, "Добавить в закладки") { Ui.bookmark = Bookmark(Bookmark.newId(), page.title.ifBlank { shortAddress(page.url) }, page.url) }
+                else MenuAction(Lucide.BookmarkX, "Убрать из закладок") { AppData.changeBookmarks { it.remove(saved.id) }; toast("Убрано из закладок") },
+            )
+        }
+        add(MenuAction(Lucide.Clock, "История", divider = page != null) { Ui.open(Screen.History) })
+        add(MenuAction(Lucide.Download, "Загрузки") { Ui.open(Screen.Downloads) })
+        add(MenuAction(Lucide.Bookmark, "Закладки") { Ui.open(Screen.Bookmarks) })
+        add(MenuAction(Lucide.Settings, "Настройки") { Ui.open(Screen.Settings) })
+    })
 }

@@ -195,4 +195,4 @@ fun ButtonDialog(b: HomeButton) {
 }
 
 @Composable
-private fun FieldName(text: String) = Text(text, Modifier.padding(top = 10.dp, bottom = 6.dp), style = Lk.sansStyle(13.sp, color = Lk.muted))
+internal fun FieldName(text: String) = Text(text, Modifier.padding(top = 10.dp, bottom = 6.dp), style = Lk.sansStyle(13.sp, color = Lk.muted))

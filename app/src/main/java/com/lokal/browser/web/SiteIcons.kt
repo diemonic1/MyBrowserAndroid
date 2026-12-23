@@ -50,7 +50,9 @@ object SiteIcons {
             if (icons[host] == null) withContext(disk) { read(files, host) }?.let { icons[host] = it.asImageBitmap() }
             if (!fetch || icons[host] != null || LocalNetwork.isLocalName(host)) return@launch
             if (withContext(disk) { missedLately(files, host) }) return@launch
-            val icon = withContext(net) { IconFetch.best(rootOf(url)) }
+            // A bookmark's address may be anything, even one that isn't an address.
+            val root = runCatching { rootOf(url) }.getOrNull() ?: return@launch
+            val icon = withContext(net) { IconFetch.best(root) }
             if (icon == null) withContext(disk) { remember(files, host) } else keep(files, host, icon)
         }
     }

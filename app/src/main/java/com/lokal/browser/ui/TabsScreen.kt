@@ -109,7 +109,7 @@ fun TabsScreen() {
     var searching by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
     fun endSearch() { searching = false; query = "" }
-    BackHandler(enabled = searching && Ui.nav.current == Screen.Tabs) { endSearch() }
+    BackHandler(enabled = searching && Ui.nav.current == Screen.Tabs && Ui.menu == null) { endSearch() }
     LaunchedEffect(tabs.isEmpty()) { if (tabs.isEmpty()) endSearch() }
     DisposableEffect(Unit) { onDispose { Browser.forgetClosed() } }
 
@@ -283,8 +283,8 @@ private fun UndoBar() {
 private fun Buttons() {
     Box(Modifier.fillMaxWidth().background(Brush.verticalGradient(0f to Color.Transparent, 0.4f to Color.Black)).navigationBarsPadding().padding(horizontal = 14.dp, vertical = 12.dp)) {
         Row(Modifier.align(Alignment.Center).clip(CircleShape).background(Round).padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            IconBtn(Lucide.Clock, ::notReady, Modifier.label("История"), tint = Lk.white)
-            IconBtn(Lucide.Bookmark, ::notReady, Modifier.label("Закладки"), tint = Lk.white)
+            IconBtn(Lucide.Clock, { Ui.open(Screen.History) }, Modifier.label("История"), tint = Lk.white)
+            IconBtn(Lucide.Bookmark, { Ui.open(Screen.Bookmarks) }, Modifier.label("Закладки"), tint = Lk.white)
         }
         IconBtn(
             Lucide.SquarePlus, { Ui.open(Screen.Home) },

@@ -1,11 +1,12 @@
 package com.lokal.browser.ui
 
+import com.lokal.browser.data.Bookmark
 import com.lokal.browser.data.HomeButton
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
-enum class Screen { Home, Page, Tabs, Settings, EditButtons, Downloads }
+enum class Screen { Home, Page, Tabs, Settings, EditButtons, Downloads, History, Bookmarks }
 
 /**
  * Where the user is: the main screen is always at the bottom, the page above it, the rest on top (docs/PLAN.md, 1.2).
@@ -18,7 +19,7 @@ data class NavStack(val screens: List<Screen> = listOf(Screen.Home)) {
         Screen.Home -> NavStack()
         Screen.Page -> NavStack(listOf(Screen.Home, Screen.Page))
         // The list of tabs is above what it was called from, "Back" returns there.
-        Screen.Tabs, Screen.Settings, Screen.EditButtons, Screen.Downloads -> if (screen in screens) NavStack(screens.take(screens.indexOf(screen) + 1)) else NavStack(screens + screen)
+        Screen.Tabs, Screen.Settings, Screen.EditButtons, Screen.Downloads, Screen.History, Screen.Bookmarks -> if (screen in screens) NavStack(screens.take(screens.indexOf(screen) + 1)) else NavStack(screens + screen)
     }
 
     /** Null — nowhere to go back to, the app closes. */
@@ -43,6 +44,15 @@ object Ui {
 
     /** A button of the main screen being added (an empty id) or changed. */
     var button by mutableStateOf<HomeButton?>(null)
+
+    /** A bookmark or a folder being added (an id that isn't there yet) or changed. */
+    var bookmark by mutableStateOf<Bookmark?>(null)
+
+    /** A bookmark or a folder for which another folder is being chosen. */
+    var moving by mutableStateOf<Bookmark?>(null)
+
+    /** A folder with bookmarks in it that is about to be deleted. */
+    var deleting by mutableStateOf<Bookmark?>(null)
 
     /** The address field being typed in; the value — the text to start with. Null — closed. */
     var editing by mutableStateOf<String?>(null)

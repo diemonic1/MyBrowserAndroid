@@ -50,6 +50,8 @@ fun App() {
                 Screen.Settings -> SettingsScreen()
                 Screen.EditButtons -> EditButtonsScreen()
                 Screen.Downloads -> DownloadsScreen()
+                Screen.History -> HistoryScreen()
+                Screen.Bookmarks -> BookmarksScreen()
             }
         }
         AnimatedVisibility(Ui.editing != null, enter = Motion.riseIn, exit = Motion.riseOut) { AddressEditor(editing, active = Ui.editing != null) }
@@ -58,6 +60,9 @@ fun App() {
         }
         BackHandler(enabled = Ui.menu != null) { Ui.menu = null }
         Ui.button?.let { ButtonDialog(it) }
+        Ui.bookmark?.let { BookmarkDialog(it) }
+        Ui.moving?.let { MoveDialog(it) }
+        Ui.deleting?.let { DeleteFolderDialog(it) }
         FullScreenView()
         PageQuestions()
         DownloadQuestion()

@@ -107,6 +107,9 @@ fun SearchSettings() = SettingsPage("Поиск") {
     val settings = AppData.settings
     SectionLabel("Поиск из строки адреса")
     for (e in listOf(SearchEngine.Google, SearchEngine.Yandex)) ChoiceRow(e.title, settings.searchEngine == e) { AppData.change { it.copy(searchEngine = e) } }
+    SectionLabel("Подсказки", Modifier.padding(top = 12.dp))
+    SwitchRow("Предлагать закладки", settings.suggestBookmarks) { on -> AppData.change { it.copy(suggestBookmarks = on) } }
+    Hint("Подходящие закладки — первыми, когда вы набираете в строке поиска. Настройка общая с компьютером. Популярные сервисы предлагаются всегда.")
     SectionLabel("Поиск по картинке", Modifier.padding(top = 12.dp))
     for (e in listOf(SearchEngine.Yandex, SearchEngine.Google)) ChoiceRow(e.title, settings.imageSearchEngine == e) { AppData.change { it.copy(imageSearchEngine = e) } }
 }
@@ -116,7 +119,7 @@ fun SearchSettings() = SettingsPage("Поиск") {
 fun HomeSettings() = SettingsPage("Главный экран") {
     val picker = rememberLauncherForActivityResult(PickVisualMedia()) { uri -> if (uri != null) Backgrounds.choose(uri) }
     ColumnsRow()
-    Hint("В два столбика кнопки — капсулы с названием внутри.")
+    Hint("Кнопки сайтов появляются, если потянуть главный экран вниз. В два столбика они — капсулы с названием внутри.")
     PageButton("Изменить кнопки") { Ui.open(Screen.EditButtons) }
     SectionLabel("Фон", Modifier.padding(top = 12.dp))
     PageButton("Сменить фон") { picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) }

@@ -26,6 +26,15 @@ class PageRulesTest {
         assertTrue(PanelRules.mustShorten(true, 950, full))
         assertFalse(PanelRules.mustShorten(true, 1500, full))
         assertFalse(PanelRules.mustShorten(false, 0, full))
+        // Scrolls by less than it takes to hide the panel.
+        assertTrue(PanelRules.mustShorten(false, 1040, full, slack = 50))
+        assertFalse(PanelRules.mustShorten(false, 1051, full, slack = 50))
+    }
+
+    @Test fun shortenedPageKeepsThePanel() {
+        val p = PanelRules(50)
+        repeat(10) { p.onScroll(20, 20 * (it + 1), shortened = true) }
+        assertTrue(p.shown)
     }
 
     @Test fun pageStateBytes() {

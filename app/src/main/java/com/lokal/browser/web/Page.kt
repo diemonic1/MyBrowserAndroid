@@ -116,7 +116,8 @@ class Page(context: Context, val tabId: String, val openerId: String?, desktop: 
         private set
     /** A picture on its way to a search engine; null — its results are here, or it was never there. */
     private var photo: PhotoSearch? = null
-    private val panel = PanelRules((24 * context.resources.displayMetrics.density).toInt())
+    private val panelWay = (24 * context.resources.displayMetrics.density).toInt()
+    private val panel = PanelRules(panelWay)
     /** A restored page is not a new visit. */
     private var restoredUrl: String? = null
     private var short = 0
@@ -139,7 +140,7 @@ class Page(context: Context, val tabId: String, val openerId: String?, desktop: 
         web.webChromeClient = Chrome()
         web.onScrolled = { dy, y ->
             // While a picture is on its way, the page scrolls by itself.
-            if (photo == null) panel.onScroll(dy, y)
+            if (photo == null) panel.onScroll(dy, y, shortened)
             panelShown = panel.shown
         }
         web.onPull = { dp, released ->
@@ -445,7 +446,7 @@ class Page(context: Context, val tabId: String, val openerId: String?, desktop: 
     /** Looks from time to time whether the page scrolls: it can change at any moment. */
     fun checkHeight(fullHeight: Int) {
         if (fullHeight <= 0 || error != null) return
-        val must = PanelRules.mustShorten(shortened, web.contentRange, fullHeight)
+        val must = PanelRules.mustShorten(shortened, web.contentRange, fullHeight, panelWay)
         if (!must) {
             short = 0
             shortened = false

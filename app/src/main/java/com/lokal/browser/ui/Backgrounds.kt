@@ -25,8 +25,14 @@ import kotlin.math.max
 
 /** The main screen's picture. */
 object Backgrounds {
-    /** [topLight], [bottomLight] — how light its top and bottom are, 0–1: the clock and the buttons over them are white. */
-    class Picture(val image: ImageBitmap, val topLight: Float, val bottomLight: Float)
+    /** [topLight], [bottomLight] — how light its top and bottom are, 0–1. */
+    class Picture(val image: ImageBitmap, val topLight: Float, val bottomLight: Float, private val small: IntArray, private val smallWidth: Int) {
+        /** The phone's own clock and icons are dark over it. */
+        val isTopLight get() = topLight > 0.5f
+
+        /** How light it is between [from] and [to] of a screen [width] × [height], in the middle half of it; the picture covers the screen, cut evenly. */
+        fun lightAt(width: Int, height: Int, from: Float, to: Float): Float = Blur.lightAt(small, smallWidth, width, height, from, to)
+    }
 
     private const val PREFIX = "background-"
     private const val BLUR_WIDTH = 90
@@ -94,7 +100,7 @@ object Backgrounds {
         val pixels = IntArray(w * h)
         small.getPixels(pixels, 0, w, 0, 0, w, h)
         repeat(3) { Blur.box(pixels, w, h, (w / 30).coerceAtLeast(1)) }
-        return Picture(bitmap.asImageBitmap(), Blur.light(pixels, w * (h / 12).coerceAtLeast(1)), Blur.light(pixels.copyOfRange(w * (h * 5 / 6), w * h), w * h))
+        return Picture(bitmap.asImageBitmap(), Blur.light(pixels, w * (h / 12).coerceAtLeast(1)), Blur.light(pixels.copyOfRange(w * (h * 5 / 6), w * h), w * h), pixels, w)
     }
 }
 
@@ -107,6 +113,16 @@ object Blur {
         var sum = 0.0
         for (i in 0 until n) pixels[i].let { sum += 0.2126 * (it shr 16 and 255) + 0.7152 * (it shr 8 and 255) + 0.0722 * (it and 255) }
         return (sum / n / 255).toFloat()
+    }
+
+    /** See [Backgrounds.Picture.lightAt]; [w] — the width of the picture in [pixels]. */
+    fun lightAt(pixels: IntArray, w: Int, width: Int, height: Int, from: Float, to: Float): Float {
+        val h = pixels.size / w
+        val scale = max(width.toFloat() / w, height.toFloat() / h)
+        fun x(at: Float) = ((at - width / 2f) / scale + w / 2f).toInt().coerceIn(0, w - 1)
+        fun y(at: Float) = ((at - height / 2f) / scale + h / 2f).toInt().coerceIn(0, h - 1)
+        val part = (y(from)..y(to)).flatMap { row -> (x(width / 4f)..x(width * 3 / 4f)).map { pixels[row * w + it] } }
+        return light(part.toIntArray(), part.size)
     }
 
     fun box(pixels: IntArray, w: Int, h: Int, radius: Int) {

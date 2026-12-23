@@ -70,7 +70,7 @@ class ModelsTest {
     }
 
     @Test fun settings() {
-        val s = Settings(SearchEngine.Yandex, SearchEngine.Google, false, 3, "background-1.webp")
+        val s = Settings(SearchEngine.Yandex, SearchEngine.Google, false, false, 3, "background-1.webp")
         assertEquals(s, Settings.fromJson(again(s.toJson())))
         assertEquals(Settings(), Settings.fromJson(JSONObject("""{"SearchEngine":"Bing"}""")))
         assertNull(Settings.fromJson(JSONObject()).errorReports)

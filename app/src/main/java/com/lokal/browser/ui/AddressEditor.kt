@@ -2,6 +2,23 @@ package com.lokal.browser.ui
 
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ripple
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import com.lokal.browser.web.ServiceIcons
+import com.lokal.browser.web.Services
+import com.lokal.browser.web.SiteIcons
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -58,6 +75,7 @@ import java.io.IOException
 fun AddressEditor(start: String, active: Boolean) {
     var field by remember { mutableStateOf(TextFieldValue(start, TextRange(0, start.length))) }
     var own by remember { mutableStateOf(emptyList<Suggestion>()) }
+    var services by remember { mutableStateOf(emptyList<Suggestion>()) }
     var fromEngine by remember { mutableStateOf(emptyList<Suggestion>()) }
     val focus = remember { FocusRequester() }
     val typed = field.text.trim()
@@ -70,18 +88,21 @@ fun AddressEditor(start: String, active: Boolean) {
     LaunchedEffect(typed) {
         if (typed.isEmpty() || typed == start) {
             own = emptyList()
+            services = emptyList()
             fromEngine = emptyList()
             return@LaunchedEffect
         }
-        val bookmarks = AppData.bookmarks.items.values
+        val bookmarks = if (AppData.settings.suggestBookmarks) AppData.bookmarks.items.values else emptyList()
         val history = AppData.history
         own = withContext(Dispatchers.Default) { Suggest.own(typed, bookmarks, history) }
         if (!Suggest.isForEngine(typed)) {
+            services = emptyList()
             fromEngine = emptyList()
             return@LaunchedEffect
         }
         // The previous ones stay until the new come, so that the list doesn't blink.
         delay(120)
+        launch { services = Services.find(typed, BrowserIdentity.userAgent) }
         val engine = AppData.settings.searchEngine
         fromEngine = withContext(Dispatchers.IO) {
             try {
@@ -102,8 +123,15 @@ fun AddressEditor(start: String, active: Boolean) {
 
     Column(Modifier.fillMaxSize().background(Lk.bg).blockTouches().safeDrawingPadding()) {
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), reverseLayout = true) {
-            items((own + fromEngine).distinctBy { it.key }, key = { it.key }) { s ->
+            items(Suggest.join(own, services, fromEngine), key = { it.key }) { s ->
                 Box(Modifier.animateItem(fadeInSpec = Motion.show(), placementSpec = null, fadeOutSpec = null)) { SuggestionRow(s) { go(s.url ?: s.text) } }
+            }
+        }
+        // While the address of the page stands there untouched.
+        AnimatedVisibility(start.isNotEmpty() && field.text == start, enter = fadeIn(Motion.show()) + expandVertically(Motion.move()), exit = fadeOut(Motion.hide()) + shrinkVertically(Motion.move())) {
+            Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 8.dp), Arrangement.spacedBy(10.dp)) {
+                AddressButton(Lucide.X, "Удалить", Modifier.weight(1f)) { field = TextFieldValue("") }
+                AddressButton(Lucide.Copy, "Копировать", Modifier.weight(1f)) { copy(start) }
             }
         }
         Row(
@@ -124,6 +152,18 @@ fun AddressEditor(start: String, active: Boolean) {
     }
 }
 
+@Composable
+private fun AddressButton(icon: ImageVector, text: String, modifier: Modifier, onClick: () -> Unit) {
+    val touch = remember { MutableInteractionSource() }
+    Row(
+        modifier.pressScale(touch).height(44.dp.forText()).clip(CircleShape).background(Lk.card).clickable(touch, ripple(), onClick = onClick),
+        Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), Alignment.CenterVertically,
+    ) {
+        Icon(icon, null, Modifier.size(18.dp), tint = Lk.text)
+        Text(text, style = Lk.sansStyle(15.sp), maxLines = 1)
+    }
+}
+
 private val Suggestion.key get() = "$kind ${url ?: text}"
 
 @Composable
@@ -131,13 +171,28 @@ private fun SuggestionRow(s: Suggestion, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
         val icon = when (s.kind) {
             Suggestion.Kind.Bookmark -> Lucide.Bookmark
+            Suggestion.Kind.Service -> Lucide.Globe
             Suggestion.Kind.History -> Lucide.Clock
             Suggestion.Kind.Search -> Lucide.Search
         }
-        Icon(icon, null, Modifier.size(18.dp), tint = Lk.muted)
-        Column(Modifier.padding(start = 16.dp)) {
-            Text(s.text, style = Lk.sansStyle(15.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            s.url?.let { Text(shortAddress(it), style = Lk.sansStyle(12.sp, color = Lk.muted), maxLines = 1) }
+        LaunchedEffect(s) {
+            if (s.kind == Suggestion.Kind.Service) ServiceIcons.request(s)
+            // Only the saved one: the site has not been opened yet.
+            else if (s.kind == Suggestion.Kind.Bookmark) SiteIcons.request(s.url!!, fetch = false)
         }
+        val picture = when (s.kind) {
+            Suggestion.Kind.Service -> ServiceIcons.of(s)
+            Suggestion.Kind.Bookmark -> SiteIcons.of(s.url!!)
+            else -> null
+        }
+        Box(Modifier.size(22.dp), contentAlignment = Alignment.Center) {
+            if (picture != null) Image(picture, null, Modifier.size(22.dp).clip(RoundedCornerShape(5.dp)), contentScale = ContentScale.Fit, filterQuality = FilterQuality.High)
+            else Icon(icon, null, Modifier.size(18.dp), tint = Lk.muted)
+        }
+        Column(Modifier.weight(1f).padding(start = 14.dp)) {
+            Text(s.text, style = Lk.sansStyle(15.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            s.url?.let { Text(if (s.kind == Suggestion.Kind.Service) Services.address(it) else shortAddress(it), style = Lk.sansStyle(12.sp, color = Lk.muted), maxLines = 1) }
+        }
+        if (s.kind == Suggestion.Kind.Bookmark && picture != null) Icon(Lucide.Bookmark, "Закладка", Modifier.padding(start = 12.dp).size(15.dp), tint = Lk.muted)
     }
 }

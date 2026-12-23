@@ -7,9 +7,9 @@ import org.json.JSONArray
 import java.net.HttpURLConnection
 import java.net.URL
 
-/** A line under the address being typed. [url] null — a search for [text]. */
-data class Suggestion(val kind: Kind, val text: String, val url: String? = null) {
-    enum class Kind { Bookmark, History, Search }
+/** A line under the address being typed. [url] null — a search for [text]; [icon] — where a service's own icon is. */
+data class Suggestion(val kind: Kind, val text: String, val url: String? = null, val icon: String? = null) {
+    enum class Kind { Bookmark, Service, History, Search }
 }
 
 /** Suggestions (PC MainWindow.Suggest.cs): own bookmarks and history at once, the search engine's after a pause. */
@@ -33,6 +33,12 @@ object Suggest {
             .map { Suggestion(kind, title(it.first).ifBlank { shortAddress(url(it.first)!!) }, url(it.first)) }
         return best(bookmarks, Suggestion.Kind.Bookmark, { it.title }, { it.url }) +
             best(history, Suggestion.Kind.History, { it.title }, { it.url })
+    }
+
+    /** In the order of the screen, the first is the nearest to the finger. One address is there once: a bookmark, then a service, then a page from the history. */
+    fun join(own: List<Suggestion>, services: List<Suggestion>, fromEngine: List<Suggestion>): List<Suggestion> {
+        val (marks, history) = own.partition { it.kind == Suggestion.Kind.Bookmark }
+        return (marks + services + history + fromEngine).distinctBy { it.url?.let(::key) ?: "? ${it.text}" }
     }
 
     /** Every word must be in the title or in the address; the beginning of a word is worth more. */
@@ -65,13 +71,17 @@ object Suggest {
     fun fetch(engine: SearchEngine, typed: String, userAgent: String): List<Suggestion> {
         val url = (if (engine == SearchEngine.Yandex) "https://suggest.yandex.ru/suggest-ff.cgi?uil=ru&part="
         else "https://suggestqueries.google.com/complete/search?client=firefox&hl=ru&ie=utf-8&oe=utf-8&q=") + encode(typed.trim())
+        return parse(get(url, userAgent, 4000))
+    }
+
+    internal fun get(url: String, userAgent: String, timeout: Int): String {
         val c = URL(url).openConnection() as HttpURLConnection
         try {
-            c.connectTimeout = 4000
-            c.readTimeout = 4000
+            c.connectTimeout = timeout
+            c.readTimeout = timeout
             // Android's own names the phone's model.
             c.setRequestProperty("User-Agent", userAgent)
-            return parse(c.inputStream.use { it.readBytes() }.toString(Charsets.UTF_8))
+            return c.inputStream.use { it.readBytes() }.toString(Charsets.UTF_8)
         } finally {
             c.disconnect()
         }

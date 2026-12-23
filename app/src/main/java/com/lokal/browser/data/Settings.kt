@@ -11,6 +11,8 @@ enum class SearchEngine { Google, Yandex }
 data class Settings(
     val searchEngine: SearchEngine = SearchEngine.Google,
     val imageSearchEngine: SearchEngine = SearchEngine.Yandex,
+    /** Bookmarks among the suggestions while an address is typed. */
+    val suggestBookmarks: Boolean = true,
     /** Consent to error reports; null — not asked yet. */
     val errorReports: Boolean? = null,
     /** Columns of the main screen's buttons, 2–4; this phone's own. */
@@ -21,7 +23,7 @@ data class Settings(
     val defaultBrowserOffered: Boolean = false,
 ) {
     fun toJson(): JSONObject = JSONObject()
-        .put("SearchEngine", searchEngine.name).put("ImageSearchEngine", imageSearchEngine.name).putOpt("ErrorReports", errorReports)
+        .put("SearchEngine", searchEngine.name).put("ImageSearchEngine", imageSearchEngine.name).put("SuggestBookmarks", suggestBookmarks).putOpt("ErrorReports", errorReports)
         .put("HomeColumns", homeColumns).putOpt("HomeBackground", homeBackground)
         .put("DefaultBrowserOffered", defaultBrowserOffered)
 
@@ -36,6 +38,7 @@ data class Settings(
             return Settings(
                 engine(o, "SearchEngine") ?: d.searchEngine,
                 engine(o, "ImageSearchEngine") ?: d.imageSearchEngine,
+                o.optBoolean("SuggestBookmarks", d.suggestBookmarks),
                 o.opt("ErrorReports") as? Boolean,
                 o.optInt("HomeColumns", d.homeColumns).coerceIn(COLUMNS),
                 o.stringOrNull("HomeBackground")?.takeIf { FolderFiles.isSafePath(it) },

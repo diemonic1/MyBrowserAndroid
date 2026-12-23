@@ -21,7 +21,7 @@ import androidx.compose.ui.unit.dp
 import kotlin.math.ceil
 
 /**
- * Frosted glass at the bottom of a screen: what is drawn by [behind] shows through it blurred, moving along. The blur works on a copy
+ * Slightly frosted glass at the bottom of a screen: what is drawn by [behind] shows through it a bit blurred, moving along. The blur works on a copy
  * [SMALLER] times smaller, so it costs little. Before Android 12 there is no such blur: the glass is just dark.
  */
 class Glass internal constructor(private val scene: GraphicsLayer, private val small: GraphicsLayer) {
@@ -47,8 +47,8 @@ class Glass internal constructor(private val scene: GraphicsLayer, private val s
 
     private companion object {
         val BLURS = Build.VERSION.SDK_INT >= 31
-        const val SMALLER = 4f
-        val RADIUS = 20.dp
+        const val SMALLER = 2f
+        val RADIUS = 6.dp
         val Tint = Color(0xFF14171A)
     }
 }

@@ -1,7 +1,6 @@
 package com.lokal.browser.ui
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -9,20 +8,21 @@ import org.junit.Test
 class HomeGridTest {
     private fun grid(count: Int, columns: Int = 4) = HomeGrid(count, columns, 100f, 150f, 200f, 1700f)
 
-    @Test fun oneRowDoesNotMove() {
-        for (n in 0..4) {
-            assertFalse(grid(n).canOpen)
-            assertEquals(350f, grid(n).closed)
+    @Test fun usuallyAllRowsAreAboveTheScreen() {
+        for (n in listOf(0, 1, 4, 50)) {
+            assertEquals(0f, grid(n).closed)
+            assertTrue(grid(n).canOpen)
         }
+        assertEquals(350f, grid(1).open)
     }
 
-    @Test fun lowRowsAreSeenByTwo() {
-        fun two(count: Int) = HomeGrid(count, 2, 100f, 70f, 200f, 1700f, usual = 2)
-        assertEquals(270f, two(1).closed)
-        assertEquals(340f, two(4).closed)
-        assertFalse(two(4).canOpen)
-        assertEquals(340f, two(5).closed)
-        assertEquals(410f, two(5).open)
+    @Test fun lightnessUnderTheClock() {
+        // The upper half is white; on a screen twice as wide only the middle half of the height is seen.
+        val p = IntArray(100) { if (it < 50) 0xFFFFFFFF.toInt() else 0xFF000000.toInt() }
+        assertEquals(1f, Blur.lightAt(p, 10, 100, 100, 0f, 30f), 0.001f)
+        assertEquals(0f, Blur.lightAt(p, 10, 100, 100, 60f, 90f), 0.001f)
+        assertEquals(1f, Blur.lightAt(p, 10, 200, 100, 0f, 40f), 0.001f)
+        assertEquals(0f, Blur.lightAt(p, 10, 200, 100, 55f, 100f), 0.001f)
     }
 
     @Test fun rowsGrowUpwards() {

@@ -13,6 +13,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedContent
 import android.os.Build
 import androidx.activity.compose.BackHandler
+import androidx.core.view.WindowCompat
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -56,6 +57,14 @@ private fun Shell() {
         // Until what lay over the page has gone.
         if (!over) delay(Motion.MOVE + 50L)
         Browser.covered = over
+    }
+
+    // The app is dark and the phone's own clock and icons are white; only over a light picture of the main screen they are dark.
+    val activity = LocalActivity.current
+    val darkIcons = Ui.nav.current == Screen.Home && Ui.menu == null && Ui.editing == null && Backgrounds.current?.isTopLight == true
+    LaunchedEffect(activity, darkIcons) {
+        val window = activity?.window ?: return@LaunchedEffect
+        WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = darkIcons
     }
 
     Box(Modifier.fillMaxSize().background(Lk.bg)) {

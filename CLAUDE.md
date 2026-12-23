@@ -43,7 +43,7 @@ app/src/main/java/com/lokal/browser/
              Bookmarks, History, Find (поиск в списках) — docs/agents/BOOKMARKS.md
   errors/    отчёты об ошибках — docs/agents/ERRORS.md
   web/       Browser (вкладки и их страницы), Snapshots (снимки для карточек), Page, BrowserWebView, PageError, PanelRules — docs/agents/TABS.md;
-             Address («адрес или поиск», короткий адрес), Suggest (подсказки), BrowserIdentity (как представляемся сайтам, план 1.14)
+             Address («адрес или поиск», короткий адрес), Suggest (подсказки), Services (популярные сервисы), BrowserIdentity (как представляемся сайтам, план 1.14)
              SiteIcons, IconFetch, LocalNetwork (значки сайтов) — docs/agents/HOME.md
              Questions, SystemAsk, SiteRequests, FileChooser, AppLinks, DefaultBrowser (что просит сайт) — docs/agents/SITES.md
              PageTranslation, Translator, PageLanguage, DesktopView, PhotoSearch, SiteData (меню «☰», «+», очистка) — docs/agents/PAGE_MENU.md
@@ -54,7 +54,7 @@ app/src/main/java/com/lokal/browser/
   downloads/ Downloads (очередь и список), HttpDownload, SavedFile, FileNames, DownloadService (уведомление) — docs/agents/DOWNLOADS.md;
              файлы из самой страницы (`blob:`) — web/PageFiles.kt
   ui/        App (оболочка), Nav (переходы, «Назад»), Motion (все анимации, план 1.15), PageScreen,
-             HomeScreen, HomeGrid, Backgrounds, Glass (размытие под панелью), IconColors (цвет капсул), EditButtonsScreen (главный экран) — docs/agents/HOME.md;
+             HomeScreen, HomeClock (часы), HomeGrid, Backgrounds, Glass (размытие под панелью), IconColors (цвет капсул), EditButtonsScreen (главный экран) — docs/agents/HOME.md;
              HistoryScreen, BookmarksScreen, BookmarkDialogs, ListHeader (шапка списка с поиском) — docs/agents/BOOKMARKS.md;
              TabsScreen, OtherDeviceTabs (вкладки других устройств), SettingsScreen (список разделов и их страницы), DownloadsScreen, PageQuestions (вопросы сайтов), PressMenu (меню удержания), FullScreenView,
              PageBars (поиск на странице, полоска перевода), SearchInput (фото и голос), ClearDataDialog — docs/agents/PAGE_MENU.md;

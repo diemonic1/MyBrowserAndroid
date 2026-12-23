@@ -67,6 +67,7 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -79,6 +80,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.lokal.browser.data.AppData
@@ -92,8 +94,10 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 private val Haze = Color(0xFF9C9A9F)
+private const val HAZE = 0.15f
+private val HAZE_HEIGHT = 90.dp
 
-/** The main screen, also "a new tab" (docs/PLAN.md, 1.3): the picture, the site buttons, the panel. */
+/** The main screen, also "a new tab" (docs/PLAN.md, 1.3): the picture, the clock, the panel; the site buttons come down after the finger. */
 @Composable
 fun HomeScreen() {
     val picker = rememberLauncherForActivityResult(PickVisualMedia()) { uri -> if (uri != null) Backgrounds.choose(uri) }
@@ -107,12 +111,14 @@ fun HomeScreen() {
         val columns = AppData.settings.homeColumns
         val tile = when (columns) { 2 -> 92.dp; 3 -> 76.dp; else -> 64.dp }
         val buttons = AppData.home
-        // Two columns are capsules, lower than squares: two rows of them take the same place.
+        // Two columns are capsules, lower than squares.
         val capsule = if (columns == 2) DpSize(maxWidth * 0.42f, 58.dp.forText()) else null
         val rowHeight = if (capsule != null) capsule.height + 14.dp else tile + 58.dp
         val grid = with(density) {
-            HomeGrid(buttons.size, columns, (maxWidth - 16.dp).toPx() / columns, rowHeight.toPx(), status + 44.dp.toPx(), height - panel - 8.dp.toPx(), if (capsule != null) 2 else 1)
+            HomeGrid(buttons.size, columns, (maxWidth - 16.dp).toPx() / columns, rowHeight.toPx(), status + 44.dp.toPx(), height - panel - 8.dp.toPx())
         }
+        val clockSize = min(maxWidth * 0.21f, maxHeight * 0.13f)
+        val clockTop = with(density) { status.toDp() } + maxHeight * 0.03f
         val scope = rememberCoroutineScope()
         val state = remember { HomeState(scope, grid) }
         state.grid = grid
@@ -121,6 +127,7 @@ fun HomeScreen() {
         val glass = rememberGlass()
         Box(Modifier.fillMaxSize().then(glass.behind())) {
             Picture(state, status)
+            Clock(state, clockSize, clockTop, status)
             Buttons(state, buttons, tile, capsule, status, onHold = {
                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                 openHomeMenu { picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) }
@@ -202,12 +209,28 @@ private fun Picture(state: HomeState, status: Float) {
         if (picture != null) Image(picture.image, null, Modifier.fillMaxSize().appear(1f), contentScale = ContentScale.Crop)
         // The top melts into grey; with all buttons shown the whole picture is dimmed, or their names are hard to read.
         Canvas(Modifier.fillMaxSize()) {
-            drawRect(Brush.verticalGradient(0f to Haze.copy(alpha = 0.75f), 1f to Color.Transparent, endY = status + 260.dp.toPx()))
-            // Under the white clock and icons of the phone, as dark as the picture is light.
-            val shade = 0.45f * (((picture?.topLight ?: 0f) - 0.3f) / 0.5f).coerceIn(0f, 1f)
+            drawRect(Brush.verticalGradient(0f to Haze.copy(alpha = HAZE), 1f to Color.Transparent, endY = status + HAZE_HEIGHT.toPx()))
+            // Under the white clock and icons of the phone, as dark as the picture is light; over a light one they are dark themselves (App.kt).
+            val shade = if (picture?.isTopLight == true) 0f else 0.45f * (((picture?.topLight ?: 0f) - 0.3f) / 0.5f).coerceIn(0f, 1f)
             if (shade > 0f) drawRect(Brush.verticalGradient(0f to Color.Black.copy(alpha = shade), 0.5f to Color.Black.copy(alpha = shade * 0.8f), 1f to Color.Transparent, endY = status * 2))
             drawRect(Color.Black, alpha = 0.4f * state.openness)
         }
+    }
+}
+
+/** Gives way to the buttons. */
+@Composable
+private fun Clock(state: HomeState, size: Dp, top: Dp, status: Float) {
+    val picture = Backgrounds.current ?: return
+    val density = LocalDensity.current
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val from = with(density) { top.toPx() }
+        val to = from + with(density) { (size * 1.4f).toPx() }
+        val dark = remember(picture, constraints, from, to) {
+            val haze = HAZE * (1 - (from + to) / 2 / (status + with(density) { HAZE_HEIGHT.toPx() })).coerceIn(0f, 1f)
+            ClockFace.isDark(picture.lightAt(constraints.maxWidth, constraints.maxHeight, from, to), Blur.light(intArrayOf(Haze.toArgb()), 1), haze)
+        }
+        HomeClock(dark, size, top) { (1f - state.openness * 2.5f).coerceAtLeast(0f) }
     }
 }
 
@@ -232,7 +255,8 @@ private fun Buttons(state: HomeState, buttons: List<HomeButton>, tile: Dp, capsu
             val edge = state.grid.rowHeight * 0.6f
             when {
                 middle < status + edge -> state.by(step)
-                middle > state.grid.bottom - edge / 2 -> state.by(-step)
+                // Not above the opened position: from there the rows leave the screen.
+                middle > state.grid.bottom - edge / 2 && state.line - step >= state.grid.open -> state.by(-step)
                 else -> continue
             }
             state.reorder()

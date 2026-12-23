@@ -32,7 +32,7 @@ class SyncAppTest {
 
     @Test fun onlySettingsOfTheSameMeaningAreShared() {
         val keys = CommonRecords.capture(Settings(errorReports = true, homeColumns = 3), default).keys
-        assertEquals(setOf("ui/SearchEngine", "ui/ImageSearchEngine", "profile/default"), keys)
+        assertEquals(setOf("ui/SearchEngine", "ui/ImageSearchEngine", "ui/SuggestBookmarks", "profile/default"), keys)
         assertTrue(keys.all(CommonRecords::supports))
         for (key in listOf("ui/AccentColor", "ui/ErrorReports", "ui/HomeColumns", "site/x", "sites", "pins", "exh/x", "f/icons/x.png", "f/tablo/settings.json", "что угодно"))
             assertFalse(key, CommonRecords.supports(key))
@@ -44,6 +44,11 @@ class SyncAppTest {
         assertEquals(s.copy(searchEngine = SearchEngine.Google), CommonRecords.apply(s, mapOf("ui/SearchEngine" to "\"Google\"")))
         assertEquals(s, CommonRecords.apply(s, mapOf("ui/SearchEngine" to "\"DuckDuckGo\"", "ui/ImageSearchEngine" to "5")))
         assertEquals(s.copy(imageSearchEngine = SearchEngine.Yandex), CommonRecords.apply(s, mapOf("ui/ImageSearchEngine" to null)))
+        val off = CommonRecords.apply(s, mapOf("ui/SuggestBookmarks" to "false"))
+        assertEquals(s.copy(suggestBookmarks = false), off)
+        assertEquals("false", CommonRecords.capture(off, default)["ui/SuggestBookmarks"])
+        assertEquals(off, CommonRecords.apply(off, mapOf("ui/SuggestBookmarks" to "\"да\"")))
+        assertEquals(s, CommonRecords.apply(off, mapOf("ui/SuggestBookmarks" to null)))
     }
 
     @Test fun profilesComeWithTheirPasswords() {

@@ -57,6 +57,7 @@ fun TestViews(view: String) {
             }
             Spacer(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(150.dp).then(glass.pane(0.2f + 0.35f * (Backgrounds.current?.bottomLight ?: 0f)) { scroll.value }))
         }
+        "address" -> AddressEditor("https://site.example/page?a=1", active = true)
         "journal" -> Column(Modifier.fillMaxSize().background(Lk.card).statusBarsPadding()) {
             val now = System.currentTimeMillis()
             SyncJournalList(

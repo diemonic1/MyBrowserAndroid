@@ -13,11 +13,16 @@ import org.json.JSONObject
  * that mean here the same as on the PC; the rest pass through the phone untouched. Pure, tested in CommonRecordsTest.
  */
 object CommonRecords {
-    private class Setting(val read: (Settings) -> SearchEngine, val write: (Settings, SearchEngine) -> Settings)
+    /** Values are JSON; [write] gives null for a value this version doesn't know. */
+    private class Setting(val read: (Settings) -> String, val write: (Settings, String) -> Settings?)
+
+    private fun engine(read: (Settings) -> SearchEngine, write: (Settings, SearchEngine) -> Settings) =
+        Setting({ JsonText.quote(read(it).name) }) { s, v -> SearchEngine.entries.firstOrNull { it.name == JsonText.string(v) }?.let { write(s, it) } }
 
     private val SETTINGS = mapOf(
-        "ui/SearchEngine" to Setting({ it.searchEngine }) { s, v -> s.copy(searchEngine = v) },
-        "ui/ImageSearchEngine" to Setting({ it.imageSearchEngine }) { s, v -> s.copy(imageSearchEngine = v) },
+        "ui/SearchEngine" to engine({ it.searchEngine }) { s, v -> s.copy(searchEngine = v) },
+        "ui/ImageSearchEngine" to engine({ it.imageSearchEngine }) { s, v -> s.copy(imageSearchEngine = v) },
+        "ui/SuggestBookmarks" to Setting({ it.suggestBookmarks.toString() }) { s, v -> v.trim().toBooleanStrictOrNull()?.let { s.copy(suggestBookmarks = it) } },
     )
 
     /** Records of all sections this phone shows and applies. */
@@ -25,7 +30,7 @@ object CommonRecords {
     private val KNOWN = listOf("profile/", "pcrypto/", "avatar/", "bm/", "bmo/", "h/", "ext/", "f/tab-icons/", "f/bookmark-icons/")
 
     fun capture(settings: Settings, profiles: Profiles): Map<String, String> = LinkedHashMap<String, String>().apply {
-        for ((key, s) in SETTINGS) put(key, JsonText.quote(s.read(settings).name))
+        for ((key, s) in SETTINGS) put(key, s.read(settings))
         for (p in profiles.items) {
             put("profile/${p.id}", p.toSync().toString())
             p.crypto?.let { put("pcrypto/${p.id}", it.toJson().toString()) }
@@ -37,8 +42,7 @@ object CommonRecords {
         var new = settings
         for ((key, value) in changes) {
             val s = SETTINGS[key] ?: continue
-            val engine = if (value == null) s.read(Settings()) else SearchEngine.entries.firstOrNull { it.name == JsonText.string(value) } ?: continue
-            new = s.write(new, engine)
+            new = s.write(new, value ?: s.read(Settings())) ?: continue
         }
         return new
     }

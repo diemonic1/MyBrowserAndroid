@@ -1,6 +1,7 @@
 package com.lokal.browser.data
 
 import org.json.JSONObject
+import java.io.IOException
 import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.TimeUnit
 
@@ -19,10 +20,22 @@ class DelayedSave(private val store: JsonStore, private val delayMs: Long, priva
         executor.schedule(::flush, delayMs, TimeUnit.MILLISECONDS)
     }
 
-    /** Writes now, if there is something to write. */
+    /** Writes now, if there is something to write. Couldn't — throws, and the data wait for the next time. */
     fun flush() = synchronized(writing) {
-        take()?.let { store.write(it()) }
+        take()?.let {
+            try {
+                store.write(it())
+            } catch (e: IOException) {
+                putBack(it)
+                throw e
+            }
+        }
         Unit
+    }
+
+    @Synchronized
+    private fun putBack(make: () -> JSONObject) {
+        if (waiting == null) waiting = make
     }
 
     @Synchronized

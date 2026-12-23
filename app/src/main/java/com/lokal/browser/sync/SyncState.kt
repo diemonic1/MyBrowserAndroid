@@ -83,6 +83,8 @@ class SyncState(
     val seen: LinkedHashMap<String, String> = LinkedHashMap(),
     /** This section has never been synced on this phone. */
     var isNew: Boolean = false,
+    /** Which cloud all this is about ([SyncEngine]); not sent. */
+    val place: String = "",
 ) {
     /**
      * Finds what has changed on the phone since the last time. [join] — the first sync with a cloud that already has data: what is here
@@ -155,6 +157,7 @@ class SyncState(
     fun toJson(): String = JsonText.of(
         "items" to JsonText.of(items.map { it.key to it.value.write(own = true) }),
         "seen" to JsonText.of(seen.map { it.key to JsonText.quote(it.value) }),
+        "place" to place.ifEmpty { null }?.let(JsonText::quote),
     )
 
     companion object {
@@ -168,7 +171,7 @@ class SyncState(
             val f = JsonText.fields(text)
             val seen = LinkedHashMap<String, String>()
             for ((device, version) in JsonText.fields(f["seen"] ?: "{}")) seen[device] = JsonText.string(version).orEmpty()
-            return SyncState(SyncItem.readAll(f["items"]), seen)
+            return SyncState(SyncItem.readAll(f["items"]), seen, place = JsonText.string(f["place"]).orEmpty())
         }
     }
 }

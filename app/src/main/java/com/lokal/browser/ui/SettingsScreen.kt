@@ -34,7 +34,7 @@ import com.lokal.browser.errors.ErrorConsentText
 import com.lokal.browser.web.DefaultBrowser
 import com.lokal.browser.web.shortAddress
 
-/** Settings (docs/PLAN.md, 1.12); the sync comes at stage 10. */
+/** Settings (docs/PLAN.md, 1.12). */
 @Composable
 fun SettingsScreen() {
     val version = remember { BrowserApp.instance.run { packageManager.getPackageInfo(packageName, 0).versionName.orEmpty() } }
@@ -45,7 +45,8 @@ fun SettingsScreen() {
         }
         Column(Modifier.verticalScroll(rememberScrollState())) {
             val settings = AppData.settings
-            SectionLabel("Поиск")
+            SyncRow()
+            SectionLabel("Поиск", Modifier.padding(top = 12.dp))
             ChoiceRow("Google", settings.searchEngine == SearchEngine.Google) { AppData.change { it.copy(searchEngine = SearchEngine.Google) } }
             ChoiceRow("Яндекс", settings.searchEngine == SearchEngine.Yandex) { AppData.change { it.copy(searchEngine = SearchEngine.Yandex) } }
             SectionLabel("Поиск по картинке", Modifier.padding(top = 12.dp))

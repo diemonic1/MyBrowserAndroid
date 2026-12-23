@@ -100,8 +100,8 @@ class TestDevice(val cloud: TestCloud, val id: String, val pc: Boolean = false, 
 
     init { live[ProfileInfo.DEFAULT_ID] = empty(ProfileInfo.DEFAULT_ID) }
 
-    fun engine(key: ByteArray = syncKey, store: ObjectStore = cloud, dry: Boolean = false) =
-        SyncEngine(this, store, key, "mybrowser", id, "Устройство $id", dry, { clock.now })
+    fun engine(key: ByteArray = syncKey, store: ObjectStore = cloud, dry: Boolean = false, place: String = "") =
+        SyncEngine(this, store, key, "mybrowser", id, "Устройство $id", dry, { clock.now }, place)
 
     private fun empty(profile: String): ProfileRecords =
         PhoneRecords(files.getOrPut(profile) { MemFiles() }, Bookmarks(), emptyList()).let { if (pc) PcRecords(it) else it }
@@ -154,7 +154,7 @@ class TestDevice(val cloud: TestCloud, val id: String, val pc: Boolean = false, 
 
     /** The published record, as others will read it. */
     fun published(section: String, key: String): SyncItem? = SyncItem.readShared(String(content(section).drop(1).toByteArray()))[key]
-    fun content(name: String): ByteArray = "mybrowser/devices/$id/$name".let { SyncCrypto.open(syncKey, it, cloud.files.getValue(it)) }
+    fun content(name: String, cloud: TestCloud = this.cloud): ByteArray = "mybrowser/devices/$id/$name".let { SyncCrypto.open(syncKey, it, cloud.files.getValue(it)) }
     fun manifest() = SyncManifest.fromJson(String(content("manifest")))
     fun ownFiles() = cloud.files.keys.filter { it.startsWith("mybrowser/devices/$id/") }.map { it.substringAfterLast('/') }
 

@@ -9,6 +9,8 @@ class SyncConnection(
     /** Only Cloud.ru has it: the first half of the access key. */
     tenantId: String,
     bucket: String, folder: String, keyId: String, secret: String, private val password: String,
+    /** Only for checks of a debug build: a storage on the computer at hand, `http://127.0.0.1`. */
+    private val allowLocal: Boolean = false,
 ) {
     val endpoint = endpoint.trim()
     val region = region.trim()
@@ -22,7 +24,7 @@ class SyncConnection(
     fun problem(): String? {
         val address = try { URI(endpoint) } catch (_: URISyntaxException) { null }
         return when {
-            !"https".equals(address?.scheme, ignoreCase = true) || address?.host == null -> "Адрес хранилища должен начинаться с https://."
+            address?.host == null || !("https".equals(address.scheme, ignoreCase = true) || allowLocal && "http".equals(address.scheme, ignoreCase = true) && address.host in LOCAL) -> "Адрес хранилища должен начинаться с https://."
             region.isEmpty() -> "Укажите регион."
             bucket.isEmpty() -> "Укажите название бакета."
             accessKey.isEmpty() || accessKey.endsWith(":") -> "Укажите Key ID."
@@ -35,5 +37,12 @@ class SyncConnection(
     /** Slow: not on the main thread, once. */
     fun deriveKey(): ByteArray = SyncCrypto.deriveKey(password, bucket, folder)
 
+    /** The same cloud whatever the keys and the password are. */
+    val place: String get() = SyncCrypto.hash("${endpoint.trimEnd('/').lowercase()}|$bucket|$folder".toByteArray())
+
     fun store(isCancelled: () -> Boolean = { false }) = S3Client(endpoint, region, bucket, accessKey, secret, isCancelled = isCancelled)
+
+    private companion object {
+        val LOCAL = setOf("127.0.0.1", "localhost")
+    }
 }

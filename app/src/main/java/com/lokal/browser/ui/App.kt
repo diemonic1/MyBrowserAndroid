@@ -28,8 +28,8 @@ import com.lokal.browser.web.Browser
 @Composable
 fun App() {
     val activity = LocalActivity.current
-    val hidden = AppData.profile.hasPassword
-    // In the list of recent apps a profile with a password isn't seen; Android 8–12 — MainActivity.onPause.
+    val hidden = Ui.isPrivate
+    // In the list of recent apps a profile with a password and the keys of the sync aren't seen; Android 8–12 — MainActivity.onPause.
     if (Build.VERSION.SDK_INT >= 33) DisposableEffect(hidden) {
         activity?.setRecentsScreenshotEnabled(!hidden)
         onDispose { }
@@ -74,6 +74,7 @@ private fun Shell() {
                 Screen.History -> HistoryScreen()
                 Screen.Bookmarks -> BookmarksScreen()
                 Screen.Extensions -> ExtensionsScreen()
+                Screen.Sync -> SyncScreen()
             }
         }
         AnimatedVisibility(Ui.editing != null, enter = Motion.riseIn, exit = Motion.riseOut) { AddressEditor(editing, active = Ui.editing != null) }
@@ -86,6 +87,7 @@ private fun Shell() {
         Ui.moving?.let { MoveDialog(it) }
         Ui.deleting?.let { DeleteFolderDialog(it) }
         ProfileDialogs()
+        SyncQuestions()
         FullScreenView()
         PageQuestions()
         DownloadQuestion()

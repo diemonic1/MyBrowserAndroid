@@ -6,6 +6,7 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import com.lokal.browser.data.AppData
 import com.lokal.browser.errors.ErrorReports
 import com.lokal.browser.profiles.ProfileManager
+import com.lokal.browser.sync.SyncHub
 import com.lokal.browser.ui.Backgrounds
 import com.lokal.browser.web.Browser
 
@@ -19,6 +20,7 @@ class BrowserApp : Application() {
         ErrorReports.init(this)
         AppData.init(filesDir)
         ProfileManager.init()
+        SyncHub.init()
         Backgrounds.load()
         if (AppData.settings.errorReports == true) ErrorReports.allow()
     }

@@ -13,6 +13,11 @@ import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.TreeMap
 import java.util.concurrent.CancellationException
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.Executors
+import java.util.concurrent.FutureTask
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
 import javax.xml.parsers.DocumentBuilderFactory
@@ -22,20 +27,44 @@ class S3Exception(message: String, val status: Int = 0, val code: String = "", v
 
 /**
  * S3 without libraries (PC Core/Sync/S3Client.cs; SYNC.md, 2): AWS Signature V4, addresses https://server/bucket/file. Calls block;
- * [disconnect] from another thread breaks the one going on.
+ * once [isCancelled], they end at once, whatever the network is doing.
  */
 class S3Client(
     endpoint: String, private val region: String, private val bucket: String, private val accessKey: String, private val secretKey: String,
     private val isCancelled: () -> Boolean = { false },
     private val now: () -> Instant = Instant::now,
-    private val pause: (Long) -> Unit = Thread::sleep,
+    private val pause: ((Long) -> Unit)? = null,
 ) : ObjectStore {
     private val endpoint = URL(endpoint.trimEnd('/') + "/")
 
     @Volatile
     private var connection: HttpURLConnection? = null
 
-    fun disconnect() { connection?.disconnect() }
+    /** Connecting can't be broken off from outside: the request goes on another thread, and that one is left to end by itself. */
+    private fun <T> cancellable(action: () -> T): T {
+        val task = FutureTask(action)
+        threads.execute(task)
+        while (true) {
+            try {
+                return task.get(50, TimeUnit.MILLISECONDS)
+            } catch (_: TimeoutException) {
+                if (!isCancelled()) continue
+                threads.execute { connection?.disconnect() }
+                throw CancellationException()
+            } catch (e: ExecutionException) {
+                throw e.cause ?: e
+            }
+        }
+    }
+
+    private fun rest(ms: Long) {
+        pause?.let { return it(ms) }
+        val until = System.nanoTime() + ms * 1_000_000
+        while (System.nanoTime() < until) {
+            if (isCancelled()) throw CancellationException()
+            Thread.sleep(50)
+        }
+    }
 
     override fun get(key: String, etag: String?): Stored {
         val r = send("GET", key, etag = etag)
@@ -97,11 +126,11 @@ class S3Client(
         while (true) {
             if (isCancelled()) throw CancellationException()
             try {
-                val r = once(method, key, query, body, etag)
+                val r = cancellable { once(method, key, query, body, etag) }
                 // Cloud.ru: after rights are given, the same request now passes, now doesn't — a part of its servers remembers the old ones.
                 if (r.status == 403 && denied < DENIED_RETRIES && r.errorCode() == "AccessDenied") {
                     denied++
-                    pause(400L * denied)
+                    rest(400L * denied)
                     continue
                 }
                 if ((r.status != 429 && r.status < 500) || attempt >= ATTEMPTS) return r
@@ -111,7 +140,7 @@ class S3Client(
                     if (e is SocketTimeoutException) "Хранилище не ответило вовремя." else "Нет связи с хранилищем.", code = "Network", details = "$method $key; ${e.javaClass.simpleName}", cause = e,
                 )
             }
-            pause(1500L * attempt++)
+            rest(1500L * attempt++)
         }
     }
 
@@ -173,6 +202,7 @@ class S3Client(
 
     companion object {
         private const val ATTEMPTS = 3
+        private val threads = Executors.newCachedThreadPool { Thread(it, "sync-net").apply { isDaemon = true } }
         private const val DENIED_RETRIES = 6
         private val DATE = DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss'Z'").withZone(ZoneOffset.UTC)
 

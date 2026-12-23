@@ -15,6 +15,8 @@ class JsonStore(
     private val defaults: () -> JSONObject = { JSONObject() },
     /** Turns a file of version `from` into version `from + 1`. */
     private val migrate: (obj: JSONObject, from: Int) -> JSONObject = { o, _ -> o },
+    /** The file couldn't be read and everything starts over from [defaults]. */
+    private val onBroken: () -> Unit = {},
     private val now: () -> Long = System::currentTimeMillis,
 ) {
     @Synchronized
@@ -24,6 +26,8 @@ class JsonStore(
         val fileVersion = obj?.optInt(VERSION_KEY, 0) ?: -1
         if (obj == null || fileVersion > version) {
             files.write("$path.broken-${now()}", bytes)
+            // First: broken off right after it, the file is still here and all this happens again.
+            onBroken()
             files.delete(path)
             return fresh()
         }

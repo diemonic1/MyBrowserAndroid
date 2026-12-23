@@ -586,12 +586,76 @@ class SyncDevicesTest {
         a.link("x")
         settle(a, b)
         cloud.author = "bbb"
-        assertEquals(listOf("Устройство aaa"), b.engine.test())
+        b.engine.test()
+        assertEquals(listOf("Устройство aaa"), b.engine.devices.map { it.name })
         b.engine.deleteOwn()
         assertTrue(b.ownFiles().isEmpty())
         assertEquals("x", b.tree())
         settle(a)
         assertEquals("x", a.tree())
+    }
+
+    /** From the trial folder to the working one: what was deleted for a trial must not be deleted for real. */
+    @Test fun anotherCloudIsJoinedAsIfForTheFirstTime() {
+        val a = pc()
+        val b = phone()
+        val trial = TestCloud()
+        for (i in 1..4) a.link("b$i")
+        settle(a, b)
+        assertEquals("b1 b2 b3 b4", b.tree())
+        fun trialPass() { clock.now += 60_000; trial.author = "bbb"; b.engine.run(true) }
+        b.engine = b.engine(store = trial, place = "trial")
+        trialPass()
+        b.edit { it.remove("b1").remove("b2") }
+        b.link("new")
+        trialPass()
+        assertTrue(String(b.content("p-default", trial)).contains("\"x\":true"))
+        b.engine = b.engine()
+        settle(b, a)
+        assertEquals("b1 b2 b3 b4 new", a.tree())
+        assertSameTrees(a, b)
+        assertQuiet(a, b)
+    }
+
+    @Test fun theSameCloudAfterAPauseGoesOn() {
+        val a = pc()
+        val b = phone()
+        b.engine = b.engine(place = "p")
+        for (i in 1..4) a.link("b$i")
+        settle(a, b)
+        b.edit { it.remove("b1") }
+        a.link("b5")
+        a.sync(true)
+        b.engine = b.engine(place = "p")
+        settle(b, a)
+        assertEquals("b2 b3 b4 b5", a.tree())
+        assertSameTrees(a, b)
+    }
+
+    /** Its keys are deleted together with it: sent now, its data would be open to whoever knows the password of the sync. */
+    @Test fun aProfileWithAPasswordDeletedElsewhereIsNotSentWithoutItsKey() {
+        val a = pc()
+        val b = phone()
+        val keys = ProfileVault.create("1234")
+        a.addProfile(ProfileInfo("p1", "Тайный", createdUtc = "2026-01-01T00:00:00Z"))
+        a.setPassword("p1", keys.crypto, keys.privateKey)
+        settle(a, b)
+        b.setPassword("p1", keys.crypto, keys.privateKey)
+        settle(a, b)
+        assertEquals(1, b.content("p-p1")[0].toInt())
+        a.removeProfile("p1")
+        a.sync(true)
+        b.link("x", profile = "p1")
+        b.sync(true)
+        assertEquals(1, b.content("p-p1")[0].toInt())
+        assertTrue(b.engine.skipped.getValue("p1").contains("удалён"))
+        for (key in listOf("profile/p1", "pcrypto/p1")) b.engine.restore(key)
+        settle(b)
+        assertEquals(1, b.content("p-p1")[0].toInt())
+        assertTrue(b.engine.skipped.isEmpty())
+        settle(a, b)
+        assertEquals("Тайный", a.profile("p1")!!.name)
+        assertEquals(keys.crypto, a.profile("p1")!!.crypto)
     }
 
     @Test fun newerFormatStops() {

@@ -45,9 +45,16 @@ object Avatars {
 
     suspend fun load(id: String) {
         if (id in images) return
-        val found = withContext(Dispatchers.IO) { AppData.filesOf(id).read(ProfileSealing.AVATAR)?.let(IconFetch::decode) }
-        if (id !in images) images[id] = found?.asImageBitmap()
+        val found = withContext(Dispatchers.IO) { read(id) }
+        if (id !in images) images[id] = found
     }
+
+    /** Another one came from another device. */
+    fun changed(id: String) {
+        scope.launch { images[id] = withContext(Dispatchers.IO) { read(id) } }
+    }
+
+    private fun read(id: String) = AppData.filesOf(id).read(ProfileSealing.AVATAR)?.let(IconFetch::decode)?.asImageBitmap()
 
     fun choose(id: String, uri: Uri) {
         scope.launch {
@@ -61,6 +68,7 @@ object Avatars {
                     }
                     square.asImageBitmap()
                 }
+                AppData.onEdit(false)
             } catch (e: Exception) {
                 // Broken or unknown pictures come in many kinds of exceptions.
                 if (e !is IOException) ErrorReports.report(e, unhandled = false)
@@ -71,7 +79,7 @@ object Avatars {
 
     fun remove(id: String) {
         images[id] = null
-        scope.launch(Dispatchers.IO) { AppData.inOrder { AppData.filesOf(id).delete(ProfileSealing.AVATAR) } }
+        scope.launch(Dispatchers.IO) { AppData.inOrder { AppData.filesOf(id).delete(ProfileSealing.AVATAR) }; AppData.onEdit(false) }
     }
 
     /** From the middle of the picture. */

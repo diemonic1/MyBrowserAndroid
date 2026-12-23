@@ -1,12 +1,13 @@
 package com.lokal.browser.ui
 
+import com.lokal.browser.data.AppData
 import com.lokal.browser.data.Bookmark
 import com.lokal.browser.data.HomeButton
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
-enum class Screen { Home, Page, Tabs, Settings, EditButtons, Downloads, History, Bookmarks, Extensions }
+enum class Screen { Home, Page, Tabs, Settings, EditButtons, Downloads, History, Bookmarks, Extensions, Sync }
 
 /**
  * Where the user is: the main screen is always at the bottom, the page above it, the rest on top (docs/PLAN.md, 1.2).
@@ -19,7 +20,7 @@ data class NavStack(val screens: List<Screen> = listOf(Screen.Home)) {
         Screen.Home -> NavStack()
         Screen.Page -> NavStack(listOf(Screen.Home, Screen.Page))
         // The list of tabs is above what it was called from, "Back" returns there.
-        Screen.Tabs, Screen.Settings, Screen.EditButtons, Screen.Downloads, Screen.History, Screen.Bookmarks, Screen.Extensions -> if (screen in screens) NavStack(screens.take(screens.indexOf(screen) + 1)) else NavStack(screens + screen)
+        Screen.Tabs, Screen.Settings, Screen.EditButtons, Screen.Downloads, Screen.History, Screen.Bookmarks, Screen.Extensions, Screen.Sync -> if (screen in screens) NavStack(screens.take(screens.indexOf(screen) + 1)) else NavStack(screens + screen)
     }
 
     /** Null — nowhere to go back to, the app closes. */
@@ -71,6 +72,9 @@ object Ui {
         (profile as? ProfileQuestion.NewPassword)?.key?.fill(0)
         profile = null
     }
+
+    /** What is on the screen must not be seen in the list of recent apps. */
+    val isPrivate: Boolean get() = AppData.profile.hasPassword || nav.current == Screen.Sync
 
     fun open(screen: Screen) { nav = nav.open(screen) }
     fun back() { nav.back()?.let { nav = it } }

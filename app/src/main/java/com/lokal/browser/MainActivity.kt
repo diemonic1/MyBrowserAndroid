@@ -11,6 +11,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import com.lokal.browser.data.AppData
 import com.lokal.browser.profiles.ProfileManager
+import com.lokal.browser.sync.SyncHub
 import com.lokal.browser.ui.App
 import com.lokal.browser.ui.Screen
 import com.lokal.browser.ui.Ui
@@ -52,6 +53,7 @@ class MainActivity : ComponentActivity() {
         // First of all: a profile with a password may have been away for too long.
         ProfileManager.onForeground()
         Browser.onStart()
+        SyncHub.onForeground()
     }
 
     override fun onResume() {
@@ -64,7 +66,7 @@ class MainActivity : ComponentActivity() {
         super.onPause()
         // The app may be killed later, and its window is gone by onStop.
         Browser.snapshot()
-        if (Build.VERSION.SDK_INT < 33 && AppData.profile.hasPassword) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        if (Build.VERSION.SDK_INT < 33 && Ui.isPrivate) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
     }
 
     override fun onStop() {
@@ -73,6 +75,8 @@ class MainActivity : ComponentActivity() {
         if (Browser.isIn(this)) {
             Browser.onStop()
             ProfileManager.onBackground()
+            // After the edits are on the disk.
+            SyncHub.onBackground()
         }
     }
 

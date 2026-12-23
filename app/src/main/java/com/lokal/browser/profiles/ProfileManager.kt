@@ -17,6 +17,7 @@ import com.lokal.browser.data.ProfileInfo
 import com.lokal.browser.data.Session
 import com.lokal.browser.downloads.Downloads
 import com.lokal.browser.errors.ErrorReports
+import com.lokal.browser.sync.SyncHub
 import com.lokal.browser.web.Browser
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
@@ -87,10 +88,17 @@ object ProfileManager {
     suspend fun unlock(info: ProfileInfo, password: String): ByteArray? =
         withContext(Dispatchers.Default) { info.crypto?.let { ProfileVault.unlock(it, password) } }
 
-    fun setPassword(id: String, password: String) {
+    fun setPassword(id: String, password: String) = encrypt(id) { ProfileVault.create(password) }
+
+    /** The password was set on another device: the same keys, or the data in the cloud couldn't be read. [keys] are wiped. */
+    fun takePassword(id: String, keys: ProfileVault.Keys) {
+        if (busy != null) keys.privateKey.fill(0) else encrypt(id) { keys }
+    }
+
+    private fun encrypt(id: String, make: () -> ProfileVault.Keys) {
         val info = AppData.profiles.of(id)?.takeIf { !it.isDefault && !it.hasPassword } ?: return
         work(info, "Шифруем данные…", "Не получилось зашифровать. Профиль остался без пароля") {
-            val keys = withContext(Dispatchers.Default) { ProfileVault.create(password) }
+            val keys = withContext(Dispatchers.Default) { make() }
             convert(id, keys.privateKey) {
                 ProfileSealing.seal(AppData.filesOf(id), keys) {
                     AppData.changeProfiles { all -> all.change(id) { it.copy(crypto = keys.crypto, notifyInBackground = false) } }
@@ -206,9 +214,14 @@ object ProfileManager {
         busy = Busy(info, text)
         coveredAt = SystemClock.uptimeMillis()
         scope.launch {
-            quickly(failed) { action() }
+            quickly(failed) {
+                // The sync may be in the middle of its files.
+                SyncHub.pause()
+                action()
+            }
             ErrorReports.paused = AppData.profile.hasPassword
             busy = null
+            SyncHub.profilesChanged()
         }
     }
 
@@ -260,9 +273,12 @@ object ProfileManager {
             return
         }
         if (!AppData.profile.hasPassword) return
+        // There is no time to wait for the end of the pass; from now on it changes nothing and leaves by itself.
+        SyncHub.cut()
         val old = replace(AppData.prepare(AppData.profiles.first.id))
         if (old != null) AppData.close(old)
         ErrorReports.paused = false
+        SyncHub.profilesChanged()
     }
 
     /** Wakes the app when it is time to close the profile. */

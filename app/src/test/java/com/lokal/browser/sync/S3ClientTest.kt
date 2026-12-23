@@ -180,6 +180,23 @@ class S3ClientTest {
         assertTrue(requests.isEmpty())
     }
 
+    /** A profile is closed while the storage is silent: nobody waits for the network. */
+    @Test fun isStoppedAtOnceInTheMiddle() {
+        val stop = java.util.concurrent.atomic.AtomicBoolean()
+        val slow = S3Client("http://127.0.0.1:${server.localPort}", "r", "bucket", "k", "s", isCancelled = stop::get)
+        instead = { Thread.sleep(3_000); null }
+        val start = System.nanoTime()
+        thread { Thread.sleep(200); stop.set(true) }
+        assertThrows(CancellationException::class.java) { slow.get("a") }
+        assertTrue((System.nanoTime() - start) / 1_000_000 < 1_000)
+        // And in the pause before the next attempt.
+        stop.set(false)
+        instead = { Reply(500) }
+        thread { Thread.sleep(200); stop.set(true) }
+        assertThrows(CancellationException::class.java) { slow.get("a") }
+        assertTrue((System.nanoTime() - start) / 1_000_000 < 5_000)
+    }
+
     @Test fun twoDevicesOverHttp() {
         val clock = TestDevice.Clock()
         val a = TestDevice(TestCloud(), "aaa", pc = true, clock)

@@ -42,7 +42,10 @@ import androidx.compose.ui.zIndex
 import com.lokal.browser.data.AppData
 import com.lokal.browser.data.ProfileInfo
 import com.lokal.browser.profiles.ProfileManager
+import com.lokal.browser.profiles.ProfileVault
+import com.lokal.browser.sync.SyncHub
 import com.lokal.browser.web.FileChooser
+import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.launch
 
 // Profiles on the screen (docs/PLAN.md, 1.8); what is done with them — profiles/ProfileManager.
@@ -83,13 +86,25 @@ private fun openProfile(p: ProfileInfo) {
     if (ProfileManager.canOpenOthers()) Ui.profile = ProfileQuestion.Unlock(p, "Профиль «${p.name}»", null, "Открыть") { ProfileManager.switchTo(p.id, it) }
 }
 
+private val scope = MainScope()
+
+/** If the profile got a password on another device, it has to be the same one. */
+fun askNewPassword(p: ProfileInfo) {
+    scope.launch {
+        val shared = SyncHub.sharedPassword(p.id)
+        Ui.profile = if (shared == null) ProfileQuestion.NewPassword(p, null) else ProfileQuestion.Unlock(
+            p.copy(crypto = shared), "Пароль для «${p.name}»", "Этому профилю задали пароль на другом устройстве. Введите тот же пароль — данные профиля здесь зашифруются им.", "Задать",
+        ) { ProfileManager.takePassword(p.id, ProfileVault.Keys(shared, it)) }
+    }
+}
+
 private fun openProfileMenu(p: ProfileInfo) {
     Ui.menu = MenuSpec(p.name, if (p.isDefault) "Основной профиль: его нельзя удалить и закрыть паролем" else null, buildList {
         add(MenuAction(Lucide.Pencil, "Переименовать") { Ui.profile = ProfileQuestion.Name(p) })
         add(MenuAction(Lucide.Image, "Сменить аватарку") { FileChooser.picture { if (it != null) Avatars.choose(p.id, it) } })
         if (Avatars.of(p.id) != null) add(MenuAction(Lucide.ImageOff, "Убрать аватарку") { Avatars.remove(p.id) })
         if (p.isDefault) return@buildList
-        if (!p.hasPassword) add(MenuAction(Lucide.Lock, "Задать пароль") { Ui.profile = ProfileQuestion.NewPassword(p, null) }) else {
+        if (!p.hasPassword) add(MenuAction(Lucide.Lock, "Задать пароль") { askNewPassword(p) }) else {
             add(MenuAction(Lucide.KeyRound, "Сменить пароль") {
                 Ui.profile = ProfileQuestion.Unlock(p, "Сменить пароль", "Сначала введите текущий пароль.", "Дальше") { Ui.profile = ProfileQuestion.NewPassword(p, it) }
             })

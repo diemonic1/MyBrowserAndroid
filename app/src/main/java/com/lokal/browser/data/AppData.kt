@@ -6,6 +6,7 @@ import androidx.compose.runtime.setValue
 import com.lokal.browser.errors.ErrorReports
 import com.lokal.browser.profiles.ProfileSealing
 import com.lokal.browser.profiles.VaultFiles
+import com.lokal.browser.sync.SyncEngine
 import org.json.JSONObject
 import java.io.File
 import java.io.IOException
@@ -58,13 +59,21 @@ object AppData {
     var downloads by mutableStateOf(emptyList<Download>())
         private set
 
+    /** Something of what is synced has changed here; [quiet] — it changes all the time and may wait (history, tabs). Any thread. */
+    var onEdit: (quiet: Boolean) -> Unit = {}
+
+    /** The sync's own files, not of any profile. */
+    val syncFiles: ProfileFiles by lazy { FolderFiles(File(root, "sync")) }
+
     /** Files common for all profiles. */
     val common: ProfileFiles get() = FolderFiles(root)
 
     fun init(filesDir: File) {
         root = File(filesDir, "data")
-        settingsStore = JsonStore(common, Settings.FILE)
-        profilesStore = JsonStore(common, Profiles.FILE)
+        // As with bookmarks (Session): what is lost here isn't deleted from other devices.
+        val forget = { syncFiles.delete(SyncEngine.COMMON) }
+        settingsStore = JsonStore(common, Settings.FILE, onBroken = forget)
+        profilesStore = JsonStore(common, Profiles.FILE, onBroken = forget)
         settings = Settings.fromJson(settingsStore.read())
         profiles = Profiles.fromJson(profilesStore.read())
         if (common.read(Profiles.FILE) == null) profilesStore.write(profiles.toJson())
@@ -126,12 +135,17 @@ object AppData {
     fun close(old: Session) = inOrder { old.close() }
 
     /** Writes the list at once; couldn't — throws [IOException] and nothing has changed. */
-    @Synchronized
     fun changeProfiles(update: (Profiles) -> Profiles) {
+        if (putProfiles(update)) onEdit(false)
+    }
+
+    @Synchronized
+    private fun putProfiles(update: (Profiles) -> Profiles): Boolean {
         val new = update(profiles)
-        if (new == profiles) return
+        if (new == profiles) return false
         profilesStore.write(new.toJson())
         profiles = new
+        return true
     }
 
     /** What is left of a deleted profile. */
@@ -142,7 +156,48 @@ object AppData {
 
     fun change(update: (Settings) -> Settings) {
         settings = update(settings)
+        saveSettings()
+        onEdit(false)
+    }
+
+    private fun saveSettings() {
+        settingsSaved = false
         settingsStore.write(settings.toJson().keepingUnknown(settingsStore))
+        settingsSaved = true
+    }
+    @Volatile private var settingsSaved = true
+
+    // What has come from other devices (sync/AppSyncHost).
+
+    /** Not on the main thread. */
+    fun syncProfiles(update: (Profiles) -> Profiles) { putProfiles(update) }
+
+    fun syncSettings(update: (Settings) -> Settings) {
+        val new = update(settings)
+        if (new == settings) return
+        settings = new
+        saveSettings()
+    }
+
+    /** False — the user got there first, or another profile is open: nothing is done. */
+    fun syncBookmarks(of: Session, old: Bookmarks, new: Bookmarks): Boolean {
+        if (session !== of || bookmarks !== old) return false
+        bookmarks = new
+        of.bookmarksSave.put(new::toJson)
+        return true
+    }
+
+    fun syncHistory(of: Session, old: List<HistoryEntry>, new: List<HistoryEntry>): Boolean {
+        if (session !== of || history !== old) return false
+        history = new
+        of.historySave.put { History.toJson(new) }
+        return true
+    }
+
+    /** Everything that is synced is on the disk after this; if not, it throws. Not on the main thread. */
+    fun save() {
+        if (!settingsSaved) saveSettings()
+        inOrder { open.save() }
     }
 
     fun changeTabs(update: (Tabs) -> Tabs) {
@@ -150,6 +205,7 @@ object AppData {
         if (new == tabs) return
         tabs = new
         open.tabsSave.put(new::toJson)
+        onEdit(true)
     }
 
     /** A tab is closed for good. */
@@ -183,6 +239,7 @@ object AppData {
         if (new === history) return
         history = new
         open.historySave.put { History.toJson(new) }
+        onEdit(true)
     }
 
     /** The user deleted it: this doesn't wait for the usual delay. */
@@ -190,6 +247,7 @@ object AppData {
         changeHistory(update)
         val save = open.historySave
         writer.execute(save::flush)
+        onEdit(false)
     }
 
     fun changeBookmarks(update: (Bookmarks) -> Bookmarks) {
@@ -197,6 +255,7 @@ object AppData {
         if (new === bookmarks) return
         bookmarks = new
         open.bookmarksSave.put(new::toJson)
+        onEdit(false)
     }
 
     fun changeSiteAnswers(update: (SiteAnswers) -> SiteAnswers) {

@@ -13,6 +13,8 @@ import java.util.UUID
 import java.util.concurrent.CancellationException
 import java.util.concurrent.ConcurrentHashMap
 
+class OtherDevice(val name: String, /** When it last sent something, ISO 8601. */ val utc: String)
+
 /**
  * The sync itself, without a screen: PC Core/Sync/SyncEngine.cs, the protocol — SYNC.md. This device writes only to its own folder
  * `devices/<id>` and keeps there a full copy of the shared data; others' folders are only read. So simultaneous writes don't collide, and
@@ -23,7 +25,13 @@ import java.util.concurrent.ConcurrentHashMap
 class SyncEngine(
     private val host: SyncHost, private val store: ObjectStore, private val key: ByteArray, folder: String,
     private val device: String, private val deviceName: String, private val dry: Boolean = false,
-    private val now: () -> Long = System::currentTimeMillis, private val isCancelled: () -> Boolean = { false },
+    private val now: () -> Long = System::currentTimeMillis,
+    /**
+     * Which cloud the state of the sync belongs to. A state made in another one (the trial folder) isn't continued: what was deleted there
+     * must not be deleted here, so the data join this cloud as if for the first time.
+     */
+    private val place: String = "",
+    private val isCancelled: () -> Boolean = { false },
 ) {
     /** A file to be sent. [quiet] — it changes all the time (history, tabs) and may wait a little. */
     private class Outgoing(val data: ByteArray, val publicKey: String?, val quiet: Boolean = false) {
@@ -71,8 +79,8 @@ class SyncEngine(
     /** Changes of the history and tabs are waiting: they are sent no more often than once in two minutes. */
     @Volatile var waiting = false
         private set
-    /** Names of the other devices. */
-    @Volatile var otherDevices: List<String> = emptyList()
+    /** The other devices as they last wrote about themselves. */
+    @Volatile var devices: List<OtherDevice> = emptyList()
         private set
 
     private fun path(device: String, name: String) = "$root$device/$name"
@@ -139,7 +147,7 @@ class SyncEngine(
             remote.manifest = manifest
             remote.etag = r.etag
         }
-        otherDevices = remotes.values.map { it.manifest.name }
+        devices = remotes.values.map { OtherDevice(it.manifest.name, it.manifest.utc) }
     }
 
     /** Some of our files disappeared, though the manifest is there: those are sent again. */
@@ -213,6 +221,9 @@ class SyncEngine(
 
     // ───────────────────────────── common ─────────────────────────────
 
+    /** Whether the shared data have been read: before the first pass [commonValue] knows nothing. */
+    val isLoaded: Boolean get() = common != null
+
     /** Shared data as this device knows them. */
     fun commonValue(itemKey: String): String? = common?.let { synchronized(it) { it.items[itemKey]?.shared } }
 
@@ -227,7 +238,7 @@ class SyncEngine(
     }
 
     private fun syncCommon(output: MutableMap<String, Outgoing>) {
-        val state = common ?: (readState(host.stateFiles, COMMON, written)?.let { parsed(it, SyncState::fromJson) } ?: SyncState(isNew = true)).also { common = it }
+        val state = common ?: (stateOf(readState(host.stateFiles, COMMON, written))).also { common = it }
         val documents = newDocuments("c", state, null)
         val blobs = HashMap<String, () -> ByteArray?>()
         val local = host.captureCommon(blobs)
@@ -260,6 +271,11 @@ class SyncEngine(
     // ───────────────────────────── a profile ─────────────────────────────
 
     private fun syncProfile(p: ProfileInfo, output: MutableMap<String, Outgoing>) {
+        // Its password went with it: sent now, its files would be open to whoever knows the password of the sync.
+        if ("profile/${p.id}" in deletedElsewhere("profile/")) {
+            skippedNow[p.id] = "Профиль «${p.name}» удалён на другом устройстве. Он не синхронизируется, пока вы не решите, удалить его и здесь или оставить."
+            return
+        }
         // Files in the cloud are closed with the key from the shared data; the profile here might not have caught up.
         val crypto = commonValue("pcrypto/${p.id}")?.let { ProfileCrypto.fromJson(JSONObject(it)) }
         if (crypto != null && p.crypto?.publicKey != crypto.publicKey) {
@@ -297,9 +313,12 @@ class SyncEngine(
         }
     }
 
+    private fun stateOf(text: String?): SyncState =
+        text?.let { parsed(it, SyncState::fromJson) }?.takeIf { it.place == place } ?: SyncState(isNew = true, place = place)
+
     private fun open(files: ProfileFiles): Opened {
         val hashes = HashMap<String, String>()
-        fun load(name: String) = readState(files, name, hashes)?.let { parsed(it, SyncState::fromJson) } ?: SyncState(isNew = true)
+        fun load(name: String) = stateOf(readState(files, name, hashes))
         return Opened(files, load(MAIN), load(HISTORY)).also { it.written += hashes }
     }
 
@@ -522,9 +541,9 @@ class SyncEngine(
 
     // ───────────────────────────── connecting ─────────────────────────────
 
-    /** Writes a trial file, reads and deletes it; the password is checked on the files of other devices. Returns the names of those. */
+    /** Writes a trial file, reads and deletes it; the password is checked on the files of other devices ([devices]). */
     @Synchronized
-    fun test(): List<String> {
+    fun test() {
         loadPublished()
         val name = path(device, "test")
         val probe = ByteArray(64).also(java.security.SecureRandom()::nextBytes)
@@ -536,7 +555,6 @@ class SyncEngine(
             store.delete(name)
         }
         readManifests(force = true)
-        return otherDevices
     }
 
     /** Deletes this device's folder from the cloud, the manifest first; others' are not touched. */

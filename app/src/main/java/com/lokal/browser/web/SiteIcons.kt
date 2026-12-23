@@ -66,6 +66,15 @@ object SiteIcons {
         }
     }
 
+    /** Files of these icons came from another device. */
+    fun changed(paths: Set<String>) {
+        val hosts = icons.keys.filter { path(it) in paths }
+        // Those looked for and not found are asked for again when they are shown next.
+        asked.removeAll { path(it.substringAfter(' ')) in paths }
+        val files = AppData.files
+        for (host in hosts) scope.launch { withContext(disk) { read(files, host) }?.let { icons[host] = it.asImageBitmap() } }
+    }
+
     /** An open page gave its icon; usually small. */
     fun fromPage(url: String, icon: Bitmap) {
         val host = hostOf(url)
@@ -99,7 +108,10 @@ object SiteIcons {
             }
             icon
         }
-        if (saved != null) icons[host] = saved.asImageBitmap()
+        if (saved != null) {
+            icons[host] = saved.asImageBitmap()
+            AppData.onEdit(true)
+        }
     }
 
     private fun read(files: ProfileFiles, host: String): Bitmap? = files.read(path(host))?.let(IconFetch::decode)

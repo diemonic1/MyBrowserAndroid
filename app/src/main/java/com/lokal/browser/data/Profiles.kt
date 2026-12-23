@@ -3,6 +3,7 @@ package com.lokal.browser.data
 import org.json.JSONArray
 import org.json.JSONObject
 import java.time.Instant
+import java.util.UUID
 
 /** Keys of a profile with a password: the sync record `pcrypto/<id>` (SYNC.md, 3.4 and 5.1). */
 data class ProfileCrypto(val salt: String, val iterations: Int, val wrappedPrivateKey: String, val publicKey: String) {
@@ -37,26 +38,49 @@ data class ProfileInfo(
 
         /** An id comes from the cloud and becomes a folder name. */
         fun isValidId(id: String): Boolean = ID.matches(id)
+
+        /** As the PC makes them. */
+        fun newId(): String = UUID.randomUUID().toString().replace("-", "")
     }
 }
 
-object Profiles {
-    const val FILE = "profiles.json"
+/** `profiles.json`. */
+data class Profiles(
+    /** The default profile is always there, comes first and has no password. */
+    val items: List<ProfileInfo>,
+    /** The last open one without a password: it is opened at the start. */
+    val last: String = ProfileInfo.DEFAULT_ID,
+    /** Deleted ones whose cookies are still in the WebView: they can be deleted only at the next start. */
+    val deleted: Set<String> = emptySet(),
+) {
+    fun of(id: String): ProfileInfo? = items.firstOrNull { it.id == id }
 
-    fun toJson(items: List<ProfileInfo>): JSONObject = JSONObject().put("Items", JSONArray(items.map {
+    /** What to open when nothing is chosen. */
+    val first: ProfileInfo get() = of(last)?.takeIf { !it.hasPassword } ?: items.first()
+
+    fun change(id: String, update: (ProfileInfo) -> ProfileInfo): Profiles = copy(items = items.map { if (it.id == id) update(it) else it })
+
+    fun without(id: String): Profiles = if (id == ProfileInfo.DEFAULT_ID) this else copy(items = items.filter { it.id != id }, deleted = deleted + id)
+
+    fun toJson(): JSONObject = JSONObject().put("Items", JSONArray(items.map {
         JSONObject().put("Id", it.id).put("Name", it.name).put("NotifyInBackground", it.notifyInBackground)
             .put("CreatedUtc", it.createdUtc).putOpt("Crypto", it.crypto?.toJson())
-    }))
+    })).put("Last", last).put("Deleted", JSONArray(deleted))
 
-    /** The default profile is always there, comes first and has no password. */
-    fun fromJson(o: JSONObject): List<ProfileInfo> {
-        val read = o.optJSONArray("Items").objects().filter { ProfileInfo.isValidId(it.optString("Id")) }.map {
-            ProfileInfo(
-                it.getString("Id"), it.optString("Name"), it.optBoolean("NotifyInBackground"),
-                it.stringOrNull("CreatedUtc") ?: Instant.EPOCH.toString(), it.optJSONObject("Crypto")?.let(ProfileCrypto::fromJson),
-            )
-        }.distinctBy { it.id }
-        val default = read.firstOrNull { it.isDefault }?.copy(crypto = null) ?: ProfileInfo(ProfileInfo.DEFAULT_ID, "Основной")
-        return listOf(default) + read.filterNot { it.isDefault }
+    companion object {
+        const val FILE = "profiles.json"
+
+        fun fromJson(o: JSONObject): Profiles {
+            val read = o.optJSONArray("Items").objects().filter { ProfileInfo.isValidId(it.optString("Id")) }.map {
+                ProfileInfo(
+                    it.getString("Id"), it.optString("Name"), it.optBoolean("NotifyInBackground"),
+                    it.stringOrNull("CreatedUtc") ?: Instant.EPOCH.toString(), it.optJSONObject("Crypto")?.let(ProfileCrypto::fromJson),
+                )
+            }.distinctBy { it.id }
+            val default = read.firstOrNull { it.isDefault }?.copy(crypto = null) ?: ProfileInfo(ProfileInfo.DEFAULT_ID, "Основной")
+            val deleted = o.optJSONArray("Deleted").strings()
+                .filter { ProfileInfo.isValidId(it) && it != ProfileInfo.DEFAULT_ID }.toSet()
+            return Profiles(listOf(default) + read.filterNot { it.isDefault }, o.stringOrNull("Last") ?: ProfileInfo.DEFAULT_ID, deleted)
+        }
     }
 }

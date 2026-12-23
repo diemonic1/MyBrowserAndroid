@@ -4,8 +4,9 @@ import android.graphics.Bitmap
 import android.app.Activity
 import android.content.Context
 import android.content.MutableContextWrapper
+import android.os.Handler
+import android.os.Looper
 import android.view.ViewGroup
-import android.webkit.CookieManager
 import android.webkit.WebView
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -19,6 +20,7 @@ import com.lokal.browser.downloads.DataUrl
 import com.lokal.browser.downloads.Downloads
 import com.lokal.browser.downloads.FileNames
 import com.lokal.browser.errors.ErrorReports
+import com.lokal.browser.profiles.WebProfiles
 
 /**
  * Tabs and their pages. A tab is an entry of [AppData.tabs]; its [Page] (WebView) exists only while it is needed: the
@@ -42,6 +44,7 @@ object Browser : Page.Events {
     /** Something to tell the user in passing. */
     var onMessage: (String) -> Unit = {}
 
+    private val later = Handler(Looper.getMainLooper())
     private var started = false
     private var onScreen = false
 
@@ -87,12 +90,29 @@ object Browser : Page.Events {
 
     /** Cookies and storages ([data]), the [cache]. Open pages would go on with what they remember, so they are opened anew. */
     fun clearSiteData(data: Boolean, cache: Boolean, done: () -> Unit) {
-        val web = WebView(context)
+        val web = WebView(context).also { WebProfiles.use(it) }
         SiteData.clear(web, data, cache) {
-            web.post { web.destroy() }
+            later.post { web.destroy() }
             if (data) openAnew()
             done()
         }
+    }
+
+    /** The profile is about to be closed: its tabs stay in its files, no page of it goes on. */
+    fun closeAll() {
+        forgetClosed()
+        refuseOffers()
+        current?.leaveFullScreen()
+        pages.values.toList().forEach { Questions.drop(it); unload(it) }
+        current = null
+        WebProfiles.cookies.flush()
+    }
+
+    /** What is kept in memory of the profile that was open. */
+    fun forgetProfile() {
+        Snapshots.reset()
+        SiteIcons.reset()
+        Certificates.reset()
     }
 
     private fun openAnew() {
@@ -183,7 +203,7 @@ object Browser : Page.Events {
         updateActive()
         pages.values.forEach(::saveState)
         AppData.flush()
-        CookieManager.getInstance().flush()
+        WebProfiles.cookies.flush()
     }
 
     /** The system is short of memory: only the current page stays. */
@@ -234,8 +254,8 @@ object Browser : Page.Events {
         page.close()
         val web = page.web
         (web.parent as? ViewGroup)?.removeView(web)
-        // Not inside a call from this very WebView.
-        web.post { web.destroy() }
+        // Not inside a call from this very WebView; its own `post` does nothing any more, once it is off the screen.
+        later.post { web.destroy() }
     }
 
     override fun onAddress(page: Page) {

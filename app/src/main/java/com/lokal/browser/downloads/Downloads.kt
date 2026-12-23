@@ -18,6 +18,7 @@ import com.lokal.browser.data.AppData
 import com.lokal.browser.data.Download
 import com.lokal.browser.data.HistoryEntry
 import com.lokal.browser.errors.ErrorReports
+import com.lokal.browser.profiles.WebProfiles
 import com.lokal.browser.web.AppLinks
 import com.lokal.browser.web.BrowserIdentity
 import com.lokal.browser.web.PageFiles
@@ -54,11 +55,36 @@ object Downloads {
     private val main = Handler(Looper.getMainLooper())
     private val app get() = BrowserApp.instance
 
-    /** At the start of the app: what was going on then is over, half-files are deleted. */
-    fun afterStart() {
-        val halves = AppData.downloads.filter { it.active }.mapNotNull { it.file }
-        AppData.changeDownloads(Download::afterRestart)
+    /** A download of this run of the app; its profile may no longer be the open one. */
+    private class Known(val profile: String, val hidden: Boolean, val item: Download)
+
+    private val known = LinkedHashMap<String, Known>()
+
+    /** Those of this run, of all profiles; of one with a password — [nameless]. */
+    val recent: List<Download> get() = known.values.map { it.item }
+    fun nameless(id: String) = known[id]?.hidden == true
+
+    /** A profile is open: what was going on in it when the app died is over, half-files are deleted; what still goes on shows its state. */
+    fun afterOpen() {
+        val halves = ArrayList<String>()
+        AppData.changeDownloads { all ->
+            all.map { d ->
+                val now = if (d.active) known[d.id]?.item ?: d else d
+                if (!now.active || running.containsKey(d.id)) now else {
+                    now.file?.let(halves::add)
+                    Download.afterRestart(listOf(now)).single()
+                }
+            }
+        }
         if (halves.isNotEmpty()) aside.execute { halves.forEach { SavedFile.delete(app, Uri.parse(it)) } }
+    }
+
+    /** The profile is being closed for good or locked: its list can't be written after that. */
+    fun stopOf(profile: String) {
+        for ((id, k) in known.entries.toList()) if (k.profile == profile) {
+            if (k.item.active) stop(id) { it.copy(state = Download.State.Failed, error = "Загрузка прервалась: профиль закрылся", file = null) }
+            known.remove(id)
+        }
     }
 
     fun extensionOf(mime: String): String? = MimeTypeMap.getSingleton().getExtensionFromMimeType(mime)
@@ -99,7 +125,9 @@ object Downloads {
     }
 
     private fun run(item: Download, source: Source, nameKnown: Boolean) {
-        val job = Job(item, source, nameKnown, CookieManager.getInstance())
+        val profile = AppData.profile
+        known[item.id] = Known(profile.id, profile.hasPassword, item.copy(state = Download.State.Waiting, error = null, file = null))
+        val job = Job(item, source, nameKnown, WebProfiles.cookies)
         running[item.id] = job
         workers.execute(job)
         DownloadService.start(app)
@@ -107,10 +135,10 @@ object Downloads {
 
     fun cancel(id: String) = stop(id) { it.copy(state = Download.State.Cancelled, file = null) }
 
-    fun cancelAll() = AppData.downloads.filter { it.active }.forEach { cancel(it.id) }
+    fun cancelAll() = recent.filter { it.active }.forEach { cancel(it.id) }
 
     /** Android doesn't let the service work any longer. */
-    fun stopBySystem() = AppData.downloads.filter { it.active }.forEach { d ->
+    fun stopBySystem() = recent.filter { it.active }.forEach { d ->
         stop(d.id) { it.copy(state = Download.State.Failed, error = "Android остановил долгую загрузку", file = null) }
     }
 
@@ -139,8 +167,11 @@ object Downloads {
 
     enum class OpenResult { Opened, Gone, NoApp, Program }
 
-    private fun change(id: String, update: (Download) -> Download) =
-        AppData.changeDownloads { all -> all.map { if (it.id == id) update(it) else it } }
+    private fun change(id: String, update: (Download) -> Download) {
+        val k = known[id]
+        if (k != null) known[id] = Known(k.profile, k.hidden, update(k.item))
+        AppData.changeDownloadsOf(k?.profile ?: AppData.profile.id) { all -> all.map { if (it.id == id) update(it) else it } }
+    }
 
     private class Job(private val item: Download, private val source: Source, private val nameKnown: Boolean, private val cookies: CookieManager) : Runnable {
         @Volatile var cancelled = false

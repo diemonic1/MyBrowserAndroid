@@ -62,11 +62,11 @@ class ModelsTest {
     @Test fun profiles() {
         val crypto = ProfileCrypto("s", 600000, "w", "p")
         val list = listOf(ProfileInfo("default", "Основной"), ProfileInfo("abc", "Работа", true, "2026-01-01T00:00:00Z", crypto))
-        assertEquals(list, Profiles.fromJson(again(Profiles.toJson(list))))
-        assertEquals("default", Profiles.fromJson(JSONObject()).single().id)
+        assertEquals(list, Profiles.fromJson(again(Profiles(list).toJson())).items)
+        assertEquals("default", Profiles.fromJson(JSONObject()).items.single().id)
         // The default profile can't have a password, an id can't be a path.
-        assertFalse(Profiles.fromJson(Profiles.toJson(listOf(list[0].copy(crypto = crypto)))).single().hasPassword)
-        assertEquals(1, Profiles.fromJson(Profiles.toJson(listOf(ProfileInfo("../x", "")))).size)
+        assertFalse(Profiles.fromJson(Profiles(listOf(list[0].copy(crypto = crypto))).toJson()).items.single().hasPassword)
+        assertEquals(1, Profiles.fromJson(Profiles(listOf(ProfileInfo("../x", ""))).toJson()).items.size)
         assertEquals(setOf("n", "b", "c"), list[1].toSync().keys().asSequence().toSet())
     }
 
@@ -85,5 +85,19 @@ class ModelsTest {
         assertEquals(listOf(2, 3, 1), listOf(1, 2, 3).moved(0, 2))
         assertEquals(listOf(3, 1, 2), listOf(1, 2, 3).moved(2, 0))
         assertEquals(listOf(1), listOf(1).moved(0, 5))
+    }
+
+    @Test fun deletedAndLastProfiles() {
+        val locked = ProfileInfo("b", "Б", crypto = ProfileCrypto("s", 1, "w", "p"))
+        val all = Profiles(listOf(ProfileInfo("default", "А"), locked, ProfileInfo("c", "В")), last = "c")
+        assertEquals("c", all.first.id)
+        // One with a password never opens by itself.
+        assertEquals("default", all.copy(last = "b").first.id)
+        assertEquals("default", all.without("c").first.id)
+        assertEquals(setOf("c"), Profiles.fromJson(again(all.without("c").toJson())).deleted)
+        assertEquals(all, all.without("default"))
+        // The user's own profile can't get on the list of the deleted, whatever the file says.
+        val o = all.toJson().put("Deleted", org.json.JSONArray(listOf("default", "../x", "d")))
+        assertEquals(setOf("d"), Profiles.fromJson(o).deleted)
     }
 }

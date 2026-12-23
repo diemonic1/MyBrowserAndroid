@@ -73,4 +73,9 @@ object Lucide {
     val TextSearch: ImageVector by lazy { lucide("TextSearch", false, "M21 5H3", "M10 12H3", "M10 19H3", "M14 15a3 3 0 1 0 6 0a3 3 0 1 0 -6 0", "m21 19-1.9-1.9") }
     val ChevronUp: ImageVector by lazy { lucide("ChevronUp", false, "m18 15-6-6-6 6") }
     val ChevronDown: ImageVector by lazy { lucide("ChevronDown", false, "m6 9 6 6 6-6") }
+    val Lock: ImageVector by lazy { lucide("Lock", false, "M5 11h14a2 2 0 0 1 2 2v7a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-7a2 2 0 0 1 2 -2Z", "M7 11V7a5 5 0 0 1 10 0v4") }
+    val LockOpen: ImageVector by lazy { lucide("LockOpen", false, "M5 11h14a2 2 0 0 1 2 2v7a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-7a2 2 0 0 1 2 -2Z", "M7 11V7a5 5 0 0 1 9.9-1") }
+    val KeyRound: ImageVector by lazy { lucide("KeyRound", false, "M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z", "M16 7.5a0.5 0.5 0 1 0 1 0a0.5 0.5 0 1 0 -1 0") }
+    val UserPlus: ImageVector by lazy { lucide("UserPlus", false, "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2", "M5 7a4 4 0 1 0 8 0a4 4 0 1 0 -8 0", "M19 8L19 14", "M22 11L16 11") }
+    val ImageOff: ImageVector by lazy { lucide("ImageOff", false, "M2 2L22 22", "M10.41 10.41a2 2 0 1 1-2.83-2.83", "M13.5 13.5L6 21", "M18 12L21 15", "M3.59 3.59A1.99 1.99 0 0 0 3 5v14a2 2 0 0 0 2 2h14c.55 0 1.052-.22 1.41-.59", "M21 15V5a2 2 0 0 0-2-2H9") }
 }

@@ -3,6 +3,7 @@ package com.lokal.browser.ui
 import com.lokal.browser.data.HomeButton
 import com.lokal.browser.data.SiteAccess
 import com.lokal.browser.data.AppData
+import com.lokal.browser.profiles.ProfileManager
 import com.lokal.browser.web.Browser
 import com.lokal.browser.web.FileChooser
 import com.lokal.browser.web.SiteRequests
@@ -41,12 +42,7 @@ fun showTab(id: String) {
 
 /** A link from another app; whatever was open here gives way to it. */
 fun openFromOutside(url: String) {
-    Ui.menu = null
-    Ui.editing = null
-    Ui.button = null
-    Ui.bookmark = null
-    Ui.moving = null
-    Ui.deleting = null
+    Ui.closeWindows()
     Browser.openTab(url)
     Ui.open(Screen.Page)
 }
@@ -64,6 +60,12 @@ fun closeTab(id: String) {
 
 fun connectBrowser() {
     Browser.onMessage = ::toast
+    ProfileManager.onMessage = ::toast
+    ProfileManager.coverMs = Motion.HIDE + 30L
+    ProfileManager.onOpened = {
+        Ui.closeWindows()
+        Ui.nav = NavStack()
+    }
     Browser.onPress = ::openPressMenu
     FileChooser.onChoose = ::openFileSourceMenu
     SiteRequests.onLocationOff = { toast("На телефоне выключена геолокация") }

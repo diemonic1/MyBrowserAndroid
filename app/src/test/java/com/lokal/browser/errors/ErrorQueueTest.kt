@@ -105,4 +105,14 @@ class ErrorQueueTest {
         assertFalse(folder.exists())
         assertFalse(ErrorQueue(folder, "").also { it.open() }.isOpen)
     }
+
+    @Test fun silentWhileAProfileWithAPasswordIsOpen() {
+        queue.isPrivate = true
+        assertFalse(queue.add(event()))
+        assertTrue(queue.waiting().isEmpty())
+        // The app died meanwhile: the mark is still there.
+        assertTrue(ErrorQueue(folder, "key").also { it.open() }.isPrivate)
+        queue.isPrivate = false
+        assertTrue(queue.add(event()))
+    }
 }

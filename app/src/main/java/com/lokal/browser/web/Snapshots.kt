@@ -15,6 +15,7 @@ import com.lokal.browser.data.AppData
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
@@ -74,6 +75,13 @@ object Snapshots {
     }
 
     fun trim() = images.clear()
+
+    /** Another profile is open. */
+    fun reset() {
+        scope.coroutineContext.cancelChildren()
+        images.clear()
+        versions.clear()
+    }
 
     private fun keep(id: String, picture: Bitmap) {
         if (AppData.tabs.items.none { it.id == id }) return

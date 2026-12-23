@@ -4,8 +4,8 @@ import android.app.Application
 import androidx.compose.ui.ComposeUiFlags
 import androidx.compose.ui.ExperimentalComposeUiApi
 import com.lokal.browser.data.AppData
-import com.lokal.browser.downloads.Downloads
 import com.lokal.browser.errors.ErrorReports
+import com.lokal.browser.profiles.ProfileManager
 import com.lokal.browser.ui.Backgrounds
 import com.lokal.browser.web.Browser
 
@@ -18,7 +18,7 @@ class BrowserApp : Application() {
         ComposeUiFlags.isSemanticAutofillEnabled = false
         ErrorReports.init(this)
         AppData.init(filesDir)
-        Downloads.afterStart()
+        ProfileManager.init()
         Backgrounds.load()
         if (AppData.settings.errorReports == true) ErrorReports.allow()
     }

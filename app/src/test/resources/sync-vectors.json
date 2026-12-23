@@ -1,0 +1,518 @@
+{
+  "about": "Проверочные примеры протокола синхронизации MyBrowser, получены из кода Windows-версии. Описание — docs/SYNC.md. Ключи и пароли здесь вымышленные.",
+  "deriveKey": {
+    "password": "тестовый пароль Ⅳ",
+    "bucket": "test-bucket",
+    "folder": "mybrowser",
+    "saltHex": "245ca659337167117cc48dd03a85cc1f784c1b3c9889a05dc092e7420a9ad716",
+    "keyHex": "1e0291ff47269594b3f89784e1f25725d161cf45ac893f479ac810444d103d8f"
+  },
+  "hash": {
+    "utf8": "hello",
+    "value": "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c"
+  },
+  "sealedFiles": [
+    {
+      "name": "mybrowser/devices/a1b2c3d4e5f6/manifest",
+      "plainUtf8": "{\"Format\":1,\"Name\":\"ПК\",\"Utc\":\"2026-12-22T19:18:23Z\",\"Files\":{\"c\":\"0123456789abcdef0123456789abcdef01234567\"}}",
+      "base64": "TUJTMdOL8vqNYPGLbx6MKzn0EYyQisuz88ZK1V/CCNEFW8pWStHd8CdvAr+PuY4vP+H1YBYXccbIPfcrnMZVghe2Z8fVCp+2TR+wgU3wH+aPVGqRLb+hjC3FL85d6UDyA64nGF/LAfFqgIVE+Z6tX6loHfp7uyCiM9wLsJ+lIoa4lAdajKF0L4TM5IE="
+    },
+    {
+      "name": "mybrowser/devices/a1b2c3d4e5f6/p-default",
+      "plainUtf8": "\u0000{\"items\":{\"bm/x1\":{\"v\":{\"t\":\"Пример\",\"u\":\"https://example.com/\",\"p\":\"\"},\"s\":1766430000000,\"d\":\"a1b2c3d4e5f6\"}}}",
+      "note": "первый байт 0: файл раздела, ключом профиля не закрыт",
+      "base64": "TUJTMaXxWxyq5j4tbhTRtKIk3jGsjAtlogHdfLCS8pTEAvSzzzCjsEgayRVJB34btoSzE907SF5ZfRRBSYnns2Tklkr2JIwNSKmDm6DkCN9TB++C1p8S3I3VA1BQOfYzYL3EjhH9ZU7NvTU4dEf4kS2ciJlPOJOhUfyFMIZDAFAT/6bGOCvPW4fq1ekPlKdK/XEusozFuQn0NHDiyhTb"
+    }
+  ],
+  "passwordProfile": {
+    "password": "пароль профиля",
+    "crypto": {
+      "Salt": "ZsBTSm1mt4wMf3rxRTIsRw==",
+      "Iterations": 600000,
+      "WrappedPrivateKey": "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",
+      "PublicKey": "MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEArWBxAvPLd4D4ewe0djoF9aIydmgmqCVvFx85p4yfuJub0GRAj1hHmoO3ZLmLu3ZLv+28pPq6o1VHc+wH3moZeYjSigO5FmiRLw7f1a73MFHnTQpJLiWkfRBzsiqLs4rox4rU/6qFvjmN8HN4ntx9/zTQObNvYCZ0/LUAYk3XwU02Z/chus5m+wQCdMeq25ztc3N3muSU3efUsXwVv8bOCxGR9nSRwmnM8JShKeG6/ajihbMT9EARsX9iTSfEiA4i52Bmt05hgBCwvBrzumuo4pzhqcNS2KILT32J7nIPPjEmmdvRpMpzsF22vPedU4zLlGjwgz1/9NtHq5S9P0HUInRhwTOZeprSfPtJI9gejD/Tgqk3h3xQoMYHHGK65ssWa62yRJx30BokPoC4kWDtpcVF1h/F94BarLrDB/YiMgftac20VCHZMldfNhPdPShgwtUxceMtvA4j2kNNx29ksnjSlNr89Kk26/X0Qivs+W6FX3wuH2v8oZeZdv5xHZcpAgMBAAE="
+    },
+    "privateKeyPkcs8Sha256Hex": "82cd7fdd13dfdd99bc354433c5a47cadf6686eb1d74d0ad8fb56820841129fbf",
+    "name": "mybrowser/devices/a1b2c3d4e5f6/p-0f0f0f0f",
+    "plainUtf8": "{\"items\":{\"bm/x1\":{\"v\":{\"t\":\"Пример\",\"u\":\"https://example.com/\",\"p\":\"\"},\"s\":1766430000000,\"d\":\"a1b2c3d4e5f6\"}}}",
+    "base64": "TUJTMVAr8spepojQY6cWoUcuVH6X8Ig/BVnmjqKWjUyRNqaKQHSnNG02qgA7IpoXhjk5lqyNHx3esdUerdd4AT2f4P/vXj0txpRLEvdugBKtqaeFGsp0/JwGjZ+lYwtWpxi3tZYg6cP+VVlBT/uihYf/7EEVHIz1km9YtcrMb/jJjl3YCOp0ISrPyXsLN31mDS9e92zj3Sh4UQm7VtLT/aKUW+NOrE7OiXDjUINginhP9eD9Fkmm1ouuAuyh27FtWYlW9rpm8NYjYF9yRFx9lAnm3SuZ2J7Ilr6r47k0l0hdyvXH4RbkPA2AdKUAg0Yguavx8dTnrB+I1bqmimvTJA8Of3arLCsfNvAku6UAq/D9OPksvSUXbK9rnls22uVDwLNix2k34wo0KWToVcKy8QEzXbwC4tJbT2FuSG8BZ2JmDb7z3j/2cR1J8Lua34sc2KlYoWfJLa7AkuqITuwmiJjAOpXorRn38oJQ28anehnawmBp7cCrWGi7GXlt7YJv5t60ksBTirkBaSRPn/fbUQJtK9mtKKfX7uYhyl38dax+LSwdrcopr3RYa4pVH68aSPnhS7ZoZBR2LxDQYpPGJRc0yugUT9tTVpqYV3c362f2OIDHHO8P3smloIx2oSe4DvnZcX4jgP4lAGjh07a3tgC1Cn+yPlz32qAgqbrhN6/6MgNdWuqbBa0DaOGE2qC/2P4KHnMpnfFIITxglFfeUE4I9tIil1xgY0V0WVvh6fqKVF/qPY+nmTrEet4khnHMWWTc3ey5JA=="
+  },
+  "s3Requests": {
+    "accessKey": "tenant:keyid",
+    "secretKey": "secret",
+    "endpoint": "https://s3.cloud.ru",
+    "region": "ru-central-1",
+    "requests": [
+      {
+        "method": "GET",
+        "key": "mybrowser/devices/a/manifest",
+        "url": "https://s3.cloud.ru/test-bucket/mybrowser/devices/a/manifest",
+        "headers": {
+          "x-amz-date": "20261222T190000Z",
+          "x-amz-content-sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "Authorization": "AWS4-HMAC-SHA256 Credential=tenant:keyid/20261222/ru-central-1/s3/aws4_request, SignedHeaders=host;x-amz-content-sha256;x-amz-date, Signature=e55219a91d111e4555df3b5d982f690aad8217911798d8dedeb73fd349886668"
+        }
+      },
+      {
+        "method": "PUT",
+        "key": "mybrowser/devices/a/c",
+        "url": "https://s3.cloud.ru/test-bucket/mybrowser/devices/a/c",
+        "bodyUtf8": "hello",
+        "headers": {
+          "x-amz-date": "20261222T190000Z",
+          "x-amz-content-sha256": "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824",
+          "Authorization": "AWS4-HMAC-SHA256 Credential=tenant:keyid/20261222/ru-central-1/s3/aws4_request, SignedHeaders=host;x-amz-content-sha256;x-amz-date, Signature=73c45c8cb5ee0e9bc315576c824a0829b39a4188903c2b3eeb4dd673ca5b3519"
+        }
+      },
+      {
+        "method": "GET",
+        "key": "",
+        "url": "https://s3.cloud.ru/test-bucket?list-type=2&prefix=mybrowser%2Fdevices%2F",
+        "headers": {
+          "x-amz-date": "20261222T190000Z",
+          "x-amz-content-sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "Authorization": "AWS4-HMAC-SHA256 Credential=tenant:keyid/20261222/ru-central-1/s3/aws4_request, SignedHeaders=host;x-amz-content-sha256;x-amz-date, Signature=7ff556532ebeedbf63008d259b45e8049a98f43bb563e580a2b24c9cf4953db0"
+        }
+      }
+    ]
+  },
+  "legacyHistoryId": {
+    "url": "https://example.com/",
+    "utc": "2026-01-02T03:04:05.0000000Z",
+    "ticks": 639029198450000000,
+    "id": "a78965561e6eae5d"
+  },
+  "diff": [
+    {
+      "name": "новая запись",
+      "now": 1766430000000,
+      "device": "me",
+      "join": false,
+      "state": {},
+      "local": {
+        "bm/a": 1
+      },
+      "result": {
+        "bm/a": {
+          "v": 1,
+          "s": 1766430000000,
+          "d": "me"
+        }
+      }
+    },
+    {
+      "name": "новая запись при первом присоединении: s=0",
+      "now": 1766430000000,
+      "device": "me",
+      "join": true,
+      "state": {},
+      "local": {
+        "bm/a": 1
+      },
+      "result": {
+        "bm/a": {
+          "v": 1,
+          "s": 0,
+          "d": "me"
+        }
+      }
+    },
+    {
+      "name": "изменение; s не меньше прежнего+1",
+      "now": 1766430000000,
+      "device": "me",
+      "join": false,
+      "state": {
+        "bm/a": {
+          "v": 1,
+          "s": 1766430000500,
+          "d": "other"
+        }
+      },
+      "local": {
+        "bm/a": 2
+      },
+      "result": {
+        "bm/a": {
+          "v": 2,
+          "s": 1766430000501,
+          "d": "me"
+        }
+      }
+    },
+    {
+      "name": "удаление",
+      "now": 1766430000000,
+      "device": "me",
+      "join": false,
+      "state": {
+        "bm/a": {
+          "v": 1,
+          "s": 5,
+          "d": "other"
+        }
+      },
+      "local": {},
+      "result": {
+        "bm/a": {
+          "s": 1766430000000,
+          "d": "me",
+          "x": true
+        }
+      }
+    },
+    {
+      "name": "ещё не применённая чужая запись — не удаление",
+      "now": 1766430000000,
+      "device": "me",
+      "join": false,
+      "state": {
+        "bm/a": {
+          "v": 1,
+          "s": 5,
+          "d": "other",
+          "hl": true,
+          "p": true
+        }
+      },
+      "local": {},
+      "result": {
+        "bm/a": {
+          "v": 1,
+          "s": 5,
+          "d": "other",
+          "hl": true,
+          "p": true
+        }
+      }
+    },
+    {
+      "name": "местная форма отличается от общей, но не менялась",
+      "now": 1766430000000,
+      "device": "me",
+      "join": false,
+      "state": {
+        "sites": {
+          "v": [
+            1,
+            2
+          ],
+          "s": 5,
+          "d": "other",
+          "l": [
+            1
+          ],
+          "hl": true,
+          "p": true
+        }
+      },
+      "local": {
+        "sites": [
+          1
+        ]
+      },
+      "result": {
+        "sites": {
+          "v": [
+            1,
+            2
+          ],
+          "s": 5,
+          "d": "other",
+          "l": [
+            1
+          ],
+          "hl": true,
+          "p": true
+        }
+      }
+    },
+    {
+      "name": "пропавший tab-icons — не удаление",
+      "now": 1766430000000,
+      "device": "me",
+      "join": false,
+      "state": {
+        "f/tab-icons/a.png": {
+          "v": "b:00",
+          "s": 5,
+          "d": "other"
+        }
+      },
+      "local": {},
+      "result": {
+        "f/tab-icons/a.png": {
+          "v": "b:00",
+          "s": 5,
+          "d": "other",
+          "hl": true
+        }
+      }
+    },
+    {
+      "name": "новая настройка ui/ после обновления программы — не правка",
+      "now": 1766430000000,
+      "device": "me",
+      "join": false,
+      "state": {
+        "ui/New": {
+          "v": 1,
+          "s": 5,
+          "d": "other",
+          "hl": true,
+          "p": true
+        }
+      },
+      "local": {
+        "ui/New": 0
+      },
+      "result": {
+        "ui/New": {
+          "v": 1,
+          "s": 5,
+          "d": "other",
+          "l": 0,
+          "hl": true,
+          "p": true
+        }
+      }
+    },
+    {
+      "name": "вернули удалённое",
+      "now": 1766430000000,
+      "device": "me",
+      "join": false,
+      "state": {
+        "bm/a": {
+          "s": 5,
+          "d": "other",
+          "x": true
+        }
+      },
+      "local": {
+        "bm/a": 1
+      },
+      "result": {
+        "bm/a": {
+          "v": 1,
+          "s": 1766430000000,
+          "d": "me"
+        }
+      }
+    },
+    {
+      "name": "табло появилось впервые: s=0",
+      "now": 1766430000000,
+      "device": "me",
+      "join": false,
+      "state": {},
+      "local": {
+        "f/tablo/settings.json": "b:2"
+      },
+      "result": {
+        "f/tablo/settings.json": {
+          "v": "b:2",
+          "s": 0,
+          "d": "me"
+        }
+      }
+    },
+    {
+      "name": "табло с другого устройства ещё не применено, здесь своё старое — не правка",
+      "now": 1766430000000,
+      "device": "me",
+      "join": false,
+      "state": {
+        "f/tablo/settings.json": {
+          "v": "b:1",
+          "s": 9,
+          "d": "other",
+          "hl": true
+        }
+      },
+      "local": {
+        "f/tablo/settings.json": "b:2"
+      },
+      "result": {
+        "f/tablo/settings.json": {
+          "v": "b:1",
+          "s": 9,
+          "d": "other",
+          "l": "b:2",
+          "hl": true,
+          "p": true
+        }
+      }
+    }
+  ],
+  "merge": [
+    {
+      "name": "чужая новая запись ждёт применения",
+      "now": 1766430000000,
+      "state": {},
+      "remote": {
+        "bm/a": {
+          "v": 1,
+          "s": 5,
+          "d": "other"
+        }
+      },
+      "result": {
+        "bm/a": {
+          "v": 1,
+          "s": 5,
+          "d": "other",
+          "hl": true,
+          "p": true
+        }
+      }
+    },
+    {
+      "name": "чужая новее",
+      "now": 1766430000000,
+      "state": {
+        "bm/a": {
+          "v": 1,
+          "s": 5,
+          "d": "me"
+        }
+      },
+      "remote": {
+        "bm/a": {
+          "v": 2,
+          "s": 6,
+          "d": "other"
+        }
+      },
+      "result": {
+        "bm/a": {
+          "v": 2,
+          "s": 6,
+          "d": "other",
+          "l": 1,
+          "hl": true,
+          "p": true
+        }
+      }
+    },
+    {
+      "name": "чужая старее",
+      "now": 1766430000000,
+      "state": {
+        "bm/a": {
+          "v": 1,
+          "s": 7,
+          "d": "me"
+        }
+      },
+      "remote": {
+        "bm/a": {
+          "v": 2,
+          "s": 6,
+          "d": "other"
+        }
+      },
+      "result": {
+        "bm/a": {
+          "v": 1,
+          "s": 7,
+          "d": "me"
+        }
+      }
+    },
+    {
+      "name": "одно время: больше имя устройства",
+      "now": 1766430000000,
+      "state": {
+        "bm/a": {
+          "v": 1,
+          "s": 5,
+          "d": "a"
+        }
+      },
+      "remote": {
+        "bm/a": {
+          "v": 2,
+          "s": 5,
+          "d": "b"
+        }
+      },
+      "result": {
+        "bm/a": {
+          "v": 2,
+          "s": 5,
+          "d": "b",
+          "l": 1,
+          "hl": true,
+          "p": true
+        }
+      }
+    },
+    {
+      "name": "то же значение новее: применять нечего",
+      "now": 1766430000000,
+      "state": {
+        "bm/a": {
+          "v": 1,
+          "s": 5,
+          "d": "me"
+        }
+      },
+      "remote": {
+        "bm/a": {
+          "v": 1,
+          "s": 6,
+          "d": "other"
+        }
+      },
+      "result": {
+        "bm/a": {
+          "v": 1,
+          "s": 6,
+          "d": "other"
+        }
+      }
+    },
+    {
+      "name": "чужое удаление",
+      "now": 1766430000000,
+      "state": {
+        "bm/a": {
+          "v": 1,
+          "s": 1766429999991,
+          "d": "me"
+        }
+      },
+      "remote": {
+        "bm/a": {
+          "s": 1766429999999,
+          "d": "other",
+          "x": true
+        }
+      },
+      "result": {
+        "bm/a": {
+          "s": 1766429999999,
+          "d": "other",
+          "x": true,
+          "l": 1,
+          "hl": true,
+          "p": true
+        }
+      }
+    },
+    {
+      "name": "удаление старше 180 дней неизвестной записи не берётся",
+      "now": 1766430000000,
+      "state": {},
+      "remote": {
+        "bm/a": {
+          "s": 5,
+          "d": "other",
+          "x": true
+        }
+      },
+      "result": {}
+    }
+  ]
+}

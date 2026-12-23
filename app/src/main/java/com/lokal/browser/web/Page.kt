@@ -11,7 +11,6 @@ import android.os.Looper
 import android.os.SystemClock
 import android.os.Message
 import android.view.View
-import android.webkit.CookieManager
 import android.webkit.GeolocationPermissions
 import android.webkit.HttpAuthHandler
 import android.webkit.JsPromptResult
@@ -34,6 +33,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.lokal.browser.data.SearchEngine
 import com.lokal.browser.data.SiteAccess
+import com.lokal.browser.profiles.WebProfiles
 import com.lokal.browser.web.Question.Kind
 import com.lokal.browser.web.Question.ScriptType
 
@@ -102,7 +102,7 @@ class Page(context: Context, val tabId: String, val openerId: String?, desktop: 
     var fullScreen by mutableStateOf<FullScreen?>(null)
         private set
 
-    val web = BrowserWebView(context)
+    val web = BrowserWebView(context).also { WebProfiles.use(it) }
     val files = PageFiles(web)
     val translation = PageTranslation(web) { events.onMessage(this, it) }
     private val desktopView = DesktopView(web)
@@ -168,7 +168,7 @@ class Page(context: Context, val tabId: String, val openerId: String?, desktop: 
             allowContentAccess = false
         }
         // As in Chrome: signing in through another site often needs them.
-        CookieManager.getInstance().setAcceptThirdPartyCookies(web, true)
+        WebProfiles.cookies.setAcceptThirdPartyCookies(web, true)
         desktopView.set(desktop)
     }
 

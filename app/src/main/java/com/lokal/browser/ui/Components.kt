@@ -1,6 +1,8 @@
 package com.lokal.browser.ui
 
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.graphics.SolidColor
@@ -137,6 +139,7 @@ fun LkTextField(
         value, onChange, modifier, singleLine = true,
         textStyle = Lk.sansStyle(15.sp, color = Lk.white), cursorBrush = SolidColor(Lk.accent),
         keyboardOptions = KeyboardOptions(keyboardType = type, imeAction = action), keyboardActions = KeyboardActions { onAction() },
+        visualTransformation = if (type == KeyboardType.Password) PasswordVisualTransformation() else VisualTransformation.None,
         decorationBox = { inner ->
             Box(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Lk.bg)

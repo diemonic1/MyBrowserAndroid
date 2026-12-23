@@ -4,7 +4,7 @@ import path from 'path'
 import { pathToFileURL } from 'url'
 
 const [dir, out] = process.argv.slice(2)
-const names = ["arrow-left","search","plus","square-plus","mic","refresh-cw","menu","user","x","check","clock","bookmark","settings","info","bug","download","puzzle","chevron-right","globe","triangle-alert","image","rotate-ccw","pencil","layout-grid","trash-2","grip-vertical","copy","share-2","external-link","camera","video","folder","file","circle-alert","image-down","folder-plus","folder-input","ellipsis-vertical","bookmark-x","bookmark-plus","languages","monitor","smartphone","text-search","chevron-up","chevron-down"]
+const names = ["arrow-left","search","plus","square-plus","mic","refresh-cw","menu","user","x","check","clock","bookmark","settings","info","bug","download","puzzle","chevron-right","globe","triangle-alert","image","rotate-ccw","pencil","layout-grid","trash-2","grip-vertical","copy","share-2","external-link","camera","video","folder","file","circle-alert","image-down","folder-plus","folder-input","ellipsis-vertical","bookmark-x","bookmark-plus","languages","monitor","smartphone","text-search","chevron-up","chevron-down","lock","lock-open","key-round","user-plus","image-off"]
 
 const FILLED = []
 const camel = n => n.split('-').map(p => p[0].toUpperCase() + p.slice(1)).join('').replace(/^(\d)/, '_$1')

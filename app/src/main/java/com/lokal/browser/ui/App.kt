@@ -11,17 +11,38 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.core.updateTransition
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedContent
+import android.os.Build
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
+import com.lokal.browser.data.AppData
 import com.lokal.browser.web.Browser
+
+/** The whole of it starts over with another profile: nothing the screens remember goes from one to the other. */
+@Composable
+fun App() {
+    val activity = LocalActivity.current
+    val hidden = AppData.profile.hasPassword
+    // In the list of recent apps a profile with a password isn't seen; Android 8–12 — MainActivity.onPause.
+    if (Build.VERSION.SDK_INT >= 33) DisposableEffect(hidden) {
+        activity?.setRecentsScreenshotEnabled(!hidden)
+        onDispose { }
+    }
+    Box(Modifier.fillMaxSize()) {
+        key(AppData.session) { Shell() }
+        ProfileCover()
+    }
+}
 
 /** The shell: the current screen, the bottom menu over it, "Back". */
 @Composable
-fun App() {
+private fun Shell() {
     BackHandler(enabled = Ui.nav.back() != null) { Ui.back() }
     val screens = updateTransition(Ui.nav.current, label = "screens")
     // What was open stays on the screen while it goes away.
@@ -64,6 +85,7 @@ fun App() {
         Ui.bookmark?.let { BookmarkDialog(it) }
         Ui.moving?.let { MoveDialog(it) }
         Ui.deleting?.let { DeleteFolderDialog(it) }
+        ProfileDialogs()
         FullScreenView()
         PageQuestions()
         DownloadQuestion()

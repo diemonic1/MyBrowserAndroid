@@ -37,7 +37,7 @@ class ErrorQueue(private val folder: File, private val apiKey: String, private v
     /** False — this one has already been this run, or there are too many. */
     @Synchronized
     fun add(built: ErrorEvent.Built, now: Long = System.currentTimeMillis()): Boolean {
-        if (!isOpen || seen.size >= MAX || built.key in seen || waiting().size >= MAX) return false
+        if (!isOpen || isPrivate || seen.size >= MAX || built.key in seen || waiting().size >= MAX) return false
         val file = File(folder, "%013d-%s".format(now, UUID.randomUUID()))
         val tmp = File(folder, file.name + ".tmp")
         tmp.writeText(ErrorEvent.payload(built.event).toString())

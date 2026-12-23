@@ -4,12 +4,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.lokal.browser.errors.ErrorReports
+import com.lokal.browser.profiles.ProfileSealing
+import com.lokal.browser.profiles.VaultFiles
 import org.json.JSONObject
 import java.io.File
 import java.io.IOException
-import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Callable
+import java.util.concurrent.ExecutionException
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
+import java.util.concurrent.TimeUnit
 
 /**
  * The app's data (docs/agents/APPDATA.md): common files in `files/data/`, each profile's own in `files/data/profiles/<id>/`.
@@ -19,23 +23,20 @@ object AppData {
     private lateinit var root: File
     private lateinit var settingsStore: JsonStore
     private lateinit var profilesStore: JsonStore
-    private lateinit var tabsSave: DelayedSave
-    private lateinit var historySave: DelayedSave
-    private lateinit var bookmarksSave: DelayedSave
-    private lateinit var homeSave: DelayedSave
-    private lateinit var siteAnswersSave: DelayedSave
-    private lateinit var downloadsSave: DelayedSave
     /** One thread for all delayed writes, so that they never overtake each other. */
     private val writer: ScheduledExecutorService = Executors.newSingleThreadScheduledExecutor { Thread(it, "app-data") }
-    private val tabStates = ConcurrentHashMap<String, ByteArray>()
+
+    /** The open profile; there always is one. */
+    var session by mutableStateOf<Session?>(null)
+        private set
+    private val open: Session get() = session!!
 
     var settings by mutableStateOf(Settings())
         private set
-    var profiles by mutableStateOf(emptyList<ProfileInfo>())
+    var profiles by mutableStateOf(Profiles.fromJson(JSONObject()))
         private set
     /** The open profile. */
-    var profile by mutableStateOf(ProfileInfo(ProfileInfo.DEFAULT_ID, ""))
-        private set
+    val profile: ProfileInfo get() = profiles.of(open.id) ?: profiles.items.first()
     /** Tabs of the open profile. */
     var tabs by mutableStateOf(Tabs())
         private set
@@ -66,40 +67,77 @@ object AppData {
         profilesStore = JsonStore(common, Profiles.FILE)
         settings = Settings.fromJson(settingsStore.read())
         profiles = Profiles.fromJson(profilesStore.read())
-        if (common.read(Profiles.FILE) == null) profilesStore.write(Profiles.toJson(profiles))
-        openProfile(profiles.first())
+        if (common.read(Profiles.FILE) == null) profilesStore.write(profiles.toJson())
+        // What a break in the middle has left.
+        for (id in profiles.deleted) if (profiles.of(id) == null) deleteFolder(id)
+        for (p in profiles.items) if (!p.isDefault) try {
+            ProfileSealing.recover(filesOf(p.id), p.crypto)
+        } catch (e: IOException) {
+            ErrorReports.report(e, unhandled = false)
+        }
     }
 
-    /** Files of a profile without a password. */
-    fun filesOf(id: String): ProfileFiles {
+    /** The folder of a profile as it is on the disk: for one with a password — only its picture and the encrypted data. */
+    fun filesOf(id: String): FolderFiles {
         require(ProfileInfo.isValidId(id)) { "Bad profile id" }
         return FolderFiles(File(root, "profiles/$id"))
     }
 
-    private fun openProfile(info: ProfileInfo) {
-        profile = info
-        val files = filesOf(info.id)
-        val tabsStore = JsonStore(files, Tabs.FILE)
-        val historyStore = JsonStore(files, History.FILE)
-        tabs = Tabs.fromJson(tabsStore.read())
-        history = History.fromJson(historyStore.read())
-        val bookmarksStore = JsonStore(files, Bookmarks.FILE)
-        bookmarks = Bookmarks.fromJson(bookmarksStore.read())
-        bookmarksSave = DelayedSave(bookmarksStore, 500, writer)
-        val homeStore = JsonStore(files, Home.FILE)
-        home = Home.fromJson(homeStore.read())
-        homeSave = DelayedSave(homeStore, 1_000, writer)
-        tabsSave = DelayedSave(tabsStore, 1_000, writer)
-        historySave = DelayedSave(historyStore, 10_000, writer)
-        val answersStore = JsonStore(files, SiteAnswers.FILE)
-        siteAnswers = SiteAnswers.fromJson(answersStore.read())
-        siteAnswersSave = DelayedSave(answersStore, 100, writer)
-        val downloadsStore = JsonStore(files, Download.FILE)
-        downloads = Download.listFromJson(downloadsStore.read())
-        downloadsSave = DelayedSave(downloadsStore, 100, writer)
+    /** Files of the open profile. */
+    val files: ProfileFiles get() = open.files
+
+    /** Runs [action] after all writes ordered before it and waits; not from the writer itself. */
+    fun <T> inOrder(action: () -> T): T = try {
+        writer.submit(Callable { action() }).get()
+    } catch (e: ExecutionException) {
+        throw e.cause ?: e
+    }
+
+    /** Reads a profile to [show] it; [key] — the private key of one with a password. Takes a while. */
+    fun prepare(id: String, key: ByteArray? = null): Session = inOrder {
+        val info = profiles.of(id) ?: throw IOException("No such profile")
+        val disk = filesOf(id)
+        val files = info.crypto?.let { crypto ->
+            VaultFiles.open(disk, crypto.publicKey, key ?: throw IOException("The profile is locked")) { delay, action -> writer.schedule(action, delay, TimeUnit.MILLISECONDS) }
+        } ?: disk
+        Session(id, files, writer, key)
+    }
+
+    /** From now on [next] is the open profile. Returns the former one, to be closed with [close]. Main thread. */
+    fun show(next: Session): Session? {
+        val start = next.start ?: throw IllegalStateException("Shown twice")
+        next.start = null
+        val old = session
+        session = next
+        tabs = start.tabs
+        history = start.history
+        bookmarks = start.bookmarks
+        home = start.home
+        siteAnswers = start.answers
+        downloads = start.downloads
         val known = tabs.items.map { it.id }.toSet()
+        val files = next.files
         // Closed just before the app was.
         writer.execute { for (folder in listOf(TAB_STATES, TAB_SHOTS)) files.list(folder.trimEnd('/')).filter { it.removePrefix(folder) !in known }.forEach(files::delete) }
+        return old
+    }
+
+    /** Everything is written; of a profile with a password nothing stays in memory, the key neither. */
+    fun close(old: Session) = inOrder { old.close() }
+
+    /** Writes the list at once; couldn't — throws [IOException] and nothing has changed. */
+    @Synchronized
+    fun changeProfiles(update: (Profiles) -> Profiles) {
+        val new = update(profiles)
+        if (new == profiles) return
+        profilesStore.write(new.toJson())
+        profiles = new
+    }
+
+    /** What is left of a deleted profile. */
+    fun deleteFolder(id: String) {
+        require(id != ProfileInfo.DEFAULT_ID && profiles.of(id) == null) { "The profile is in use" }
+        filesOf(id).root.deleteRecursively()
     }
 
     fun change(update: (Settings) -> Settings) {
@@ -111,13 +149,13 @@ object AppData {
         val new = update(tabs)
         if (new == tabs) return
         tabs = new
-        tabsSave.put(new::toJson)
+        open.tabsSave.put(new::toJson)
     }
 
     /** A tab is closed for good. */
     fun deleteTabFiles(id: String) {
-        tabStates.remove(id)
-        val files = filesOf(profile.id)
+        open.tabStates.remove(id)
+        val files = open.files
         writer.execute {
             files.delete(TAB_STATES + id)
             files.delete(TAB_SHOTS + id)
@@ -127,30 +165,30 @@ object AppData {
     /** The picture of a tab's page, WebP. */
     fun saveTabShot(id: String, picture: ByteArray) {
         if (tabs.items.none { it.id == id }) return
-        val files = filesOf(profile.id)
+        val files = open.files
         writer.execute { files.write(TAB_SHOTS + id, picture) }
     }
 
-    fun tabShot(id: String): ByteArray? = filesOf(profile.id).read(TAB_SHOTS + id)
+    fun tabShot(id: String): ByteArray? = files.read(TAB_SHOTS + id)
 
     fun changeHome(update: (List<HomeButton>) -> List<HomeButton>) {
         val new = update(home)
         if (new == home) return
         home = new
-        homeSave.put { Home.toJson(new) }
+        open.homeSave.put { Home.toJson(new) }
     }
 
     fun changeHistory(update: (List<HistoryEntry>) -> List<HistoryEntry>) {
         val new = update(history)
         if (new === history) return
         history = new
-        historySave.put { History.toJson(new) }
+        open.historySave.put { History.toJson(new) }
     }
 
     /** The user deleted it: this doesn't wait for the usual delay. */
     fun deleteHistory(update: (List<HistoryEntry>) -> List<HistoryEntry>) {
         changeHistory(update)
-        val save = historySave
+        val save = open.historySave
         writer.execute(save::flush)
     }
 
@@ -158,42 +196,51 @@ object AppData {
         val new = update(bookmarks)
         if (new === bookmarks) return
         bookmarks = new
-        bookmarksSave.put(new::toJson)
+        open.bookmarksSave.put(new::toJson)
     }
 
     fun changeSiteAnswers(update: (SiteAnswers) -> SiteAnswers) {
         val new = update(siteAnswers)
         if (new == siteAnswers) return
         siteAnswers = new
-        siteAnswersSave.put(new::toJson)
+        open.answersSave.put(new::toJson)
     }
 
     fun changeDownloads(update: (List<Download>) -> List<Download>) {
         val new = update(downloads)
         if (new == downloads) return
         downloads = new
-        downloadsSave.put { Download.listToJson(new) }
+        open.downloadsSave.put { Download.listToJson(new) }
+    }
+
+    /** The same for any profile without a password: a file started in it may still be on its way. */
+    fun changeDownloadsOf(profileId: String, update: (List<Download>) -> List<Download>) {
+        if (profileId == open.id) return changeDownloads(update)
+        writer.execute {
+            if (profiles.of(profileId)?.hasPassword != false) return@execute
+            try {
+                val store = JsonStore(filesOf(profileId), Download.FILE)
+                store.write(Download.listToJson(update(Download.listFromJson(store.read()))))
+            } catch (e: IOException) {
+                ErrorReports.report(e, unhandled = false)
+            }
+        }
     }
 
     /** The WebView's own "back" list of a tab: lets an unloaded tab come back as it was. */
     fun saveTabState(id: String, state: ByteArray) {
         if (tabs.items.none { it.id == id }) return
-        tabStates[id] = state
-        val files = filesOf(profile.id)
-        writer.execute { if (tabStates[id] === state) files.write(TAB_STATES + id, state) }
+        val session = open
+        session.tabStates[id] = state
+        writer.execute { if (session.tabStates[id] === state) session.files.write(TAB_STATES + id, state) }
     }
 
-    fun tabState(id: String): ByteArray? = tabStates[id] ?: filesOf(profile.id).read(TAB_STATES + id)
+    fun tabState(id: String): ByteArray? = open.tabStates[id] ?: files.read(TAB_STATES + id)
 
     /** The app goes to the background and may be killed there: write what waits. */
     fun flush() {
-        for (save in listOf(tabsSave, historySave, bookmarksSave, homeSave, siteAnswersSave, downloadsSave)) {
-            try {
-                save.flush()
-            } catch (e: IOException) {
-                ErrorReports.report(e, unhandled = false)
-            }
-        }
+        inOrder { open.flush() }
+        VaultFiles.retryUnsaved()
     }
 
     private const val TAB_STATES = "tab-state/"

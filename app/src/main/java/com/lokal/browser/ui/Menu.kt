@@ -35,8 +35,9 @@ import androidx.compose.ui.zIndex
 /** One line of a menu; [divider] draws the line above it. */
 class MenuAction(val icon: ImageVector, val label: String, val divider: Boolean = false, val onClick: () -> Unit)
 
-/** A bottom menu: what it's for, then its actions; [extra] — a line of another kind under them, [onClosed] — nothing was chosen. */
-class MenuSpec(val title: String, val subtitle: String?, val actions: List<MenuAction>, val onClosed: () -> Unit = {}, val extra: (@Composable () -> Unit)? = null) {
+/** A bottom menu: what it's for, then its actions; [extra] — a line of another kind under them, [top] — rows of another kind above
+ * them (what is chosen there goes through its argument), [onClosed] — nothing was chosen. */
+class MenuSpec(val title: String, val subtitle: String?, val actions: List<MenuAction>, val onClosed: () -> Unit = {}, val extra: (@Composable () -> Unit)? = null, val top: (@Composable ((() -> Unit) -> Unit) -> Unit)? = null) {
     internal var chosen = false
 }
 
@@ -72,6 +73,13 @@ fun ContextSheet(menu: MenuSpec, sheet: Modifier = Modifier) {
             }
             // On a turned phone all of it doesn't fit.
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+                fun choose(action: () -> Unit) {
+                    if (Ui.menu !== menu) return
+                    menu.chosen = true
+                    Ui.menu = null
+                    action()
+                }
+                menu.top?.invoke(::choose)
                 for (a in menu.actions) {
                     if (a.divider) {
                         Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).height(1.dp).background(Color.White.copy(alpha = 0.15f)))
@@ -79,7 +87,7 @@ fun ContextSheet(menu: MenuSpec, sheet: Modifier = Modifier) {
                     Row(
                         Modifier
                             .fillMaxWidth()
-                            .clickable(enabled = Ui.menu === menu) { menu.chosen = true; Ui.menu = null; a.onClick() }
+                            .clickable(enabled = Ui.menu === menu) { choose(a.onClick) }
                             .padding(horizontal = 20.dp, vertical = 14.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {

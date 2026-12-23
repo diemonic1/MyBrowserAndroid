@@ -55,6 +55,9 @@
             android:exported="false"
             android:foregroundServiceType="dataSync" />
 
+        <!-- Closes a profile with a password after 5 minutes in the background. -->
+        <receiver android:name=".profiles.ProfileManager$LockAlarm" android:exported="false" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.files"

@@ -19,7 +19,6 @@ import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.lokal.browser.MainActivity
 import com.lokal.browser.R
-import com.lokal.browser.data.AppData
 import com.lokal.browser.data.Download
 
 /** Keeps downloads going with the app in the background (VideoPlayer_Android data/DownloadService.kt): one notification for all of them. */
@@ -31,7 +30,7 @@ class DownloadService : Service() {
     private var before = emptySet<String>()
     private val tick = object : Runnable {
         override fun run() {
-            if (AppData.downloads.none { it.active }) return finish()
+            if (Downloads.recent.none { it.active }) return finish()
             manager.notify(PROGRESS, progress())
             main.postDelayed(this, 1000)
         }
@@ -51,7 +50,7 @@ class DownloadService : Service() {
             // Not allowed from the background: files go on while the app is alive.
         }
         if (wake == null) {
-            before = AppData.downloads.filter { !it.active }.map { it.id }.toSet()
+            before = Downloads.recent.filter { !it.active }.map { it.id }.toSet()
             wake = getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "MyBrowser:downloads").apply { acquire() }
             @Suppress("DEPRECATION")
             wifi = applicationContext.getSystemService(WifiManager::class.java).createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "MyBrowser:downloads").apply { acquire() }
@@ -62,7 +61,7 @@ class DownloadService : Service() {
     }
 
     private fun finish() {
-        val over = AppData.downloads.filter { !it.active && it.id !in before && it.state != Download.State.Cancelled }
+        val over = Downloads.recent.filter { !it.active && it.id !in before && it.state != Download.State.Cancelled }
         stopForeground(STOP_FOREGROUND_REMOVE)
         if (over.isNotEmpty()) manager.notify(RESULT, result(over))
         isRunning = false
@@ -90,14 +89,14 @@ class DownloadService : Service() {
         .setContentTitle(title).setContentText(text).setContentIntent(openList()).setSilent(true)
 
     private fun progress(): Notification {
-        val active = AppData.downloads.filter { it.active }
+        val active = Downloads.recent.filter { it.active }
         val known = active.mapNotNull { Downloads.progress[it.id] }
         val percent = overallPercent(known, active.size - known.size)
         val text = if (known.isEmpty()) "Подключение…" else progressText(
             Downloads.Progress(known.sumOf { it.got }, if (percent == null) null else known.sumOf { it.size ?: 0 }, known.sumOf { it.speed }),
         )
         val cancel = PendingIntent.getService(this, 1, Intent(this, DownloadService::class.java).setAction(CANCEL), PendingIntent.FLAG_IMMUTABLE)
-        return base(active.singleOrNull()?.name ?: "Скачиваются файлы: ${active.size}", text)
+        return base(active.singleOrNull()?.let { if (Downloads.nameless(it.id)) "Скачивается файл" else it.name } ?: "Скачиваются файлы: ${active.size}", text)
             .setProgress(100, percent ?: 0, percent == null).setOngoing(true).setOnlyAlertOnce(true)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .addAction(0, if (active.size > 1) "Отменить все" else "Отменить", cancel).build()
@@ -110,7 +109,7 @@ class DownloadService : Service() {
             over.size == 1 -> "Файл не скачался"
             else -> "Не скачались: $failed из ${over.size}"
         }
-        return base(title, over.joinToString(", ") { it.name }).setAutoCancel(true).build()
+        return base(title, over.filterNot { Downloads.nameless(it.id) }.joinToString(", ") { it.name }).setAutoCancel(true).build()
     }
 
     companion object {

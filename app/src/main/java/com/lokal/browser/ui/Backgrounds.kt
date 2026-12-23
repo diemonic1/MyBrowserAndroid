@@ -49,7 +49,7 @@ object Backgrounds {
         scope.launch {
             try {
                 val (name, picture) = withContext(Dispatchers.IO) {
-                    val bitmap = decode(uri)
+                    val bitmap = decodePicture(uri, BrowserApp.instance.resources.displayMetrics.let { max(it.widthPixels, it.heightPixels) })
                     // Another name every time: the old picture stays whole until the settings are written.
                     val name = "$PREFIX${System.currentTimeMillis()}.webp"
                     AppData.common.write(name, webp(bitmap))
@@ -76,27 +76,6 @@ object Backgrounds {
         withContext(Dispatchers.IO) {
             for (file in AppData.common.list("")) if (file.startsWith(PREFIX) && file != name) AppData.common.delete(file)
         }
-    }
-
-    /** No bigger than the screen needs. */
-    private fun decode(uri: Uri): Bitmap {
-        val screen = BrowserApp.instance.resources.displayMetrics.let { max(it.widthPixels, it.heightPixels) }
-        val resolver = BrowserApp.instance.contentResolver
-        if (Build.VERSION.SDK_INT >= 28) {
-            return ImageDecoder.decodeBitmap(ImageDecoder.createSource(resolver, uri)) { decoder, info, _ ->
-                decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-                val k = screen.toFloat() / minOf(info.size.width, info.size.height).coerceAtLeast(1)
-                if (k < 1) decoder.setTargetSize((info.size.width * k).toInt().coerceAtLeast(1), (info.size.height * k).toInt().coerceAtLeast(1))
-            }
-        }
-        val bytes = resolver.openInputStream(uri)?.use { it.readBytes() } ?: throw IOException("No picture")
-        val size = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, size)
-        val options = BitmapFactory.Options().apply {
-            inSampleSize = 1
-            while (minOf(size.outWidth, size.outHeight) / (inSampleSize * 2) >= screen) inSampleSize *= 2
-        }
-        return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options) ?: throw IOException("Not a picture")
     }
 
     private fun webp(bitmap: Bitmap): ByteArray {
@@ -139,4 +118,24 @@ object Blur {
         }
         for (i in 0 until n) p[start + i * step] = out[i]
     }
+}
+
+/** A picture of the user's, no bigger than needed: its shorter side is about [side]. */
+internal fun decodePicture(uri: Uri, side: Int): Bitmap {
+    val resolver = BrowserApp.instance.contentResolver
+    if (Build.VERSION.SDK_INT >= 28) {
+        return ImageDecoder.decodeBitmap(ImageDecoder.createSource(resolver, uri)) { decoder, info, _ ->
+            decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+            val k = side.toFloat() / minOf(info.size.width, info.size.height).coerceAtLeast(1)
+            if (k < 1) decoder.setTargetSize((info.size.width * k).toInt().coerceAtLeast(1), (info.size.height * k).toInt().coerceAtLeast(1))
+        }
+    }
+    val bytes = resolver.openInputStream(uri)?.use { it.readBytes() } ?: throw IOException("No picture")
+    val size = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, size)
+    val options = BitmapFactory.Options().apply {
+        inSampleSize = 1
+        while (minOf(size.outWidth, size.outHeight) / (inSampleSize * 2) >= side) inSampleSize *= 2
+    }
+    return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options) ?: throw IOException("Not a picture")
 }

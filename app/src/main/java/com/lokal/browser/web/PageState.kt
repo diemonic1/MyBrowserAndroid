@@ -51,4 +51,5 @@ object Certificates {
     fun key(error: SslError): String = hostOf(error.url) + "|" + error.certificate + "|" + error.primaryError
     fun allow(key: String) { allowed += key }
     fun isAllowed(key: String) = key in allowed
+    fun reset() = allowed.clear()
 }

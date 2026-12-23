@@ -10,6 +10,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,7 +23,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -67,7 +70,11 @@ fun BottomPanel(address: String?, leftIcon: ImageVector, leftLabel: String, onLe
             IconBtn(Lucide.Mic, { openVoiceSearch() }, Modifier.label("Голосовой ввод"), tint = FieldIcon)
         }
         Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.SpaceAround, verticalAlignment = Alignment.CenterVertically) {
-            IconBtn(Lucide.User, ::notReady, Modifier.label("Профиль"), tint = Lk.white, size = 25.dp)
+            val touch = remember { MutableInteractionSource() }
+            Box(
+                Modifier.size(44.dp).clip(CircleShape).clickable(touch, ripple(), onClick = ::openProfiles).label("Профиль: ${AppData.profile.name}"),
+                contentAlignment = Alignment.Center,
+            ) { ProfileBadge(AppData.profile, 27.dp, Modifier.pressScale(touch)) }
             IconBtn(Lucide.SquarePlus, { Ui.open(Screen.Home) }, Modifier.label("Новая вкладка"), tint = Lk.white, size = 25.dp)
             TabCount(AppData.tabs.items.size)
             IconBtn(Lucide.Menu, ::openMainMenu, Modifier.label("Меню"), tint = Lk.white, size = 25.dp)

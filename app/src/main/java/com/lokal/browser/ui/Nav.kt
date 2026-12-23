@@ -54,8 +54,23 @@ object Ui {
     /** A folder with bookmarks in it that is about to be deleted. */
     var deleting by mutableStateOf<Bookmark?>(null)
 
+    /** A window about a profile. */
+    var profile by mutableStateOf<ProfileQuestion?>(null)
+
     /** The address field being typed in; the value — the text to start with. Null — closed. */
     var editing by mutableStateOf<String?>(null)
+
+    /** Closes everything that lies over the screens. */
+    fun closeWindows() {
+        menu = null
+        editing = null
+        button = null
+        bookmark = null
+        moving = null
+        deleting = null
+        (profile as? ProfileQuestion.NewPassword)?.key?.fill(0)
+        profile = null
+    }
 
     fun open(screen: Screen) { nav = nav.open(screen) }
     fun back() { nav.back()?.let { nav = it } }

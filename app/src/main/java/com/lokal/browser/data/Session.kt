@@ -1,0 +1,63 @@
+package com.lokal.browser.data
+
+import com.lokal.browser.errors.ErrorReports
+import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.ScheduledExecutorService
+
+/**
+ * An open profile: its files, what was read from them and what waits to be written. Reading takes a while, so it is made off
+ * the main thread and then shown by [AppData.show].
+ */
+class Session internal constructor(
+    val id: String, val files: ProfileFiles, writer: ScheduledExecutorService,
+    /** Only of a profile with a password (the sync reads others' files with it); wiped by [close]. */
+    val privateKey: ByteArray? = null,
+) {
+    private val tabsStore = JsonStore(files, Tabs.FILE)
+    private val historyStore = JsonStore(files, History.FILE)
+    private val bookmarksStore = JsonStore(files, Bookmarks.FILE)
+    private val homeStore = JsonStore(files, Home.FILE)
+    private val answersStore = JsonStore(files, SiteAnswers.FILE)
+    private val downloadsStore = JsonStore(files, Download.FILE)
+
+    // As they were when the profile was opened; let go once they are shown.
+    internal var start: Start? = Start(
+        Tabs.fromJson(tabsStore.read()), History.fromJson(historyStore.read()), Bookmarks.fromJson(bookmarksStore.read()),
+        Home.fromJson(homeStore.read()), SiteAnswers.fromJson(answersStore.read()), Download.listFromJson(downloadsStore.read()),
+    )
+
+    internal class Start(
+        val tabs: Tabs, val history: List<HistoryEntry>, val bookmarks: Bookmarks, val home: List<HomeButton>,
+        val answers: SiteAnswers, val downloads: List<Download>,
+    )
+
+    internal val tabsSave = DelayedSave(tabsStore, 1_000, writer)
+    internal val historySave = DelayedSave(historyStore, 10_000, writer)
+    internal val bookmarksSave = DelayedSave(bookmarksStore, 500, writer)
+    internal val homeSave = DelayedSave(homeStore, 1_000, writer)
+    internal val answersSave = DelayedSave(answersStore, 100, writer)
+    internal val downloadsSave = DelayedSave(downloadsStore, 100, writer)
+
+    /** Those not yet written. */
+    internal val tabStates = ConcurrentHashMap<String, ByteArray>()
+
+    internal fun flush() {
+        for (write in listOf(tabsSave::flush, historySave::flush, bookmarksSave::flush, homeSave::flush, answersSave::flush, downloadsSave::flush, files::flush)) {
+            try {
+                write()
+            } catch (e: IOException) {
+                ErrorReports.report(e, unhandled = false)
+            }
+        }
+    }
+
+    /** Nothing can be written after this. */
+    internal fun close() {
+        flush()
+        files.close()
+        privateKey?.fill(0)
+        tabStates.clear()
+        start = null
+    }
+}

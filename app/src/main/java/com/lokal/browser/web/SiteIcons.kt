@@ -12,6 +12,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.IOException
@@ -38,6 +39,14 @@ object SiteIcons {
     private val asked = HashSet<String>()
     private val askedAddresses = Collections.synchronizedSet(HashSet<String>())
 
+    /** Another profile is open. */
+    fun reset() {
+        scope.coroutineContext.cancelChildren()
+        icons.clear()
+        asked.clear()
+        askedAddresses.clear()
+    }
+
     /** For the screen; null — none (yet). */
     fun of(url: String): ImageBitmap? = icons[hostOf(url)]
 
@@ -45,7 +54,7 @@ object SiteIcons {
     fun request(url: String, fetch: Boolean) {
         val host = hostOf(url)
         if (host.isEmpty() || !asked.add("$fetch $host")) return
-        val files = AppData.filesOf(AppData.profile.id)
+        val files = AppData.files
         scope.launch {
             if (icons[host] == null) withContext(disk) { read(files, host) }?.let { icons[host] = it.asImageBitmap() }
             if (!fetch || icons[host] != null || LocalNetwork.isLocalName(host)) return@launch
@@ -61,7 +70,7 @@ object SiteIcons {
     fun fromPage(url: String, icon: Bitmap) {
         val host = hostOf(url)
         if (host.isEmpty() || icon.width < 8) return
-        val files = AppData.filesOf(AppData.profile.id)
+        val files = AppData.files
         // The engine may recycle its own.
         val copy = icon.copy(Bitmap.Config.ARGB_8888, false) ?: return
         scope.launch { keep(files, host, IconFetch.shrink(copy)) }
@@ -71,7 +80,7 @@ object SiteIcons {
     fun fromPage(url: String, address: String) {
         val host = hostOf(url)
         if (host.isEmpty() || !askedAddresses.add(address)) return
-        val files = AppData.filesOf(AppData.profile.id)
+        val files = AppData.files
         scope.launch {
             val old = icons[host] ?: withContext(disk) { read(files, host) }?.asImageBitmap()?.also { icons[host] = it }
             if (old != null && old.width >= ENOUGH) return@launch

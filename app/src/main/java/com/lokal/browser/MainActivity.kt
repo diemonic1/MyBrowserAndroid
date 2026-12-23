@@ -2,11 +2,15 @@ package com.lokal.browser
 
 import android.content.Intent
 import android.graphics.Color
+import android.os.Build
 import android.os.Bundle
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import com.lokal.browser.data.AppData
+import com.lokal.browser.profiles.ProfileManager
 import com.lokal.browser.ui.App
 import com.lokal.browser.ui.Screen
 import com.lokal.browser.ui.Ui
@@ -32,6 +36,8 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        // May come before onStart.
+        ProfileManager.lockIfTime()
         open(intent)
     }
 
@@ -43,23 +49,37 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        // First of all: a profile with a password may have been away for too long.
+        ProfileManager.onForeground()
         Browser.onStart()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Only for the list of recent apps (see onPause): screenshots are allowed.
+        if (Build.VERSION.SDK_INT < 33) window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
     }
 
     override fun onPause() {
         super.onPause()
         // The app may be killed later, and its window is gone by onStop.
         Browser.snapshot()
+        if (Build.VERSION.SDK_INT < 33 && AppData.profile.hasPassword) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
     }
 
     override fun onStop() {
         super.onStop()
         // The previous activity stops later than the new one starts: its word must not put out the new one's page.
-        if (Browser.isIn(this)) Browser.onStop()
+        if (Browser.isIn(this)) {
+            Browser.onStop()
+            ProfileManager.onBackground()
+        }
     }
 
     override fun onDestroy() {
         super.onDestroy()
+        // The app is closed, though its process may live on for a download.
+        if (isFinishing && Browser.isIn(this)) ProfileManager.lock()
         Browser.detach(this)
     }
 

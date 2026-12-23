@@ -38,9 +38,9 @@ class ModelsTest {
 
     @Test fun circleIsBrokenAtTheSmallestId() {
         val b = book(Bookmark("b", "", parent = "a"), Bookmark("a", "", parent = "b"), Bookmark("0", "", "u", "b"), Bookmark("s", "", parent = "s"))
-        assertEquals(listOf("a", "s"), ids(b.inFolder("")))
+        // "0" is looked at while the circle above it is still there: `ApplyBookmarks` of the PC puts it on the bar too.
+        assertEquals(listOf("0", "a", "s"), ids(b.inFolder("")))
         assertEquals("a", b.folderOf("b"))
-        assertEquals("b", b.folderOf("0"))
     }
 
     @Test fun historyIsNewestFirstAndLimited() {

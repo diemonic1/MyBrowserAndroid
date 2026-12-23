@@ -1,0 +1,574 @@
+package com.lokal.browser.sync
+
+import com.lokal.browser.data.FolderFiles
+import com.lokal.browser.data.ProfileCrypto
+import com.lokal.browser.data.ProfileFiles
+import com.lokal.browser.data.ProfileInfo
+import com.lokal.browser.profiles.ProfileVault
+import org.json.JSONObject
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.IOException
+import java.util.UUID
+import java.util.concurrent.CancellationException
+import java.util.concurrent.ConcurrentHashMap
+
+/**
+ * The sync itself, without a screen: PC Core/Sync/SyncEngine.cs, the protocol — SYNC.md. This device writes only to its own folder
+ * `devices/<id>` and keeps there a full copy of the shared data; others' folders are only read. So simultaneous writes don't collide, and
+ * nothing is ever deleted because a file is gone from the cloud.
+ *
+ * [folder] — without slashes at the ends. [dry] — only to count what would be sent: nothing on this device changes.
+ */
+class SyncEngine(
+    private val host: SyncHost, private val store: ObjectStore, private val key: ByteArray, folder: String,
+    private val device: String, private val deviceName: String, private val dry: Boolean = false,
+    private val now: () -> Long = System::currentTimeMillis, private val isCancelled: () -> Boolean = { false },
+) {
+    /** A file to be sent. [quiet] — it changes all the time (history, tabs) and may wait a little. */
+    private class Outgoing(val data: ByteArray, val publicKey: String?, val quiet: Boolean = false) {
+        /** Of the data before encryption: the cipher is different every time. */
+        val version: String by lazy { SyncCrypto.hash(data + publicKey.orEmpty().toByteArray()) }
+    }
+
+    private class Remote {
+        var etag: String? = null
+        var manifest = SyncManifest()
+        /** Group → the version of its index of pictures and the index. */
+        val blobs = HashMap<String, Pair<String, Map<String, BlobPlace>>>()
+    }
+
+    private class Document(val device: String, val version: String, val items: Map<String, SyncItem>)
+
+    /** What the engine remembers of a profile. */
+    private class Opened(val files: ProfileFiles, val main: SyncState, val history: SyncState) {
+        val written = HashMap<String, String>()
+        /** Path → size, time and hash: files are read again only when changed. */
+        val hashes = HashMap<String, Triple<Long, Long, String>>()
+    }
+
+    private val root = (if (folder.isEmpty()) "" else "$folder/") + "devices/"
+    private val remotes = sortedMapOf<String, Remote>()
+    private val packs = HashMap<String, ByteArray>()
+    private val opened = ConcurrentHashMap<String, Opened>()
+    /** Closed profiles already compared, and with which versions of others' files: not read again until something new appears. */
+    private val checked = ConcurrentHashMap<String, String>()
+    private val written = HashMap<String, String>()
+    private val newBlobs = HashMap<String, Map<String, BlobPlace>>()
+    private var published: Published? = null
+    /** Names in the device's folder when it was last listed; null — cleaned up. */
+    private var own: Set<String>? = null
+    private var listedAt: Long? = null
+    private var sentAt: Long? = null
+    @Volatile private var common: SyncState? = null
+
+    /** Profiles not synced now, and why (id → text for the user). */
+    val skipped: Map<String, String> get() = skippedNow
+    private val skippedNow = ConcurrentHashMap<String, String>()
+    /** Bytes sent since the engine was made. */
+    @Volatile var sentBytes = 0L
+        private set
+    /** Changes of the history and tabs are waiting: they are sent no more often than once in two minutes. */
+    @Volatile var waiting = false
+        private set
+    /** Names of the other devices. */
+    @Volatile var otherDevices: List<String> = emptyList()
+        private set
+
+    private fun path(device: String, name: String) = "$root$device/$name"
+    private fun check() { if (isCancelled()) throw CancellationException() }
+
+    /** Data of a closed profile might have changed: compare it next time. */
+    fun recheck(profileId: String) { checked.remove(profileId) }
+
+    /** The profile is closed: nothing of it stays in memory. Not during [run]. */
+    fun forget(profileId: String) { opened.remove(profileId); checked.remove(profileId) }
+
+    // ───────────────────────────── one pass ─────────────────────────────
+
+    /** Reads what is new on other devices, merges, applies it here, sends its own. [force] — the user asked: don't wait, look for new devices. */
+    @Synchronized
+    fun run(force: Boolean = false) {
+        loadPublished()
+        readManifests(force)
+        val output = LinkedHashMap<String, Outgoing>()
+        try {
+            syncCommon(output)
+            for (p in host.profiles()) {
+                check()
+                syncProfile(p, output)
+            }
+            publish(output, force)
+            cleanUp()
+        } finally {
+            packs.clear()
+        }
+    }
+
+    private fun newPublished() = Published(SyncCrypto.hash("published".toByteArray() + key))
+
+    private fun loadPublished(): Published = published ?: run {
+        val fresh = newPublished()
+        val saved = readState(host.stateFiles, PUBLISHED, written)?.let { parsed(it, Published::fromJson) }
+        (if (saved?.key == fresh.key) saved else fresh).also { published = it }
+    }
+
+    private fun readManifests(force: Boolean) {
+        val published = published!!
+        if (force || listedAt.let { it == null || now() - it !in 0..LIST_EVERY }) {
+            val all = store.list(root)
+            val here = path(device, "")
+            val names = all.filter { it.startsWith(here) }.mapTo(HashSet()) { it.removePrefix(here) }
+            own = names
+            // Our files are gone (the cloud was cleared, another bucket): everything is sent again. Nothing is deleted here.
+            if (MANIFEST !in names && published.files.isNotEmpty() && !published.unfinished) this.published = newPublished()
+            else forgetLost(published, names)
+            val found = all.filter { it.endsWith("/$MANIFEST") }.map { it.removePrefix(root).removeSuffix("/$MANIFEST") }.filter { it != device && '/' !in it }.toSet()
+            remotes.keys.retainAll(found)
+            for (id in found) remotes.getOrPut(id) { Remote() }
+            listedAt = now()
+        }
+        for ((id, remote) in remotes) {
+            check()
+            val name = path(id, MANIFEST)
+            val r = store.get(name, remote.etag)
+            val data = r.data ?: continue
+            val manifest = parsed(String(SyncCrypto.open(key, name, data)), SyncManifest::fromJson) ?: throw broken(name)
+            if (manifest.format > SyncManifest.FORMAT)
+                throw SyncException("На устройстве «${manifest.name}» более новая версия синхронизации. Обновите MyBrowser на телефоне.")
+            remote.manifest = manifest
+            remote.etag = r.etag
+        }
+        otherDevices = remotes.values.map { it.manifest.name }
+    }
+
+    /** Some of our files disappeared, though the manifest is there: those are sent again. */
+    private fun forgetLost(published: Published, names: Set<String>) {
+        val files = published.files.keys.retainAll(names)
+        val blobs = published.blobs.values.removeAll { index -> index.values.any { it.pack.isNotEmpty() && it.pack !in names } }
+        if (files || blobs) published.unfinished = true
+    }
+
+    private fun broken(name: String) = SyncException("Файл в облаке испорчен: $name")
+
+    private fun <T> parsed(text: String, read: (String) -> T): T? = try { read(text) } catch (_: JsonError) { null }
+
+    // ───────────────────────────── files ─────────────────────────────
+
+    /** What is read is also what is written: a restart alone writes nothing. */
+    private fun readState(files: ProfileFiles, name: String, written: MutableMap<String, String>): String? {
+        val data = files.read(name) ?: return null
+        written[name] = SyncCrypto.hash(data)
+        return String(data)
+    }
+
+    /** A pass goes every minute: only what has changed gets to the disk. [before] — what has to be there earlier. */
+    private fun writeState(files: ProfileFiles, name: String, text: String, written: MutableMap<String, String>, before: () -> Unit = {}) {
+        if (dry) return
+        val data = text.toByteArray()
+        val hash = SyncCrypto.hash(data)
+        if (written[name] == hash) return
+        before()
+        files.write(name, data)
+        written[name] = hash
+    }
+
+    /** A file of another device; null — there is none, or it is closed with a key of a profile that isn't at hand. */
+    private fun readRemote(device: String, name: String, privateKey: ByteArray?): ByteArray? {
+        check()
+        val path = path(device, name)
+        val data = SyncCrypto.open(key, path, store.get(path).data ?: return null)
+        // The first byte: whether the key of the profile closes it too.
+        return when {
+            data.isEmpty() -> null
+            data[0].toInt() == 0 -> data.copyOfRange(1, data.size)
+            privateKey == null -> null
+            else -> try { ProfileVault.open(data.copyOfRange(1, data.size), privateKey) } catch (_: IOException) { null }
+        }
+    }
+
+    private fun seal(name: String, file: Outgoing): ByteArray {
+        val content = if (file.publicKey == null) byteArrayOf(0) + file.data else byteArrayOf(1) + ProfileVault.seal(file.data, file.publicKey)
+        return SyncCrypto.seal(key, name, content)
+    }
+
+    /** Versions of the section on other devices not merged here yet. */
+    private fun newDocuments(name: String, state: SyncState, privateKey: ByteArray?): List<Document> = remotes.mapNotNull { (id, remote) ->
+        val version = remote.manifest.files[name]?.takeIf { it != state.seen[id] } ?: return@mapNotNull null
+        val data = readRemote(id, name, privateKey) ?: return@mapNotNull null
+        Document(id, version, parsed(String(data), SyncItem::readShared) ?: throw broken(path(id, name)))
+    }
+
+    private fun mergeAll(state: SyncState, documents: List<Document>) {
+        for (d in documents) {
+            state.merge(d.items, now())
+            state.seen[d.device] = d.version
+        }
+    }
+
+    /** What waits to be applied, without what waits only because this phone doesn't know it. */
+    private fun wanted(state: SyncState): Map<String, String?> = state.items.filter { (key, it) -> it.pending && canApply(key) }.mapValues { it.value.shared }
+
+    private fun canApply(key: String): Boolean = host.supports(key) && (!key.startsWith("f/") || isKnownFile(key.drop(2)))
+
+    // ───────────────────────────── common ─────────────────────────────
+
+    /** Shared data as this device knows them. */
+    fun commonValue(itemKey: String): String? = common?.let { synchronized(it) { it.items[itemKey]?.shared } }
+
+    /** Deleted on another device, but still alive here: `deletedElsewhere("profile/")` — profiles to ask the user about. */
+    fun deletedElsewhere(prefix: String): List<String> =
+        common?.let { c -> synchronized(c) { c.items.filter { (key, it) -> it.deleted && it.hasLocal && key.startsWith(prefix) }.keys.toList() } }.orEmpty()
+
+    /** To keep what was deleted on another device: the record is alive again, for everyone. */
+    fun restore(itemKey: String) {
+        val c = common ?: return
+        synchronized(c) { c.items[itemKey]?.let { if (it.deleted && it.local != null) it.change(it.local, now(), device) } }
+    }
+
+    private fun syncCommon(output: MutableMap<String, Outgoing>) {
+        val state = common ?: (readState(host.stateFiles, COMMON, written)?.let { parsed(it, SyncState::fromJson) } ?: SyncState(isNew = true)).also { common = it }
+        val documents = newDocuments("c", state, null)
+        val blobs = HashMap<String, () -> ByteArray?>()
+        val local = host.captureCommon(blobs)
+        val pending = synchronized(state) {
+            state.diff(local, now(), device, state.isNew && documents.isNotEmpty(), PhoneRecords::keepUnknown)
+            mergeAll(state, documents)
+            wanted(state)
+        }
+        if (pending.isNotEmpty() && !dry) {
+            val done = host.applyCommon(pending) { blob("c", it, null) }
+            val after = host.captureCommon(blobs)
+            synchronized(state) {
+                for (key in done) state.items[key]?.let {
+                    if (it.pending && JsonText.same(it.shared, pending[key])) {
+                        it.showHere(after[key])
+                        it.pending = false
+                    }
+                }
+            }
+        }
+        val (text, document) = synchronized(state) {
+            state.isNew = false
+            state.toJson() to state.document()
+        }
+        writeState(host.stateFiles, COMMON, text, written, host::flush)
+        output["c"] = Outgoing(document.toByteArray(), null)
+        pack("c", state, null, blobs, null, output)
+    }
+
+    // ───────────────────────────── a profile ─────────────────────────────
+
+    private fun syncProfile(p: ProfileInfo, output: MutableMap<String, Outgoing>) {
+        // Files in the cloud are closed with the key from the shared data; the profile here might not have caught up.
+        val crypto = commonValue("pcrypto/${p.id}")?.let { ProfileCrypto.fromJson(JSONObject(it)) }
+        if (crypto != null && p.crypto?.publicKey != crypto.publicKey) {
+            skippedNow[p.id] = "Профилю «${p.name}» задали пароль на другом устройстве. Задайте этот же пароль здесь — и он снова будет синхронизироваться."
+            return
+        }
+        skippedNow.remove(p.id)
+        val privateKey = host.privateKey(p.id)
+        try {
+            val tabs = host.tabs(p)
+            val versions = crypto?.publicKey.orEmpty() + remotes.entries.joinToString("|") { (id, r) -> "$id ${r.manifest.files["p-${p.id}"]} ${r.manifest.files["h-${p.id}"]}" }
+            if (tabs == null && checked[p.id] == versions && "p-${p.id}" in published!!.files) return
+            val files = host.read(p)?.files ?: return
+            val known = opened[p.id]?.takeIf { it.files === files } ?: open(files).also { if (tabs != null) opened[p.id] = it }
+            if (tabs == null) opened.remove(p.id)
+
+            val blobs = HashMap<String, () -> ByteArray?>()
+            // Both, even if the first one waits for an answer.
+            val main = syncPart(p, known, history = false, blobs, privateKey)
+            val history = syncPart(p, known, history = true, blobs, privateKey)
+            if (!main || !history) return
+            // Pictures that haven't come yet: such a profile is compared again.
+            if (tabs == null && wanted(known.main).isEmpty()) checked[p.id] = versions
+
+            val publicKey = crypto?.publicKey
+            output["p-${p.id}"] = Outgoing(known.main.document().toByteArray(), publicKey)
+            output["h-${p.id}"] = Outgoing(known.history.document().toByteArray(), publicKey, quiet = true)
+            if (tabs != null) {
+                val shown = tabs.filter { it.url.startsWith("http://", true) || it.url.startsWith("https://", true) }
+                output["t-${p.id}"] = Outgoing(shown.joinToString(",", "[", "]") { JsonText.of("Url" to JsonText.quote(it.url), "Title" to JsonText.quote(it.title)) }.toByteArray(), publicKey, quiet = true)
+            }
+            pack(p.id, known.main, publicKey, blobs, privateKey, output)
+        } finally {
+            privateKey?.fill(0)
+        }
+    }
+
+    private fun open(files: ProfileFiles): Opened {
+        val hashes = HashMap<String, String>()
+        fun load(name: String) = readState(files, name, hashes)?.let { parsed(it, SyncState::fromJson) } ?: SyncState(isNew = true)
+        return Opened(files, load(MAIN), load(HISTORY)).also { it.written += hashes }
+    }
+
+    /** Compares a part of a profile. false — not this time: the user has to answer, or the profile has been closed. */
+    private fun syncPart(p: ProfileInfo, known: Opened, history: Boolean, blobs: MutableMap<String, () -> ByteArray?>, privateKey: ByteArray?): Boolean {
+        val state = if (history) known.history else known.main
+        val documents = newDocuments((if (history) "h-" else "p-") + p.id, state, privateKey)
+        val join = state.isNew && documents.isNotEmpty()
+        // Read only now: the network might have taken long.
+        var data = host.read(p)?.takeIf { it.files === known.files } ?: return false
+        if (join && !history) {
+            // The same bookmarks are already in the cloud: their ids are taken, or everything would double.
+            val union = SyncState()
+            for (d in documents) union.merge(d.items, now())
+            data = if (dry) data.adoptIds(union.items) else change(p, known.files, history = false) { it.adoptIds(union.items) }?.second ?: return false
+        }
+        val local = (if (history) data.captureHistory() else data.capture()).toMutableMap()
+        if (history) dropPushedOut(state, local)
+        else {
+            captureFiles(known, local, blobs)
+            if (!mayDelete(p, state, local)) return false
+        }
+        state.diff(local, now(), device, join, PhoneRecords::keepUnknown)
+        mergeAll(state, documents)
+        if (history) trim(state)
+
+        if (!dry) {
+            val (files, records) = wanted(state).entries.partition { it.key.startsWith("f/") }
+            if (records.isNotEmpty()) {
+                val changes = records.associate { it.key to it.value }
+                // The user might have changed something while the network was busy: applied to what is there now.
+                val (old, new) = change(p, known.files, history) { if (history) it.applyHistory(changes) else it.apply(changes) } ?: return false
+                val before = if (history) old.captureHistory() else old.capture()
+                val after = if (history) new.captureHistory() else new.capture()
+                for ((key, it) in state.items) when {
+                    key.startsWith("f/") -> {}
+                    key in changes -> { it.showHere(after[key]); it.pending = false }
+                    // Orders and folders that have changed on the way.
+                    before[key] != after[key] -> it.showHere(after[key])
+                }
+            }
+            applyFiles(p, known, state, files, privateKey)
+        }
+        state.isNew = false
+        // First the data, then the state. A crash in between — the records are applied once more, no harm; the other way round old data would look like a new edit.
+        writeState(known.files, if (history) HISTORY else MAIN, state.toJson(), known.written, host::flush)
+        return true
+    }
+
+    /** Changes the profile's data; the work is done here, the host only swaps them. Returns the data before and after, or null — unavailable. */
+    private fun change(p: ProfileInfo, files: ProfileFiles, history: Boolean, action: (ProfileRecords) -> ProfileRecords): Pair<ProfileRecords, ProfileRecords>? {
+        repeat(COMMIT_TRIES) {
+            check()
+            val old = host.read(p)?.takeIf { it.files === files } ?: return null
+            val new = action(old)
+            if (new === old || host.commit(p, old, new, history)) return old to new
+        }
+        return null
+    }
+
+    /** More than half is gone at once: deleted, or a broken file? It isn't spread over the devices silently. */
+    private fun mayDelete(p: ProfileInfo, state: SyncState, local: Map<String, String>): Boolean {
+        fun counts(key: String) = key.startsWith("bm/") || key.startsWith("site/")
+        val missing = state.missing(local)
+        val gone = missing.count(::counts)
+        val had = state.items.count { counts(it.key) && it.value.expected != null }
+        if (dry || gone < MASS || gone * 2 < had) return true
+        if (host.confirmMassDelete(p, gone) ?: return false) return true
+        for (key in missing) state.items.getValue(key).let { it.hasLocal = true; it.local = null; it.pending = true }
+        return true
+    }
+
+    /** The history is limited: old entries pushed out by new ones aren't deleted, just not kept any more. */
+    private fun dropPushedOut(state: SyncState, local: Map<String, String>) {
+        if (local.size < HISTORY_MAX) return
+        val missing = state.missing(local).ifEmpty { return }
+        val oldest = local.values.minOf(PhoneRecords::historyTime)
+        for (key in missing) if (PhoneRecords.historyTime(state.items.getValue(key).value) <= oldest) state.items.remove(key)
+    }
+
+    private fun trim(state: SyncState) {
+        val live = state.items.filter { !it.value.deleted }
+        if (live.size <= HISTORY_MAX) return
+        for ((key, _) in live.map { it.key to PhoneRecords.historyTime(it.value.value) }.sortedWith(compareByDescending<Pair<String, Long>> { it.second }.thenBy { it.first }).drop(HISTORY_MAX))
+            state.items.remove(key)
+    }
+
+    // ───────────────────────────── icons and other files ─────────────────────────────
+
+    private fun captureFiles(known: Opened, map: MutableMap<String, String>, blobs: MutableMap<String, () -> ByteArray?>) {
+        val files = known.files
+        for (path in FILE_DIRS.flatMap(files::list)) {
+            if (!isKnownFile(path) || !host.supports("f/$path")) continue
+            val stamp = (files as? FolderFiles)?.let { File(it.root, path) }?.let { it.length() to it.lastModified() }
+            val same = known.hashes[path]?.takeIf { it.first == stamp?.first && it.second == stamp.second }
+            val hash = same?.third ?: SyncCrypto.hash(files.read(path) ?: continue).also { if (stamp != null) known.hashes[path] = Triple(stamp.first, stamp.second, it) }
+            map["f/$path"] = "\"b:$hash\""
+            blobs[hash] = { files.read(path) }
+        }
+    }
+
+    private fun applyFiles(p: ProfileInfo, known: Opened, state: SyncState, pending: List<Map.Entry<String, String?>>, privateKey: ByteArray?) {
+        val done = ArrayList<String>()
+        for ((key, value) in pending) {
+            val path = key.drop(2)
+            if (value == null) known.files.delete(path)
+            else known.files.write(path, hashOf(value)?.let { blob(p.id, it, privateKey) } ?: continue) // the next time
+            state.items.getValue(key).let { it.showHere(value); it.pending = false }
+            done += path
+        }
+        if (done.isNotEmpty()) host.filesChanged(p, done)
+    }
+
+    /** A file by its hash, from the packs of other devices. */
+    private fun blob(group: String, hash: String, privateKey: ByteArray?): ByteArray? {
+        for ((id, remote) in remotes) {
+            val name = "b-$group"
+            val version = remote.manifest.files[name] ?: continue
+            var index = remote.blobs[group]
+            if (index?.first != version) {
+                val data = readRemote(id, name, privateKey) ?: continue
+                index = version to (parsed(String(data), BlobPlace::read) ?: continue)
+                remote.blobs[group] = index
+            }
+            val place = index!!.second[hash]?.takeIf { it.pack.startsWith("k-") } ?: continue
+            val path = path(id, place.pack)
+            val pack = packs[path] ?: (readRemote(id, place.pack, privateKey) ?: continue).also {
+                if (packs.values.sumOf { x -> x.size.toLong() } > PACKS_IN_MEMORY) packs.clear()
+                packs[path] = it
+            }
+            if (place.offset < 0 || place.length < 0 || place.offset.toLong() + place.length > pack.size) continue
+            val found = pack.copyOfRange(place.offset, place.offset + place.length)
+            if (SyncCrypto.hash(found) == hash) return found
+        }
+        return null
+    }
+
+    /** Puts together packs of the pictures that aren't in our folder yet: also of those got from others, whose devices may disappear. */
+    private fun pack(group: String, state: SyncState, publicKey: String?, blobs: Map<String, () -> ByteArray?>, privateKey: ByteArray?, output: MutableMap<String, Outgoing>) {
+        val index = LinkedHashMap(published!!.blobs[group].orEmpty())
+        // The profile got a password or lost it: its pictures are closed (or opened) anew.
+        val seal = "seal:" + if (publicKey == null) "" else SyncCrypto.hash(publicKey.toByteArray())
+        if (seal !in index) index.clear()
+        index[seal] = BlobPlace("", 0, 0)
+        // Extensions are big and of no use here: they stay with those who have them (SYNC.md, 6.6).
+        val needed = synchronized(state) {
+            state.items.filter { (key, it) -> !it.deleted && (key.startsWith("f/") || key.startsWith("avatar/")) }.mapNotNullTo(LinkedHashSet()) { hashOf(it.value.value) }
+        } - index.keys
+        val pack = ByteArrayOutputStream()
+        val places = ArrayList<Triple<String, Int, Int>>()
+        fun close() {
+            if (places.isEmpty()) return
+            val name = "k-" + UUID.randomUUID().toString().replace("-", "")
+            for ((hash, offset, length) in places) index[hash] = BlobPlace(name, offset, length)
+            output[name] = Outgoing(pack.toByteArray(), publicKey)
+            pack.reset()
+            places.clear()
+        }
+        for (hash in needed) {
+            val data = blobs[hash]?.invoke()?.takeIf { SyncCrypto.hash(it) == hash } ?: blob(group, hash, privateKey) ?: continue // nobody has it yet
+            places += Triple(hash, pack.size(), data.size)
+            pack.write(data)
+            if (pack.size() >= PACK) close()
+        }
+        close()
+        output["b-$group"] = Outgoing(BlobPlace.write(index).toByteArray(), publicKey)
+        newBlobs[group] = index
+    }
+
+    // ───────────────────────────── sending ─────────────────────────────
+
+    /** First the data, the manifest last: nobody must see a half. */
+    private fun publish(output: Map<String, Outgoing>, force: Boolean) {
+        val published = published!!
+        val changed = output.entries.filter { (name, file) -> name.startsWith("k-") || published.files[name] != file.version }
+        val profiles = host.profiles().map { it.id }.toSet()
+        val stale = published.files.keys.filter { it != "c" && it != "b-c" && it.substringAfter('-') !in profiles }
+        waiting = false
+        if (changed.isEmpty() && stale.isEmpty() && !published.unfinished) return
+        val soon = sentAt.let { it != null && now() - it in 0 until QUIET_EVERY }
+        if (!force && !published.unfinished && stale.isEmpty() && changed.all { it.value.quiet } && soon) { waiting = true; return }
+
+        // Written down before the first file goes: if the app is killed on the way, the next start sends these again and writes the manifest.
+        published.unfinished = true
+        savePublished(without = changed.mapTo(HashSet()) { it.key })
+        for ((name, file) in changed.sortedBy { it.key.startsWith("b-") }) {
+            check()
+            val path = path(device, name)
+            val sealed = seal(path, file)
+            published.files.remove(name)
+            store.put(path, sealed)
+            sentBytes += sealed.size
+            if (!name.startsWith("k-")) published.files[name] = file.version
+            // With the index of pictures in the cloud, their packs are there too and won't be sent again.
+            if (name.startsWith("b-")) newBlobs[name.drop(2)]?.let { published.blobs[name.drop(2)] = it }
+        }
+        for (name in stale) { published.files.remove(name); if (name.startsWith("b-")) published.blobs.remove(name.drop(2)) }
+        newBlobs.clear()
+        savePublished()
+
+        val path = path(device, MANIFEST)
+        store.put(path, SyncCrypto.seal(key, path, SyncManifest(deviceName, SyncManifest.utc(now()), LinkedHashMap(published.files)).toJson().toByteArray()))
+        published.unfinished = false
+        savePublished()
+        sentAt = now()
+        for (name in stale) store.delete(path(device, name))
+    }
+
+    private fun savePublished(without: Set<String> = emptySet()) = writeState(host.stateFiles, PUBLISHED, published!!.toJson(without), written)
+
+    /** Deletes from our folder what the manifest and the indexes no longer mention: old packs, files under the old password. */
+    private fun cleanUp() {
+        val names = own ?: return
+        if (waiting) return
+        val published = published!!
+        val used = published.files.keys + published.blobs.values.flatMap { it.values }.map { it.pack } + MANIFEST
+        for (name in names - used) store.delete(path(device, name))
+        own = null
+    }
+
+    // ───────────────────────────── connecting ─────────────────────────────
+
+    /** Writes a trial file, reads and deletes it; the password is checked on the files of other devices. Returns the names of those. */
+    @Synchronized
+    fun test(): List<String> {
+        loadPublished()
+        val name = path(device, "test")
+        val probe = ByteArray(64).also(java.security.SecureRandom()::nextBytes)
+        store.put(name, SyncCrypto.seal(key, name, probe))
+        try {
+            if (store.get(name).data?.let { SyncCrypto.open(key, name, it) }?.contentEquals(probe) != true)
+                throw SyncException("Пробный файл прочитался не таким, каким был записан.")
+        } finally {
+            store.delete(name)
+        }
+        readManifests(force = true)
+        return otherDevices
+    }
+
+    /** Deletes this device's folder from the cloud, the manifest first; others' are not touched. */
+    @Synchronized
+    fun deleteOwn() {
+        for (name in store.list(path(device, "")).sortedByDescending { it.endsWith("/$MANIFEST") }) store.delete(name)
+        published = newPublished()
+        savePublished()
+    }
+
+    companion object {
+        private const val MANIFEST = "manifest"
+        const val COMMON = "common.json"
+        const val PUBLISHED = "published.json"
+        const val MAIN = "sync-p.json"
+        const val HISTORY = "sync-h.json"
+        private const val HISTORY_MAX = com.lokal.browser.data.History.MAX
+        private const val LIST_EVERY = 15 * 60_000L
+        private const val QUIET_EVERY = 2 * 60_000L
+        private const val PACK = 6 * 1024 * 1024
+        private const val PACKS_IN_MEMORY = 16L * 1024 * 1024
+        private const val MASS = 20
+        private const val COMMIT_TRIES = 20
+
+        private val FILE_DIRS = listOf("icons", "bookmark-icons", "tab-icons", "tablo")
+        private val TABLO = setOf("tablo/settings.json", "tablo/wallpaper")
+        private val BLOB = Regex("b:([0-9a-f]{40})")
+
+        fun hashOf(value: String?): String? = value?.let { BLOB.find(it)?.groupValues?.get(1) }
+
+        /** The name comes from the cloud: only the folders of the protocol, and never out of them. */
+        fun isKnownFile(path: String): Boolean = FolderFiles.isSafePath(path) && !FolderFiles.isTemporary(path) && ".." !in path &&
+            (path in TABLO || (path.substringBefore('/') in FILE_DIRS && '/' in path && !path.startsWith("tablo/")))
+    }
+}

@@ -36,13 +36,16 @@ class Bookmarks(val items: Map<String, Bookmark> = emptyMap(), val order: Map<St
     /** Id → the folder it is shown in. A lost folder or a circle of folders puts the bookmark on the bar. */
     private val parents: Map<String, String> by lazy {
         val fixed = HashMap<String, String>()
-        for (id in items.keys) fixed[id] = items.getValue(id).parent.takeIf { items[it]?.isFolder == true }.orEmpty()
-        // By ascending id, so that every device breaks a circle in the same place.
+        for (b in items.values) fixed[b.id] = b.parent
+        // Step by step as `ApplyBookmarks` of the PC, by ascending id: only then the tree is the same on all devices. Whoever meets a lost
+        // folder or a circle on the way up goes to the bar, even if the folder it is in is fine.
         for (id in items.keys.sorted()) {
             val seen = hashSetOf(id)
             var up = fixed.getValue(id)
-            while (up.isNotEmpty() && seen.add(up)) up = fixed.getValue(up)
-            if (up == id) fixed[id] = ""
+            while (up.isNotEmpty()) {
+                if (items[up]?.isFolder != true || !seen.add(up)) { fixed[id] = ""; break }
+                up = fixed.getValue(up)
+            }
         }
         fixed
     }
@@ -125,6 +128,9 @@ class Bookmarks(val items: Map<String, Bookmark> = emptyMap(), val order: Map<St
     /** Everything is written where it is shown: otherwise an edit elsewhere could bring a broken circle back. */
     private fun settled(): Map<String, Bookmark> =
         items.mapValues { (id, b) -> folderOf(id).let { if (it == b.parent) b else b.copy(parent = it) } }
+
+    /** The records and the orders written as they are shown. */
+    fun asShown(): Bookmarks = Bookmarks(settled(), children.mapValues { (_, list) -> list.map { it.id } })
 
     private fun Map<String, List<String>>.filled() = filterValues { it.isNotEmpty() }
 

@@ -142,7 +142,7 @@ object ProfileVault {
         return ByteBuffer.wrap(b).order(ByteOrder.LITTLE_ENDIAN)
     }
 
-    private fun derive(password: String, salt: ByteArray, iterations: Int): ByteArray {
+    internal fun derive(password: String, salt: ByteArray, iterations: Int): ByteArray {
         val spec = PBEKeySpec(password.toCharArray(), salt, iterations, 256)
         return try {
             SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
@@ -151,7 +151,7 @@ object ProfileVault {
         }
     }
 
-    private fun gcm(mode: Int, key: ByteArray, nonce: ByteArray): Cipher =
+    internal fun gcm(mode: Int, key: ByteArray, nonce: ByteArray): Cipher =
         Cipher.getInstance("AES/GCM/NoPadding").apply { init(mode, SecretKeySpec(key, "AES"), GCMParameterSpec(TAG * 8, nonce)) }
 
     private fun nonce(prefix: ByteArray, block: Long): ByteArray =

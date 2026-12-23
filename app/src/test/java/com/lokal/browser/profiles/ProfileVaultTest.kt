@@ -1,7 +1,6 @@
 package com.lokal.browser.profiles
 
 import com.lokal.browser.data.ProfileCrypto
-import org.json.JSONObject
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -10,39 +9,10 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Test
 import java.io.IOException
-import java.security.MessageDigest
-import java.util.Base64
-import java.util.zip.GZIPInputStream
-import javax.crypto.Cipher
-import javax.crypto.spec.GCMParameterSpec
-import javax.crypto.spec.SecretKeySpec
 import kotlin.random.Random
 
+/** The PC's example of a profile with a password — sync/SyncVectorsTest. */
 class ProfileVaultTest {
-    /** A copy of ../MyBrowserWindows/docs/sync-vectors.json. */
-    private val vectors = JSONObject(javaClass.getResource("/sync-vectors.json")!!.readText())
-
-    private fun hex(b: ByteArray) = b.joinToString("") { "%02x".format(it) }
-
-    @Test fun passwordProfile() {
-        val v = vectors.getJSONObject("passwordProfile")
-        val crypto = ProfileCrypto.fromJson(v.getJSONObject("crypto"))
-        assertNull(ProfileVault.unlock(crypto, v.getString("password") + " "))
-        val key = ProfileVault.unlock(crypto, v.getString("password"))!!
-        assertEquals(v.getString("privateKeyPkcs8Sha256Hex"), hex(MessageDigest.getInstance("SHA-256").digest(key)))
-
-        // The outer layer, "MBS1", belongs to the sync (stage 9): here only to get to ours.
-        val file = Base64.getDecoder().decode(v.getString("base64"))
-        val common = vectors.getJSONObject("deriveKey").getString("keyHex").chunked(2).map { it.toInt(16).toByte() }.toByteArray()
-        val gcm = Cipher.getInstance("AES/GCM/NoPadding").apply {
-            init(Cipher.DECRYPT_MODE, SecretKeySpec(common, "AES"), GCMParameterSpec(128, file.copyOfRange(4, 16)))
-            updateAAD(v.getString("name").toByteArray())
-        }
-        val content = GZIPInputStream(gcm.doFinal(file.copyOfRange(32, file.size) + file.copyOfRange(16, 32)).inputStream()).readBytes()
-        assertEquals(1, content[0].toInt())
-        assertEquals(v.getString("plainUtf8"), String(ProfileVault.open(content.copyOfRange(1, content.size), key)))
-    }
-
     @Test fun passwords() {
         val made = ProfileVault.create("пароль 1")
         assertArrayEquals(made.privateKey, ProfileVault.unlock(made.crypto, "пароль 1"))

@@ -1,0 +1,68 @@
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+    id("org.jetbrains.kotlin.plugin.compose")
+}
+
+// The build number goes up by one every time an APK is built (assemble*/install* tasks), before the build,
+// so the APK carries the new one (as in VideoPlayer_Android).
+val buildNumberFile = rootProject.file("build-number.json")
+val buildNumber: Int = run {
+    val current = Regex("\"build\"\\s*:\\s*(\\d+)").find(buildNumberFile.takeIf { it.exists() }?.readText().orEmpty())
+        ?.groupValues?.get(1)?.toInt() ?: 0
+    val building = gradle.startParameter.taskNames.any { t ->
+        val name = t.substringAfterLast(':')
+        name.startsWith("assemble") || name.startsWith("install")
+    }
+    if (!building) return@run current
+    (current + 1).also {
+        buildNumberFile.writeText("{ \"build\": $it }\n")
+        println("[build] build number $it")
+    }
+}
+
+android {
+    namespace = "com.lokal.browser"
+    // Must match what is installed in Unity's SDK (sdk.dir), nothing gets downloaded
+    compileSdk = 36
+    buildToolsVersion = "36.0.0"
+
+    defaultConfig {
+        applicationId = "com.lokal.browser"
+        minSdk = 26
+        targetSdk = 36
+        versionCode = buildNumber.coerceAtLeast(1)
+        // The build number is the version's last part: 1.0.40 is build 40.
+        versionName = "1.0.$buildNumber"
+    }
+
+    buildFeatures {
+        compose = true
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    kotlinOptions {
+        jvmTarget = "17"
+    }
+}
+
+// The APK carries the version (with the build): app/build/outputs/apk/<build type>/MyBrowser_v1.0.40.apk
+androidComponents {
+    onVariants { variant ->
+        variant.outputs.forEach { output ->
+            (output as? com.android.build.api.variant.impl.VariantOutputImpl)?.outputFileName
+                ?.set("MyBrowser_v${android.defaultConfig.versionName}.apk")
+        }
+    }
+}
+
+dependencies {
+    implementation(platform("androidx.compose:compose-bom:2025.05.01"))
+    implementation("androidx.compose.foundation:foundation")
+    implementation("androidx.compose.ui:ui")
+    implementation("androidx.activity:activity-compose:1.10.1")
+}

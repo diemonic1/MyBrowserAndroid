@@ -86,6 +86,7 @@ class TestDevice(val cloud: TestCloud, val id: String, val pc: Boolean = false, 
     val settings = sortedMapOf<String, String>()
     private val savedSettings = sortedMapOf<String, String>()
     val files = LinkedHashMap<String, MemFiles>()
+    val avatars = HashMap<String, ByteArray>()
     /** Keys of profiles whose password has been entered. */
     val keys = HashMap<String, ByteArray>()
     var open = ProfileInfo.DEFAULT_ID
@@ -100,8 +101,8 @@ class TestDevice(val cloud: TestCloud, val id: String, val pc: Boolean = false, 
 
     init { live[ProfileInfo.DEFAULT_ID] = empty(ProfileInfo.DEFAULT_ID) }
 
-    fun engine(key: ByteArray = syncKey, store: ObjectStore = cloud, dry: Boolean = false, place: String = "") =
-        SyncEngine(this, store, key, "mybrowser", id, "Устройство $id", dry, { clock.now }, place)
+    fun engine(key: ByteArray = syncKey, store: ObjectStore = cloud, dry: Boolean = false, place: String = "", folder: String = "mybrowser") =
+        SyncEngine(this, store, key, folder, id, "Устройство $id", dry, { clock.now }, place)
 
     private fun empty(profile: String): ProfileRecords =
         PhoneRecords(files.getOrPut(profile) { MemFiles() }, Bookmarks(), emptyList()).let { if (pc) PcRecords(it) else it }
@@ -174,6 +175,7 @@ class TestDevice(val cloud: TestCloud, val id: String, val pc: Boolean = false, 
         for (p in profiles.values) {
             map["profile/${p.id}"] = p.toSync().toString()
             p.crypto?.let { map["pcrypto/${p.id}"] = it.toJson().toString() }
+            avatars[p.id]?.let { png -> SyncCrypto.hash(png).let { map["avatar/${p.id}"] = "\"b:$it\""; blobs[it] = { png } } }
         }
         return map
     }
@@ -183,6 +185,7 @@ class TestDevice(val cloud: TestCloud, val id: String, val pc: Boolean = false, 
             check(supports(key)) { key }
             val id = key.substringAfter('/')
             when (key.substringBefore('/')) {
+                "avatar" -> blob(value?.let(SyncEngine::hashOf) ?: "").let { if (it == null) avatars.remove(id) else avatars[id] = it }
                 "ui", "ext" -> if (value == null) settings.remove(key) else settings[key] = value
                 "profile" -> if (value != null) JSONObject(value).let { v ->
                     val new = id !in profiles

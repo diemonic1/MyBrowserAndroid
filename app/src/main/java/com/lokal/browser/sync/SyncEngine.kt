@@ -102,7 +102,9 @@ class SyncEngine(
         val output = LinkedHashMap<String, Outgoing>()
         try {
             syncCommon(output)
-            for (p in host.profiles()) {
+            val profiles = host.profiles()
+            skippedNow.keys.retainAll(profiles.mapTo(HashSet()) { it.id })
+            for (p in profiles) {
                 check()
                 syncProfile(p, output)
             }

@@ -68,9 +68,8 @@ object SiteIcons {
 
     /** Files of these icons came from another device. */
     fun changed(paths: Set<String>) {
-        val hosts = icons.keys.filter { path(it) in paths }
-        // Those looked for and not found are asked for again when they are shown next.
-        asked.removeAll { path(it.substringAfter(' ')) in paths }
+        // Also of those looked for in vain: they may be on the screen now.
+        val hosts = (icons.keys + asked.map { it.substringAfter(' ') }).filter { path(it) in paths }
         val files = AppData.files
         for (host in hosts) scope.launch { withContext(disk) { read(files, host) }?.let { icons[host] = it.asImageBitmap() } }
     }

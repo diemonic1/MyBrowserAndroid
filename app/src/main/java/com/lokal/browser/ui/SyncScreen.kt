@@ -69,7 +69,9 @@ private val clock = DateTimeFormatter.ofPattern("HH:mm:ss")
 private val date = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm")
 private fun Instant.text(f: DateTimeFormatter) = atZone(ZoneId.systemDefault()).format(f)
 
-private fun statusText() = when (SyncHub.phase) {
+private fun isWaitingForUser() = SyncHub.phase == SyncPhase.Synced && SyncHub.questions.isNotEmpty()
+
+private fun statusText() = if (isWaitingForUser()) "Нужен ваш ответ" else when (SyncHub.phase) {
     SyncPhase.Off -> "Выключена"
     SyncPhase.Waiting -> "Сейчас начнётся"
     SyncPhase.Working -> "Идёт синхронизация…"
@@ -77,14 +79,16 @@ private fun statusText() = when (SyncHub.phase) {
     SyncPhase.Error -> "Не получилось"
 }
 
+private val waiting = Color(0xFFF2C14E)
+
 @Composable
 private fun StatusDot() {
     val color by animateColorAsState(
-        when (SyncHub.phase) {
+        if (isWaitingForUser()) waiting else when (SyncHub.phase) {
             SyncPhase.Off -> Lk.subtle
             SyncPhase.Synced -> Color(0xFF5BC46A)
             SyncPhase.Error -> Lk.red
-            else -> Color(0xFFF2C14E)
+            else -> waiting
         }, Motion.show(), label = "status",
     )
     Box(Modifier.size(9.dp).clip(CircleShape).background(color))
@@ -99,7 +103,7 @@ fun SyncRow() {
         Column(Modifier.weight(1f)) {
             Text(statusText(), style = Lk.sansStyle(15.sp))
             Text(
-                SyncHub.error ?: if (SyncHub.questions.isNotEmpty()) "Нужен ваш ответ" else "Закладки, история и профили на всех ваших устройствах",
+                SyncHub.error ?: "Закладки, история и профили на всех ваших устройствах",
                 style = Lk.sansStyle(13.sp, color = Lk.muted),
             )
         }
@@ -224,7 +228,7 @@ private fun Connected(s: SyncSettings) {
 
     SectionLabel("Устройства", Modifier.padding(top = 12.dp))
     Device(s.deviceName, "Этот телефон")
-    for (d in SyncHub.devices) Device(d.name, "Отправляло данные " + (runCatching { Instant.parse(d.utc).text(date) }.getOrNull() ?: "давно"))
+    Column(Modifier.animateContentSize(Motion.move())) { for (d in SyncHub.devices) Device(d.name, "Отправляло данные " + (runCatching { Instant.parse(d.utc).text(date) }.getOrNull() ?: "давно")) }
 
     SectionLabel("Хранилище", Modifier.padding(top = 12.dp))
     Device("${s.bucket.trim()}/${s.folder.trim().trim('/')}", s.endpoint.trim() + ". Чтобы изменить подключение, отключите синхронизацию.")
@@ -351,8 +355,9 @@ private fun Questions() {
 private fun disconnect(deleteCopy: Boolean) = SyncActions.run("Отключаем…") {
     try {
         SyncHub.disable(deleteCopy)
-        SyncActions.result = if (deleteCopy) "Синхронизация отключена, копия этого телефона в облаке удалена." else "Синхронизация отключена."
+        toast(if (deleteCopy) "Синхронизация отключена, копия в облаке удалена" else "Синхронизация отключена")
     } catch (e: SyncException) {
+        toast("Отключена, но копия в облаке не удалилась")
         throw SyncException("Синхронизация отключена, но копия в облаке не удалилась: ${e.message}")
     }
 }
@@ -368,7 +373,7 @@ private fun RepeatPassword(close: () -> Unit) {
         scope.launch { if (SyncHub.isPassword(text.text)) { close(); SyncActions.connect(workFolderAgreed = true, repeated = true) } else wrong = true }
     }
     ConfirmDialog("Повторите пароль синхронизации", close) {
-        Paragraph("Других устройств в облаке пока нет, проверить пароль не по чему.")
+        Paragraph("Других устройств в облаке пока нет, сверить пароль пока не с чем.")
         LkTextField(text, { text = it; wrong = false }, Modifier.padding(top = 12.dp).focusRequester(focus), "Пароль", KeyboardType.Password) { check() }
         if (wrong) Text("Не совпадает с введённым", Modifier.padding(top = 6.dp).appear(1f), style = Lk.sansStyle(13.sp, color = Lk.red))
         DialogButtons("Дальше", enabled = text.text.isNotEmpty(), onCancel = close) { check() }

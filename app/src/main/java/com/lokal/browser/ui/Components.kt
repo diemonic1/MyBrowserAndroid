@@ -138,7 +138,7 @@ fun LkTextField(
     BasicTextField(
         value, onChange, modifier, singleLine = true,
         textStyle = Lk.sansStyle(15.sp, color = Lk.white), cursorBrush = SolidColor(Lk.accent),
-        keyboardOptions = KeyboardOptions(keyboardType = type, imeAction = action), keyboardActions = KeyboardActions { onAction() },
+        keyboardOptions = KeyboardOptions(keyboardType = type, imeAction = action), keyboardActions = if (action == ImeAction.Next) KeyboardActions.Default else KeyboardActions { onAction() },
         visualTransformation = if (type == KeyboardType.Password) PasswordVisualTransformation() else VisualTransformation.None,
         decorationBox = { inner ->
             Box(

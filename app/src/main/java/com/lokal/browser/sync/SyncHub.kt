@@ -397,6 +397,7 @@ object SyncHub {
 
     fun answer(q: SyncQuestion, delete: Boolean) {
         questions = questions - q
+        skipped = skipped - q.profile.id
         when (q) {
             is SyncQuestion.MassDelete -> { answers[q.profile.id] = delete; syncNow() }
             is SyncQuestion.DeletedElsewhere -> if (delete) ProfileManager.delete(q.profile.id) else {

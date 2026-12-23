@@ -46,5 +46,5 @@ for m in re.finditer(r'<node [^>]*>',s):
     n=m.group(0); t=re.search(r' text=\"([^\"]*)\"',n).group(1); d=re.search(r'content-desc=\"([^\"]*)\"',n).group(1); b=re.search(r'bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]',n).groups()
     if t or d: sys.stdout.buffer.write(('%d %d %s\n'%((int(b[0])+int(b[2]))//2,(int(b[1])+int(b[3]))//2,(t or d)[:90])).encode())
 "; adb shell rm -f /sdcard/Download/mbui.xml; }
-at(){ ui | grep -m1 -F "$1" | awk '{print $1,$2}'; }
+at(){ local all=$(ui); { grep -m1 -xE "[0-9]+ [0-9]+ $1" <<<"$all" || grep -m1 -F "$1" <<<"$all"; } | awk '{print $1,$2}'; }   # сначала точная надпись
 press(){ local p=$(at "$1"); [ -n "$p" ] && tap $p ${2:-1} || echo "НЕТ: $1"; }

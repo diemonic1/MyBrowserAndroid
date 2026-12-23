@@ -1,5 +1,14 @@
 package com.lokal.browser.ui
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.core.updateTransition
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.AnimatedContent
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -12,20 +21,32 @@ import com.lokal.browser.web.Browser
 @Composable
 fun App() {
     BackHandler(enabled = Ui.nav.back() != null) { Ui.back() }
+    val screens = updateTransition(Ui.nav.current, label = "screens")
+    // What was open stays on the screen while it goes away.
+    var menu by remember { mutableStateOf<MenuSpec?>(null) }
+    var editing by remember { mutableStateOf("") }
+    Ui.menu?.let { menu = it }
+    Ui.editing?.let { editing = it }
+
     Box(Modifier.fillMaxSize().background(Lk.bg)) {
         // The page stays alive under the other screens, otherwise it would load again on every return.
-        Browser.current?.let { PageScreen(it, visible = Ui.nav.current == Screen.Page) }
-        when (Ui.nav.current) {
-            Screen.Home -> HomeScreen()
-            Screen.Page -> Unit
-            Screen.Tabs -> TabsScreen()
-            Screen.Settings -> SettingsScreen()
+        Browser.current?.let {
+            PageScreen(it, visible = Ui.nav.current == Screen.Page, drawn = screens.currentState == Screen.Page || screens.targetState == Screen.Page)
         }
-        Ui.editing?.let { AddressEditor(it) }
-        Ui.menu?.let {
-            ContextSheet(it)
-            BackHandler { Ui.menu = null }
+        screens.AnimatedContent(Modifier.fillMaxSize(), transitionSpec = { with(Motion) { screens() } }) { screen ->
+            when (screen) {
+                Screen.Home -> HomeScreen()
+                Screen.Page -> Unit
+                Screen.Tabs -> TabsScreen()
+                Screen.Settings -> SettingsScreen()
+                Screen.EditButtons -> EditButtonsScreen()
+            }
         }
+        AnimatedVisibility(Ui.editing != null, enter = Motion.riseIn, exit = Motion.riseOut) { AddressEditor(editing, active = Ui.editing != null) }
+        AnimatedVisibility(Ui.menu != null, enter = fadeIn(Motion.show()), exit = fadeOut(Motion.hide())) {
+            menu?.let { ContextSheet(it, Modifier.animateEnterExit(Motion.sheetIn, Motion.sheetOut)) }
+        }
+        BackHandler(enabled = Ui.menu != null) { Ui.menu = null }
         ErrorConsent()
     }
 }

@@ -1,5 +1,6 @@
 package com.lokal.browser.ui
 
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -54,14 +55,17 @@ import java.io.IOException
 
 /** Typing an address or a search: the field over the keyboard, suggestions above it, the best ones nearest to the finger. */
 @Composable
-fun AddressEditor(start: String) {
+fun AddressEditor(start: String, active: Boolean) {
     var field by remember { mutableStateOf(TextFieldValue(start, TextRange(0, start.length))) }
     var own by remember { mutableStateOf(emptyList<Suggestion>()) }
     var fromEngine by remember { mutableStateOf(emptyList<Suggestion>()) }
     val focus = remember { FocusRequester() }
     val typed = field.text.trim()
 
-    BackHandler { Ui.editing = null }
+    val keyboard = LocalFocusManager.current
+    BackHandler(enabled = active) { Ui.editing = null }
+    // Closing: the keyboard leaves together with the field.
+    LaunchedEffect(active) { if (!active) keyboard.clearFocus() }
     LaunchedEffect(Unit) { focus.requestFocus() }
     LaunchedEffect(typed) {
         if (typed.isEmpty() || typed == start) {
@@ -91,14 +95,16 @@ fun AddressEditor(start: String) {
     }
 
     fun go(text: String) {
-        if (text.isBlank()) return
+        if (text.isBlank() || !active) return
         Ui.editing = null
         openInput(text)
     }
 
     Column(Modifier.fillMaxSize().background(Lk.bg).blockTouches().safeDrawingPadding()) {
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), reverseLayout = true) {
-            items(own + fromEngine) { s -> SuggestionRow(s) { go(s.url ?: s.text) } }
+            items((own + fromEngine).distinctBy { it.key }, key = { it.key }) { s ->
+                Box(Modifier.animateItem(fadeInSpec = Motion.show(), placementSpec = null, fadeOutSpec = null)) { SuggestionRow(s) { go(s.url ?: s.text) } }
+            }
         }
         Row(
             Modifier.padding(horizontal = 14.dp, vertical = 8.dp).fillMaxWidth().height(50.dp).clip(CircleShape).background(Color.White).padding(start = 20.dp, end = 4.dp),
@@ -117,6 +123,8 @@ fun AddressEditor(start: String) {
         }
     }
 }
+
+private val Suggestion.key get() = "$kind ${url ?: text}"
 
 @Composable
 private fun SuggestionRow(s: Suggestion, onClick: () -> Unit) {

@@ -37,7 +37,7 @@ fun TabsScreen() {
     val tabs = AppData.tabs.items
     Box(Modifier.fillMaxSize().background(Color.Black).blockTouches().systemBarsPadding()) {
         if (tabs.isEmpty()) {
-            Column(Modifier.align(Alignment.Center).padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(Modifier.align(Alignment.Center).appear().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text("Нет открытых вкладок", style = Lk.sansStyle(22.sp, FontWeight.Medium, Lk.white))
                 Spacer(Modifier.height(10.dp))
                 Text("Здесь будут открытые вами сайты", style = Lk.sansStyle(15.sp, color = Lk.muted), textAlign = TextAlign.Center)
@@ -52,7 +52,7 @@ fun TabsScreen() {
                 // The newest is at the bottom.
                 items(tabs.asReversed(), key = { it.id }) { tab ->
                     Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Lk.card).border(1.dp, if (tab.id == AppData.tabs.activeId) Lk.accent else Lk.border, RoundedCornerShape(14.dp))
+                        Modifier.animateItem(Motion.show(), Motion.move(), Motion.hide()).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Lk.card).border(1.dp, if (tab.id == AppData.tabs.activeId) Lk.accent else Lk.border, RoundedCornerShape(14.dp))
                             .clickable { showTab(tab.id) }.padding(start = 16.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {

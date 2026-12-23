@@ -4,7 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
-enum class Screen { Home, Page, Tabs, Settings }
+enum class Screen { Home, Page, Tabs, Settings, EditButtons }
 
 /**
  * Where the user is: the main screen is always at the bottom, the page above it, the rest on top (docs/PLAN.md, 1.2).
@@ -17,7 +17,7 @@ data class NavStack(val screens: List<Screen> = listOf(Screen.Home)) {
         Screen.Home -> NavStack()
         Screen.Page -> NavStack(listOf(Screen.Home, Screen.Page))
         // The list of tabs is above what it was called from, "Back" returns there.
-        Screen.Tabs, Screen.Settings -> if (screen in screens) NavStack(screens.take(screens.indexOf(screen) + 1)) else NavStack(screens + screen)
+        Screen.Tabs, Screen.Settings, Screen.EditButtons -> if (screen in screens) NavStack(screens.take(screens.indexOf(screen) + 1)) else NavStack(screens + screen)
     }
 
     /** Null — nowhere to go back to, the app closes. */

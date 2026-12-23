@@ -1,5 +1,12 @@
 package com.lokal.browser.ui
 
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -70,7 +77,15 @@ private fun TabCount(count: Int) {
         contentAlignment = Alignment.Center,
     ) {
         Box(Modifier.size(22.dp).border(2.dp, Lk.white, RoundedCornerShape(5.dp)), contentAlignment = Alignment.Center) {
-            Text(if (count > 99) "∞" else "$count", style = Lk.sansStyle(if (count > 9) 10.sp else 12.sp, FontWeight.Bold, Lk.white))
+            // The new number comes from the side it grows to.
+            AnimatedContent(
+                count,
+                transitionSpec = {
+                    val from = if (targetState > initialState) 1 else -1
+                    (fadeIn(Motion.show()) + slideInVertically(Motion.show()) { it * from }) togetherWith
+                        (fadeOut(Motion.hide()) + slideOutVertically(Motion.hide()) { -it * from }) using SizeTransform(clip = false)
+                }, label = "count",
+            ) { n -> Text(if (n > 99) "∞" else "$n", style = Lk.sansStyle(if (n > 9) 10.sp else 12.sp, FontWeight.Bold, Lk.white)) }
         }
     }
 }

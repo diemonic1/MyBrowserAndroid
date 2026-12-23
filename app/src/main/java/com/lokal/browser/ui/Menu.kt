@@ -37,7 +37,7 @@ class MenuSpec(val title: String, val subtitle: String?, val actions: List<MenuA
 
 /** The menu as a bottom sheet (VideoPlayer_Android ui/Menu.kt); shown while [Ui.menu] is set. */
 @Composable
-fun ContextSheet(menu: MenuSpec) {
+fun ContextSheet(menu: MenuSpec, sheet: Modifier = Modifier) {
     Box(
         Modifier
             .fillMaxSize()
@@ -47,7 +47,7 @@ fun ContextSheet(menu: MenuSpec) {
         contentAlignment = Alignment.BottomCenter,
     ) {
         Column(
-            Modifier
+            sheet
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
                 .background(Lk.card)
@@ -71,7 +71,7 @@ fun ContextSheet(menu: MenuSpec) {
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .clickable { Ui.menu = null; a.onClick() }
+                        .clickable(enabled = Ui.menu === menu) { Ui.menu = null; a.onClick() }
                         .padding(horizontal = 20.dp, vertical = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {

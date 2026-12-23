@@ -1,5 +1,8 @@
 package com.lokal.browser.ui
 
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.Animatable
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
@@ -59,10 +62,10 @@ import kotlinx.coroutines.delay
 
 /**
  * A page with the panel over its bottom (docs/PLAN.md, 1.4; why over — docs/agents/WEBVIEW.md). Stays in the composition
- * under the other screens, [visible] — it is the one the user sees.
+ * under the other screens, [visible] — it is the one the user sees; [drawn] — also while another screen comes over it or leaves.
  */
 @Composable
-fun PageScreen(page: Page, visible: Boolean) {
+fun PageScreen(page: Page, visible: Boolean, drawn: Boolean) {
     val density = LocalDensity.current
     var fullHeight by remember { mutableIntStateOf(0) }
     var panelHeight by remember { mutableIntStateOf(0) }
@@ -82,6 +85,17 @@ fun PageScreen(page: Page, visible: Boolean) {
         }
     }
 
+    // Another tab in place of this one (a link opened a new tab): it comes from the right. Nothing else covers the change.
+    val arrive = remember { Animatable(0f) }
+    var shownPage by remember { mutableStateOf(page) }
+    LaunchedEffect(page) {
+        if (shownPage === page) return@LaunchedEffect
+        shownPage = page
+        if (!visible) return@LaunchedEffect
+        arrive.snapTo(1f)
+        arrive.animateTo(0f, Motion.move())
+    }
+
     Box(
         Modifier.fillMaxSize().background(Lk.bg)
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)).clipToBounds(),
@@ -89,7 +103,7 @@ fun PageScreen(page: Page, visible: Boolean) {
         Box(Modifier.fillMaxSize().onSizeChanged { fullHeight = it.height }) {
             val short = page.shortened && !keyboard
             AndroidView(
-                modifier = Modifier.fillMaxSize().padding(bottom = if (short) with(density) { panelHeight.toDp() } else 0.dp),
+                modifier = Modifier.fillMaxSize().graphicsLayer { translationX = arrive.value * size.width / 3 }.padding(bottom = if (short) with(density) { panelHeight.toDp() } else 0.dp),
                 factory = { FrameLayout(it) },
                 update = { frame ->
                     val web = page.web
@@ -100,17 +114,17 @@ fun PageScreen(page: Page, visible: Boolean) {
                     }
                     web.bottomInset = if (short) 0 else panelHeight
                     // Hidden, not gone: it keeps its size.
-                    frame.visibility = if (visible) View.VISIBLE else View.INVISIBLE
+                    frame.visibility = if (drawn) View.VISIBLE else View.INVISIBLE
                 },
                 onRelease = { it.removeAllViews() },
             )
         }
-        if (!visible) return@Box
+        if (!drawn) return@Box
         page.error?.let { ErrorPage(page, it, with(density) { panelHeight.toDp() }) }
         ProgressLine(page)
         PullIcon(page)
 
-        val hidden by animateFloatAsState(if (page.panelShown && !keyboard) 0f else 1f, tween(200), label = "panel")
+        val hidden by animateFloatAsState(if (page.panelShown && !keyboard) 0f else 1f, Motion.move(), label = "panel")
         BottomPanel(
             address = page.address.takeIf { it.isNotEmpty() && it != "about:blank" }?.let(::shortAddress),
             leftIcon = if (page.loading) Lucide.X else Lucide.RefreshCw, leftLabel = if (page.loading) "Остановить" else "Обновить",
@@ -124,16 +138,19 @@ fun PageScreen(page: Page, visible: Boolean) {
 
 @Composable
 private fun BoxScope.ProgressLine(page: Page) {
-    if (!page.loading) return
-    val part by animateFloatAsState((page.progress / 100f).coerceAtLeast(0.05f), label = "progress")
-    Box(Modifier.align(Alignment.TopStart).fillMaxWidth(part).height(2.dp).background(Lk.accent))
+    val alpha by animateFloatAsState(if (page.loading) 1f else 0f, Motion.move(), label = "line")
+    if (alpha == 0f) return
+    val part by animateFloatAsState(if (page.loading) (page.progress / 100f).coerceAtLeast(0.05f) else 1f, label = "progress")
+    Box(Modifier.align(Alignment.TopStart).graphicsLayer { this.alpha = alpha }.fillMaxWidth(part).height(2.dp).background(Lk.accent))
 }
 
 /** Comes from above after the finger, turns until the page is loaded. */
 @Composable
 private fun BoxScope.PullIcon(page: Page) {
-    if (page.pull <= 0f && !page.refreshing) return
-    val part = if (page.refreshing) 1f else (page.pull / Page.PULL_DP).coerceAtMost(1.3f)
+    val target = if (page.refreshing) 1f else (page.pull / Page.PULL_DP).coerceAtMost(1.3f)
+    // Under the finger — exactly, let go — comes back softly.
+    val part by animateFloatAsState(target, if (page.pull > 0f) snap() else Motion.show(), label = "pull")
+    if (part <= 0.01f) return
     val turn by rememberInfiniteTransition(label = "turn").animateFloat(0f, 360f, infiniteRepeatable(tween(800, easing = LinearEasing)), label = "turn")
     Box(
         Modifier.align(Alignment.TopCenter).padding(top = 14.dp).graphicsLayer { translationY = (part - 1f) * 56.dp.toPx() }
@@ -151,7 +168,7 @@ private fun BoxScope.PullIcon(page: Page) {
 @Composable
 private fun ErrorPage(page: Page, error: PageError, bottom: androidx.compose.ui.unit.Dp) {
     Column(
-        Modifier.fillMaxSize().background(Lk.bg).blockTouches().padding(bottom = bottom).verticalScroll(rememberScrollState()).padding(28.dp),
+        Modifier.fillMaxSize().background(Lk.bg).blockTouches().appear(0.98f).padding(bottom = bottom).verticalScroll(rememberScrollState()).padding(28.dp),
         verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         val certificate = error.kind == PageError.Kind.Certificate

@@ -1,5 +1,8 @@
 package com.lokal.browser.ui
 
+import androidx.compose.runtime.remember
+import androidx.compose.material3.ripple
+import androidx.compose.animation.Crossfade
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -39,24 +42,30 @@ import com.lokal.browser.BrowserApp
 
 @Composable
 fun IconBtn(icon: ImageVector, onClick: () -> Unit, modifier: Modifier = Modifier, tint: Color = Lk.text, size: Dp = 22.dp, enabled: Boolean = true) {
+    val touch = remember { MutableInteractionSource() }
     Box(
         modifier
             .size(44.dp)
             .clip(CircleShape)
-            .clickable(enabled = enabled, onClick = onClick),
+            .clickable(touch, ripple(), enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, null, Modifier.size(size), tint = if (enabled) tint else Lk.subtle)
+        // Another icon in the same button (refresh and stop) changes softly.
+        Crossfade(icon, Modifier.pressScale(touch), Motion.show(), label = "icon") {
+            Icon(it, null, Modifier.size(size), tint = if (enabled) tint else Lk.subtle)
+        }
     }
 }
 
 @Composable
 fun PillButton(text: String, filled: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
+    val touch = remember { MutableInteractionSource() }
     Box(
         Modifier
+            .pressScale(touch)
             .clip(CircleShape)
             .then(if (filled) Modifier.background(if (enabled) Lk.accent else Lk.card) else Modifier.border(1.dp, Lk.border2, CircleShape))
-            .clickable(enabled = enabled, onClick = onClick)
+            .clickable(touch, ripple(), enabled = enabled, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 8.dp),
     ) {
         Text(text, style = Lk.sansStyle(14.sp, FontWeight.Medium, if (filled) Lk.onAccent else Lk.text))
@@ -98,7 +107,7 @@ fun Hint(text: String) {
 fun ConfirmDialog(title: String, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     Dialog(onDismissRequest = onDismiss) {
         Column(
-            Modifier.fillMaxWidth().zIndex(5f).clip(RoundedCornerShape(16.dp)).background(Lk.card)
+            Modifier.fillMaxWidth().zIndex(5f).appear().clip(RoundedCornerShape(16.dp)).background(Lk.card)
                 .border(1.dp, Lk.border, RoundedCornerShape(16.dp)).padding(18.dp),
         ) {
             Text(title, style = Lk.sansStyle(17.sp, FontWeight.SemiBold, Lk.white))

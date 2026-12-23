@@ -90,7 +90,9 @@ class TestDevice(val cloud: TestCloud, val id: String, val pc: Boolean = false, 
     /** Keys of profiles whose password has been entered. */
     val keys = HashMap<String, ByteArray>()
     var open = ProfileInfo.DEFAULT_ID
-    var tabs = listOf(SharedTab("https://tab.ru/", "Вкладка"), SharedTab("about:blank", ""))
+    var tabs = listOf(SharedTab("t$id", "https://tab.ru/", "Вкладка"), SharedTab("blank", "about:blank", ""))
+    /** Of the open profile. */
+    var others = OtherTabs()
     var answer: Boolean? = null
     var asked = 0
     var dataWrites = 0
@@ -218,6 +220,17 @@ class TestDevice(val cloud: TestCloud, val id: String, val pc: Boolean = false, 
     }
     override fun privateKey(profileId: String) = keys[profileId]?.copyOf()
     override fun tabs(profile: ProfileInfo) = tabs.takeIf { profile.id == open }
+    override fun closeTabs(profile: ProfileInfo, requests: List<CloseRequest>): Int {
+        val left = tabs.filterNot { t -> requests.any { it.id == t.id && it.url == t.url } }
+        return (tabs.size - left.size).also { tabs = left }
+    }
+    override fun otherTabs(profile: ProfileInfo) = others.takeIf { profile.id == open }
+    override fun commitOtherTabs(profile: ProfileInfo, old: OtherTabs, new: OtherTabs): Boolean {
+        if (others !== old) return false
+        others = new
+        dataWrites++
+        return true
+    }
     override fun confirmMassDelete(profile: ProfileInfo, count: Int): Boolean? { asked++; return answer }
 
     companion object {

@@ -169,4 +169,17 @@ class ExtPackageTest {
         Thread.sleep(2)
         assertNotEquals(first.stamp, l.install(id, true, "1", null, file(zip(manifest))).stamp)
     }
+
+    @Test fun nameAndIconAreAddedButNeverChanged() {
+        val png = byteArrayOf(1, 2, 3)
+        val full = SharedExtension.describe("""{"s":"Store"}""", "Имя", png)
+        assertEquals("""{"s":"Store","n":"Имя","i":"AQID"}""", full)
+        assertEquals("Имя", SharedExtension.nameIn(full))
+        assertTrue(png.contentEquals(SharedExtension.iconIn(full)))
+        assertEquals(full, SharedExtension.describe(full, "Name", byteArrayOf(9)))
+        assertEquals("""{"s":"Store","n":"Имя"}""", SharedExtension.describe("""{"s":"Store"}""", "Имя", ByteArray(SharedExtension.ICON_BYTES + 1)))
+        assertNull(SharedExtension.nameIn("""{"s":"Store","n":" "}"""))
+        assertNull(SharedExtension.nameIn("{"))
+        assertNull(SharedExtension.iconIn("""{"i":"не base64"}"""))
+    }
 }

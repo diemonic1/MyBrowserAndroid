@@ -13,6 +13,7 @@ import com.lokal.browser.ext.ExtensionLibrary
 import com.lokal.browser.ext.Extensions
 import com.lokal.browser.profiles.ProfileSealing
 import com.lokal.browser.ui.Avatars
+import com.lokal.browser.web.Browser
 import com.lokal.browser.web.SiteIcons
 import java.util.concurrent.CancellationException
 import java.util.concurrent.ExecutionException
@@ -134,7 +135,19 @@ class AppSyncHost(
     override fun privateKey(profileId: String): ByteArray? = session(profileId)?.privateKey?.copyOf()
 
     override fun tabs(profile: ProfileInfo): List<SharedTab>? =
-        onMain { if (session(profile.id) == null) null else AppData.tabs.items }?.map { SharedTab(it.url, it.title) }
+        onMain { if (session(profile.id) == null) null else AppData.tabs.items }?.map { SharedTab(it.id, it.url, it.title) }
+
+    override fun closeTabs(profile: ProfileInfo, requests: List<CloseRequest>): Int = onMain {
+        if (session(profile.id) == null || isCancelled()) 0
+        else AppData.tabs.items.filter { t -> requests.any { it.id == t.id && it.url == t.url } }.onEach { Browser.closeAsked(it.id) }.size
+    }
+
+    override fun otherTabs(profile: ProfileInfo): OtherTabs? = onMain { if (session(profile.id) == null) null else AppData.otherTabs }
+
+    override fun commitOtherTabs(profile: ProfileInfo, old: OtherTabs, new: OtherTabs): Boolean = onMain {
+        val open = session(profile.id)
+        open != null && !isCancelled() && AppData.syncOtherTabs(open, old, new)
+    }
 
     override fun confirmMassDelete(profile: ProfileInfo, count: Int): Boolean? = massDelete(profile, count)
 }

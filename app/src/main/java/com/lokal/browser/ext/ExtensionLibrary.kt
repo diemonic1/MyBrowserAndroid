@@ -10,11 +10,31 @@ import com.lokal.browser.sync.SyncEngine
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.util.Base64
 import java.util.zip.ZipInputStream
 
 /** What the shared list (`ext/<id>`, SYNC.md, 5.1) says of an extension. [key], [hash] — of an own one: its public key and the hash of its zip. */
 class SharedExtension(val id: String, val fromStore: Boolean, val key: String?, val hash: String?) {
     companion object {
+        /** The most a png in the list may take. */
+        const val ICON_BYTES = 8 * 1024
+
+        /** The name to show; null — an old version of the browser has added it. */
+        fun nameIn(record: String): String? = field(record, "n")?.replace(Regex("\\s+"), " ")?.trim()?.take(100)?.ifEmpty { null }
+
+        /** The png as it came, not checked yet. */
+        fun iconIn(record: String): ByteArray? = field(record, "i")?.takeIf { it.length <= ICON_BYTES * 2 }?.let { try { Base64.getDecoder().decode(it) } catch (_: IllegalArgumentException) { null } }
+
+        private fun field(record: String, name: String): String? = try { JsonText.string(JsonText.fields(record)[name]) } catch (_: JsonError) { null }
+
+        /** Only adds what isn't there: devices would rewrite each other's names in turn otherwise (SYNC.md, 5.1). */
+        fun describe(record: String, name: String, icon: ByteArray?): String {
+            val f = try { JsonText.fields(record) } catch (_: JsonError) { return record }
+            if ("n" !in f && name.isNotBlank()) f["n"] = JsonText.quote(name)
+            if ("i" !in f && icon != null && icon.size <= ICON_BYTES) f["i"] = JsonText.quote(Base64.getEncoder().encodeToString(icon))
+            return JsonText.of(f.toList())
+        }
+
         /** Null — this version can't install such a one. */
         fun parse(id: String, value: String): SharedExtension? {
             if (!ExtensionId.isValid(id)) return null
@@ -100,6 +120,16 @@ class ExtensionLibrary(private val root: File, forgetSync: () -> Unit, private v
     }
 
     fun deleteOld(e: InstalledExtension) { if (installed.none { it.file == e.file }) files.delete(e.file) }
+
+    /** Tells other devices how the extension looks; false — they know already. */
+    @Synchronized
+    fun describe(id: String, name: String, icon: ByteArray?): Boolean {
+        val old = known[id] ?: return false
+        val new = SharedExtension.describe(old, name, icon)
+        if (JsonText.same(old, new)) return false
+        write(known = known + (id to new))
+        return true
+    }
 
     fun checked() = write(checkedAt = now())
 

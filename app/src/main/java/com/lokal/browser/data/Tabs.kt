@@ -3,7 +3,7 @@ package com.lokal.browser.data
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** An open tab. [id] and [desktop] ("version for PC") live only on this phone; sync gets `Url` and `Title` (SYNC.md, 5.4). */
+/** An open tab. [id] stays while it is open, also after a restart; other devices see it with the address and the title (SYNC.md, 5.4). */
 data class TabState(val id: String, val url: String, val title: String, val desktop: Boolean = false)
 
 /** Open tabs of a profile, oldest first. [activeId] — the tab last looked at. */
@@ -14,7 +14,7 @@ data class Tabs(val items: List<TabState> = emptyList(), val activeId: String? =
     /** Closing the current tab leaves no current one: the main screen is shown. */
     fun without(id: String) = Tabs(items.filterNot { it.id == id }, activeId.takeIf { it != id })
 
-    /** Puts a closed tab back to its place. */
+    /** Puts a closed tab back to its place; it has to have a new id, or an old request to close it (SYNC.md, 5.4) would do it again. */
     fun restore(tab: TabState, index: Int) =
         if (items.any { it.id == tab.id }) this else copy(items = items.toMutableList().also { it.add(index.coerceIn(0, items.size), tab) })
 
@@ -31,12 +31,6 @@ data class Tabs(val items: List<TabState> = emptyList(), val activeId: String? =
     fun toJson(): JSONObject = JSONObject()
         .put("Items", JSONArray(items.map { JSONObject().put("Id", it.id).put("Url", it.url).put("Title", it.title).putOpt("Desktop", true.takeIf { _ -> it.desktop }) }))
         .putOpt("Active", activeId)
-
-    /** The file `t-<profile>`: only web pages. */
-    fun forSync(): JSONArray = JSONArray(
-        items.filter { it.url.startsWith("http://") || it.url.startsWith("https://") }
-            .map { JSONObject().put("Url", it.url).put("Title", it.title) },
-    )
 
     companion object {
         const val FILE = "tabs.json"

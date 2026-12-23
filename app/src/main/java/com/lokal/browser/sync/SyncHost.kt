@@ -34,8 +34,12 @@ interface SyncHost {
     fun privateKey(profileId: String): ByteArray?
     /** Tabs of an open profile; null — it is closed. */
     fun tabs(profile: ProfileInfo): List<SharedTab>?
+    /** Closes those of its tabs that are still at the same address; returns how many. */
+    fun closeTabs(profile: ProfileInfo, requests: List<CloseRequest>): Int
+    /** What is known of other devices' tabs, of an open profile; null — it is closed. */
+    fun otherTabs(profile: ProfileInfo): OtherTabs?
+    /** As [commit]: false — the user has changed it meanwhile. */
+    fun commitOtherTabs(profile: ProfileInfo, old: OtherTabs, new: OtherTabs): Boolean
     /** Many bookmarks are gone at once: true — delete them everywhere, false — bring them back, null — no answer yet. */
     fun confirmMassDelete(profile: ProfileInfo, count: Int): Boolean?
 }
-
-class SharedTab(val url: String, val title: String)

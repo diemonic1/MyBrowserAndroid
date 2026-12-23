@@ -7,6 +7,8 @@ import com.lokal.browser.errors.ErrorReports
 import com.lokal.browser.ext.ExtensionLibrary
 import com.lokal.browser.profiles.ProfileSealing
 import com.lokal.browser.profiles.VaultFiles
+import com.lokal.browser.sync.OtherTabs
+import com.lokal.browser.sync.SharedTab
 import com.lokal.browser.sync.SyncEngine
 import org.json.JSONObject
 import java.io.File
@@ -41,6 +43,10 @@ object AppData {
     val profile: ProfileInfo get() = profiles.of(open.id) ?: profiles.items.first()
     /** Tabs of the open profile. */
     var tabs by mutableStateOf(Tabs())
+        private set
+
+    /** Tabs of other devices in the open profile. */
+    var otherTabs by mutableStateOf(OtherTabs())
         private set
 
     /** History of the open profile, newest first. */
@@ -128,6 +134,7 @@ object AppData {
         home = start.home
         siteAnswers = start.answers
         downloads = start.downloads
+        otherTabs = start.otherTabs
         val known = tabs.items.map { it.id }.toSet()
         val files = next.files
         // Closed just before the app was.
@@ -198,6 +205,28 @@ object AppData {
         return true
     }
 
+    fun syncOtherTabs(of: Session, old: OtherTabs, new: OtherTabs): Boolean {
+        if (session !== of || otherTabs !== old) return false
+        putOtherTabs(new)
+        return true
+    }
+
+    private fun putOtherTabs(new: OtherTabs) {
+        otherTabs = new
+        open.otherTabsSave.put(new::toJson)
+    }
+
+    /** Asks another device to close its tab; here it is gone at once. */
+    fun closeOtherTab(device: String, tab: SharedTab) {
+        val new = otherTabs.ask(device, tab, System.currentTimeMillis())
+        if (new === otherTabs) return
+        putOtherTabs(new)
+        onEdit(false)
+    }
+
+    /** The sync is off: nobody tells about other devices any more. */
+    fun forgetOtherTabs() { if (otherTabs != OtherTabs()) putOtherTabs(OtherTabs()) }
+
     /** Everything that is synced is on the disk after this; if not, it throws. Not on the main thread. */
     fun save() {
         if (!settingsSaved) saveSettings()
@@ -219,6 +248,20 @@ object AppData {
         writer.execute {
             files.delete(TAB_STATES + id)
             files.delete(TAB_SHOTS + id)
+        }
+    }
+
+    /** A closed tab is back under another id: its files go along. */
+    fun renameTabFiles(old: String, new: String, done: () -> Unit) {
+        val files = open.files
+        val state = open.tabStates.remove(old)
+        if (state != null) open.tabStates[new] = state
+        writer.execute {
+            (state ?: files.read(TAB_STATES + old))?.let { files.write(TAB_STATES + new, it) }
+            files.read(TAB_SHOTS + old)?.let { files.write(TAB_SHOTS + new, it) }
+            files.delete(TAB_STATES + old)
+            files.delete(TAB_SHOTS + old)
+            done()
         }
     }
 
@@ -251,7 +294,6 @@ object AppData {
         changeHistory(update)
         val save = open.historySave
         writer.execute(save::flush)
-        onEdit(false)
     }
 
     fun changeBookmarks(update: (Bookmarks) -> Bookmarks) {

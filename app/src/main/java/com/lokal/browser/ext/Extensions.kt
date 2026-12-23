@@ -20,6 +20,7 @@ import com.lokal.browser.errors.ErrorReports
 import com.lokal.browser.profiles.WebProfiles
 import com.lokal.browser.sync.SyncHub
 import com.lokal.browser.web.Browser
+import com.lokal.browser.web.IconFetch
 import com.lokal.browser.web.PageFiles
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -57,7 +58,7 @@ object Extensions {
         val enabled: Boolean, val hasWindow: Boolean, val hasOptions: Boolean,
     )
     /** On other devices, but not here. */
-    class Offered(val id: String, val name: String, val possible: Boolean)
+    class Offered(val id: String, val name: String, val icon: Bitmap?, val possible: Boolean)
 
     var installed by mutableStateOf(emptyList<View>())
         private set
@@ -285,7 +286,7 @@ object Extensions {
 
     // ───────────────────────────── the list ─────────────────────────────
 
-    private class Info(val name: String, val description: String, val icon: Bitmap?, val hasWindow: Boolean, val hasOptions: Boolean)
+    private class Info(val name: String, val description: String, val icon: Bitmap?, val hasWindow: Boolean, val hasOptions: Boolean, val broken: Boolean = false)
     /** By the file of the package. */
     private val infos = ConcurrentHashMap<String, Info>()
 
@@ -295,11 +296,21 @@ object Extensions {
             val library = withContext(Dispatchers.IO) {
                 AppData.extensions.also { l -> for (e in l.installed) if (!infos.containsKey(e.file)) infos[e.file] = infoOf(l.packageOf(e), e) }
             }
+            val described = withContext(Dispatchers.IO) {
+                try { library.installed.count { e -> infos[e.file]?.takeIf { !it.broken }?.let { library.describe(e.id, it.name, it.icon?.let(::sharedIcon)) } == true } > 0 }
+                catch (x: IOException) { ErrorReports.report(x, unhandled = false); false }
+            }
+            if (described) AppData.onEdit(false)
+            val others = withContext(Dispatchers.IO) {
+                library.known.filterKeys { id -> library.installed.none { it.id == id } }.map { (id, v) ->
+                    Offered(id, SharedExtension.nameIn(v) ?: KNOWN[id] ?: "Расширение $id", SharedExtension.iconIn(v)?.let(IconFetch::decode), SharedExtension.parse(id, v) != null)
+                }.sortedBy { it.name.lowercase() }
+            }
             if (session !== s) return@launch
             installed = library.installed.mapNotNull { e -> infos[e.file]?.let { i ->
                 View(e.id, i.name, i.description, e.version, e.fromStore, i.icon, states[e.id].let { it?.enabled == true && it.stamp == e.stamp }, i.hasWindow, i.hasOptions)
             } }.sortedBy { it.name.lowercase() }
-            offered = library.known.filterKeys { id -> library.installed.none { it.id == id } }.map { (id, v) -> Offered(id, KNOWN[id] ?: "Расширение $id", SharedExtension.parse(id, v) != null) }.sortedBy { it.name.lowercase() }
+            offered = others
             loaded = true
         }
     }
@@ -307,7 +318,14 @@ object Extensions {
     private fun infoOf(pack: File, e: InstalledExtension): Info = try {
         ExtPackage(pack).use { p -> ExtManifest.parse(p::read).let { Info(it.name, it.description, RunningExtension.iconOf(p, it), it.hasAction, it.options != null) } }
     } catch (_: IOException) {
-        Info(KNOWN[e.id] ?: "Расширение", "Пакет испорчен. Удалите расширение и установите снова", null, false, false)
+        Info(KNOWN[e.id] ?: "Расширение", "Пакет испорчен. Удалите расширение и установите снова", null, false, false, broken = true)
+    }
+
+    /** Small enough for the shared list; null — couldn't make it so. */
+    private fun sharedIcon(icon: Bitmap): ByteArray? = listOf(64, 48, 32).firstNotNullOfOrNull { side ->
+        val small = if (maxOf(icon.width, icon.height) <= side) icon
+        else Bitmap.createScaledBitmap(icon, (icon.width * side / maxOf(icon.width, icon.height)).coerceAtLeast(1), (icon.height * side / maxOf(icon.width, icon.height)).coerceAtLeast(1), true)
+        IconFetch.png(small).takeIf { it.size <= SharedExtension.ICON_BYTES }
     }
 
     // ───────────────────────────── installing ─────────────────────────────

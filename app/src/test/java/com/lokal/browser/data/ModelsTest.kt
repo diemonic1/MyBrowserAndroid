@@ -56,7 +56,6 @@ class ModelsTest {
         val t = Tabs(listOf(TabState("1", "https://ya.ru/", "Я"), TabState("2", "about:blank", "")), "1")
         assertEquals(t, Tabs.fromJson(again(t.toJson())))
         assertNull(Tabs.fromJson(again(t.copy(activeId = "9").toJson())).activeId)
-        assertEquals("""[{"Url":"https://ya.ru/","Title":"Я"}]""".let { org.json.JSONArray(it).toString() }, t.forSync().toString())
     }
 
     @Test fun profiles() {

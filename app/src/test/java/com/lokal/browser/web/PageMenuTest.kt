@@ -22,8 +22,6 @@ class PageMenuTest {
         assertEquals(TabState("a", "https://a.ru/2", "A2", desktop = true), saved.items[0])
         assertFalse(saved.items[1].desktop)
         assertFalse(saved.desktop("a", false).items[0].desktop)
-        // The choice is this phone's own.
-        assertFalse("Desktop" in tabs.forSync().toString())
     }
 
     @Test fun photoSize() {

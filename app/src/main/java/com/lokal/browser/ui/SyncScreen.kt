@@ -73,24 +73,23 @@ private fun isWaitingForUser() = SyncHub.phase == SyncPhase.Synced && SyncHub.qu
 
 private fun statusText() = if (isWaitingForUser()) "Нужен ваш ответ" else when (SyncHub.phase) {
     SyncPhase.Off -> "Выключена"
-    SyncPhase.Waiting -> "Сейчас начнётся"
+    SyncPhase.Edited -> "Есть неотправленные правки"
     SyncPhase.Working -> "Идёт синхронизация…"
     SyncPhase.Synced -> "Всё синхронизировано"
     SyncPhase.Error -> "Не получилось"
 }
 
-private val waiting = Color(0xFFF2C14E)
+/** Green — everything but the history and tabs is in the cloud, white — not yet or a pass the user waits for, red — an error (SYNC.md, 7). */
+internal fun syncColor(phase: SyncPhase = SyncHub.phase): Color = when (phase) {
+    SyncPhase.Off -> Lk.subtle
+    SyncPhase.Synced -> Color(0xFF5BC46A)
+    SyncPhase.Error -> Lk.red
+    SyncPhase.Edited, SyncPhase.Working -> Lk.white
+}
 
 @Composable
 private fun StatusDot() {
-    val color by animateColorAsState(
-        if (isWaitingForUser()) waiting else when (SyncHub.phase) {
-            SyncPhase.Off -> Lk.subtle
-            SyncPhase.Synced -> Color(0xFF5BC46A)
-            SyncPhase.Error -> Lk.red
-            else -> waiting
-        }, Motion.show(), label = "status",
-    )
+    val color by animateColorAsState(syncColor(), Motion.show(), label = "status")
     Box(Modifier.size(9.dp).clip(CircleShape).background(color))
 }
 

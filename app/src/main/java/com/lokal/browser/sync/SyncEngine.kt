@@ -5,6 +5,7 @@ import com.lokal.browser.data.ProfileCrypto
 import com.lokal.browser.data.ProfileFiles
 import com.lokal.browser.data.ProfileInfo
 import com.lokal.browser.profiles.ProfileVault
+import com.lokal.browser.web.isWebUrl
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -33,8 +34,8 @@ class SyncEngine(
     private val place: String = "",
     private val isCancelled: () -> Boolean = { false },
 ) {
-    /** A file to be sent. [quiet] — it changes all the time (history, tabs) and may wait a little. */
-    private class Outgoing(val data: ByteArray, val publicKey: String?, val quiet: Boolean = false) {
+    /** A file to be sent. [quiet] — it changes all the time (history, tabs): it waits for [QUIET_MS]. */
+    private class Outgoing(val data: ByteArray, val publicKey: String?, val quiet: Boolean = false, /** For the journal. */ val count: Int = 0) {
         /** Of the data before encryption: the cipher is different every time. */
         val version: String by lazy { SyncCrypto.hash(data + publicKey.orEmpty().toByteArray()) }
     }
@@ -42,6 +43,8 @@ class SyncEngine(
     private class Remote {
         var etag: String? = null
         var manifest = SyncManifest()
+        /** The manifest has been read, not only seen in the list. */
+        var isKnown = false
         /** Group → the version of its index of pictures and the index. */
         val blobs = HashMap<String, Pair<String, Map<String, BlobPlace>>>()
     }
@@ -67,7 +70,12 @@ class SyncEngine(
     /** Names in the device's folder when it was last listed; null — cleaned up. */
     private var own: Set<String>? = null
     private var listedAt: Long? = null
-    private var sentAt: Long? = null
+    /** Quiet files that differ from those in the cloud → since when. */
+    private val quietSince = HashMap<String, Long>()
+    /** Files that go at once, quiet or not. */
+    private val urgent = HashSet<String>()
+    /** Section → records the user has changed since it was last sent; for the journal. */
+    private val mine = HashMap<String, HashSet<String>>()
     @Volatile private var common: SyncState? = null
 
     /** Profiles not synced now, and why (id → text for the user). */
@@ -76,7 +84,7 @@ class SyncEngine(
     /** Bytes sent since the engine was made. */
     @Volatile var sentBytes = 0L
         private set
-    /** Changes of the history and tabs are waiting: they are sent no more often than once in two minutes. */
+    /** Changes of the history and tabs are waiting for their time. */
     @Volatile var waiting = false
         private set
     /** The other devices as they last wrote about themselves. */
@@ -92,11 +100,34 @@ class SyncEngine(
     /** The profile is closed: nothing of it stays in memory. Not during [run]. */
     fun forget(profileId: String) { opened.remove(profileId); checked.remove(profileId) }
 
+    // ───────────────────────────── what a pass has done ─────────────────────────────
+
+    private val sent = sortedMapOf<SyncKind, Int>()
+    private val got = LinkedHashMap<String, MutableMap<SyncKind, Int>>()
+    private var closed = 0
+
+    /** Of the last [run], also of one that has failed on the way. */
+    @Synchronized
+    fun report() = SyncReport(sent.toMap(), got.mapValues { it.value.toMap() }, closed)
+
+    private fun noteGot(device: String, kinds: Map<SyncKind, Int>) {
+        if (kinds.isEmpty()) return
+        val name = remotes[device]?.manifest?.name?.ifEmpty { null } ?: device
+        val all = got.getOrPut(name) { sortedMapOf() }
+        for ((kind, n) in kinds) all.merge(kind, n, Int::plus)
+    }
+
     // ───────────────────────────── one pass ─────────────────────────────
 
-    /** Reads what is new on other devices, merges, applies it here, sends its own. [force] — the user asked: don't wait, look for new devices. */
+    /**
+     * Reads what is new on other devices, merges, applies it here, sends its own. [force] — look for new devices now; [quiet] — the
+     * history and tabs go too, without waiting for their time.
+     */
     @Synchronized
-    fun run(force: Boolean = false) {
+    fun run(force: Boolean = false, quiet: Boolean = force) {
+        sent.clear()
+        got.clear()
+        closed = 0
         loadPublished()
         readManifests(force)
         val output = LinkedHashMap<String, Outgoing>()
@@ -108,7 +139,7 @@ class SyncEngine(
                 check()
                 syncProfile(p, output)
             }
-            publish(output, force)
+            publish(output, quiet)
             cleanUp()
         } finally {
             packs.clear()
@@ -147,6 +178,7 @@ class SyncEngine(
             if (manifest.format > SyncManifest.FORMAT)
                 throw SyncException("На устройстве «${manifest.name}» более новая версия синхронизации. Обновите MyBrowser на телефоне.")
             remote.manifest = manifest
+            remote.isKnown = true
             remote.etag = r.etag
         }
         devices = remotes.values.map { OtherDevice(it.manifest.name, it.manifest.utc) }
@@ -209,12 +241,14 @@ class SyncEngine(
         Document(id, version, parsed(String(data), SyncItem::readShared) ?: throw broken(path(id, name)))
     }
 
-    private fun mergeAll(state: SyncState, documents: List<Document>) {
-        for (d in documents) {
-            state.merge(d.items, now())
-            state.seen[d.device] = d.version
-        }
+    /** Returns by devices what has come from them. */
+    private fun mergeAll(state: SyncState, documents: List<Document>): Map<String, List<String>> = documents.associate { d ->
+        val news = state.merge(d.items, now())
+        state.seen[d.device] = d.version
+        d.device to news
     }
+
+    private fun noteMine(section: String, edits: List<String>) { if (edits.isNotEmpty() && !dry) mine.getOrPut(section) { HashSet() } += edits }
 
     /** What waits to be applied, without what waits only because this phone doesn't know it. */
     private fun wanted(state: SyncState): Map<String, String?> = state.items.filter { (key, it) -> it.pending && canApply(key) }.mapValues { it.value.shared }
@@ -236,7 +270,7 @@ class SyncEngine(
     /** To keep what was deleted on another device: the record is alive again, for everyone. */
     fun restore(itemKey: String) {
         val c = common ?: return
-        synchronized(c) { c.items[itemKey]?.let { if (it.deleted && it.local != null) it.change(it.local, now(), device) } }
+        synchronized(c) { c.items[itemKey]?.let { if (it.deleted && it.local != null) { it.change(it.local, now(), device); noteMine("c", listOf(itemKey)) } } }
     }
 
     private fun syncCommon(output: MutableMap<String, Outgoing>) {
@@ -245,8 +279,8 @@ class SyncEngine(
         val blobs = HashMap<String, () -> ByteArray?>()
         val local = host.captureCommon(blobs)
         val pending = synchronized(state) {
-            state.diff(local, now(), device, state.isNew && documents.isNotEmpty(), PhoneRecords::keepUnknown)
-            mergeAll(state, documents)
+            noteMine("c", state.diff(local, now(), device, state.isNew && documents.isNotEmpty(), PhoneRecords::keepUnknown))
+            for ((id, news) in mergeAll(state, documents)) noteGot(id, SyncKind.count(news))
             wanted(state)
         }
         if (pending.isNotEmpty() && !dry) {
@@ -287,7 +321,7 @@ class SyncEngine(
         skippedNow.remove(p.id)
         val privateKey = host.privateKey(p.id)
         try {
-            val tabs = host.tabs(p)
+            var tabs = host.tabs(p)
             val versions = crypto?.publicKey.orEmpty() + remotes.entries.joinToString("|") { (id, r) -> "$id ${r.manifest.files["p-${p.id}"]} ${r.manifest.files["h-${p.id}"]}" }
             if (tabs == null && checked[p.id] == versions && "p-${p.id}" in published!!.files) return
             val files = host.read(p)?.files ?: return
@@ -305,14 +339,49 @@ class SyncEngine(
             val publicKey = crypto?.publicKey
             output["p-${p.id}"] = Outgoing(known.main.document().toByteArray(), publicKey)
             output["h-${p.id}"] = Outgoing(known.history.document().toByteArray(), publicKey, quiet = true)
-            if (tabs != null) {
-                val shown = tabs.filter { it.url.startsWith("http://", true) || it.url.startsWith("https://", true) }
-                output["t-${p.id}"] = Outgoing(shown.joinToString(",", "[", "]") { JsonText.of("Url" to JsonText.quote(it.url), "Title" to JsonText.quote(it.title)) }.toByteArray(), publicKey, quiet = true)
+            if (tabs != null) exchangeTabs(p, privateKey)?.let { others ->
+                val asks = "q-${p.id}"
+                if (others.requests.isNotEmpty() || asks in published!!.files) output[asks] = Outgoing(others.requestsText().toByteArray(), publicKey, count = others.requests.values.sumOf { it.size })
+                // Some of them might have just been closed.
+                tabs = host.tabs(p)
             }
+            tabs?.let { all -> output["t-${p.id}"] = Outgoing(OtherTabs.tabsText(all).toByteArray(), publicKey, quiet = true, count = all.count { isWebUrl(it.url) }) }
             pack(p.id, known.main, publicKey, blobs, privateKey, output)
         } finally {
             privateKey?.fill(0)
         }
+    }
+
+    /** Tabs of other devices, and what they ask to close here (SYNC.md, 5.4). Null — the profile has been closed. */
+    private fun exchangeTabs(p: ProfileInfo, privateKey: ByteArray?): OtherTabs? {
+        val known = host.otherTabs(p) ?: return null
+        if (dry) return known
+        val fresh = HashMap<String, DeviceTabs>()
+        val answered = HashMap<String, String>()
+        val asked = ArrayList<CloseRequest>()
+        // Nothing can be said about these now: what was known of them stays.
+        val silent = HashSet<String>()
+        for ((id, remote) in remotes) {
+            known.answered[id]?.let { answered[id] = it }
+            if (!remote.isKnown) { silent += id; continue }
+            val requests = remote.manifest.files["q-${p.id}"]
+            if (requests != null && requests != known.answered[id]) readRemote(id, "q-${p.id}", privateKey)?.let { asked += OtherTabs.readRequests(String(it), device); answered[id] = requests }
+            val version = remote.manifest.files["t-${p.id}"] ?: continue
+            val old = known.devices[id]
+            if (old?.version == version) { fresh[id] = old.copy(name = remote.manifest.name); continue }
+            val tabs = readRemote(id, "t-${p.id}", privateKey)?.let { OtherTabs.readTabs(String(it)) }
+            if (tabs == null) { silent += id; continue }
+            fresh[id] = DeviceTabs(remote.manifest.name, version, tabs)
+            noteGot(id, mapOf(SyncKind.Tabs to tabs.size))
+        }
+        if (asked.isNotEmpty()) host.closeTabs(p, asked).let { if (it > 0) { closed += it; urgent += "t-${p.id}" } }
+        repeat(COMMIT_TRIES) {
+            check()
+            val old = host.otherTabs(p) ?: return null
+            val new = old.received(fresh, silent, answered, now())
+            if (new == old || host.commitOtherTabs(p, old, new)) return new
+        }
+        return null
     }
 
     private fun stateOf(text: String?): SyncState =
@@ -343,9 +412,10 @@ class SyncEngine(
             captureFiles(known, local, blobs)
             if (!mayDelete(p, state, local)) return false
         }
-        state.diff(local, now(), device, join, PhoneRecords::keepUnknown)
-        mergeAll(state, documents)
+        noteMine((if (history) "h-" else "p-") + p.id, state.diff(local, now(), device, join, PhoneRecords::keepUnknown))
+        val news = mergeAll(state, documents)
         if (history) trim(state)
+        for ((id, keys) in news) noteGot(id, SyncKind.count(keys.filter { it in state.items }))
 
         if (!dry) {
             val (files, records) = wanted(state).entries.partition { it.key.startsWith("f/") }
@@ -476,11 +546,13 @@ class SyncEngine(
         readManifests(force = true)
     }
 
+    private fun sealOf(publicKey: String?) = "seal:" + if (publicKey == null) "" else SyncCrypto.hash(publicKey.toByteArray())
+
     /** Puts together packs of the pictures that aren't in our folder yet: also of those got from others, whose devices may disappear. */
     private fun pack(group: String, state: SyncState, publicKey: String?, blobs: Map<String, () -> ByteArray?>, privateKey: ByteArray?, output: MutableMap<String, Outgoing>) {
         val index = LinkedHashMap(published!!.blobs[group].orEmpty())
         // The profile got a password or lost it: its pictures are closed (or opened) anew.
-        val seal = "seal:" + if (publicKey == null) "" else SyncCrypto.hash(publicKey.toByteArray())
+        val seal = sealOf(publicKey)
         if (seal !in index) index.clear()
         index[seal] = BlobPlace("", 0, 0)
         // Extensions are big and of no use here: they stay with those who have them (SYNC.md, 6.6).
@@ -511,15 +583,17 @@ class SyncEngine(
     // ───────────────────────────── sending ─────────────────────────────
 
     /** First the data, the manifest last: nobody must see a half. */
-    private fun publish(output: Map<String, Outgoing>, force: Boolean) {
+    private fun publish(output: Map<String, Outgoing>, quietToo: Boolean) {
         val published = published!!
-        val changed = output.entries.filter { (name, file) -> name.startsWith("k-") || published.files[name] != file.version }
+        val different = output.entries.filter { (name, file) -> name.startsWith("k-") || published.files[name] != file.version }
         val profiles = host.profiles().map { it.id }.toSet()
         val stale = published.files.keys.filter { it != "c" && it != "b-c" && it.substringAfter('-') !in profiles }
-        waiting = false
+        // The manifest goes on naming the former versions of those that wait.
+        quietSince.keys.retainAll(different.filter { it.value.quiet }.mapTo(HashSet()) { it.key })
+        val (changed, later) = different.partition { (name, file) -> !file.quiet || quietToo || name in urgent || isTime(name, file) }
+        waiting = later.isNotEmpty()
+        urgent.retainAll(different.mapTo(HashSet()) { it.key })
         if (changed.isEmpty() && stale.isEmpty() && !published.unfinished) return
-        val soon = sentAt.let { it != null && now() - it in 0 until QUIET_EVERY }
-        if (!force && !published.unfinished && stale.isEmpty() && changed.all { it.value.quiet } && soon) { waiting = true; return }
 
         // Written down before the first file goes: if the app is killed on the way, the next start sends these again and writes the manifest.
         published.unfinished = true
@@ -543,8 +617,26 @@ class SyncEngine(
         store.put(path, SyncCrypto.seal(key, path, SyncManifest(deviceName, SyncManifest.utc(now()), LinkedHashMap(published.files)).toJson().toByteArray()))
         published.unfinished = false
         savePublished()
-        sentAt = now()
+        for ((name, file) in changed) noteSent(name, file)
         for (name in stale) store.delete(path(device, name))
+    }
+
+    /** A quiet file waits, unless the cloud has none yet or has it closed with another key (or open): that must not stay so. */
+    private fun isTime(name: String, file: Outgoing): Boolean {
+        val published = published!!
+        if (name !in published.files || sealOf(file.publicKey) !in published.blobs[name.drop(2)].orEmpty()) return true
+        return now() - quietSince.getOrPut(name) { now() } !in 0 until QUIET_MS
+    }
+
+    private fun noteSent(name: String, file: Outgoing) {
+        quietSince.remove(name)
+        urgent -= name
+        val kinds = when {
+            name.startsWith("t-") -> mapOf(SyncKind.Tabs to file.count)
+            name.startsWith("q-") -> if (file.count == 0) emptyMap() else mapOf(SyncKind.Requests to file.count)
+            else -> mine.remove(name)?.let(SyncKind::count).orEmpty()
+        }
+        for ((kind, n) in kinds) sent.merge(kind, n, Int::plus)
     }
 
     private fun savePublished(without: Set<String> = emptySet()) = writeState(host.stateFiles, PUBLISHED, published!!.toJson(without), written)
@@ -552,7 +644,6 @@ class SyncEngine(
     /** Deletes from our folder what the manifest and the indexes no longer mention: old packs, files under the old password. */
     private fun cleanUp() {
         val names = own ?: return
-        if (waiting) return
         val published = published!!
         val used = published.files.keys + published.blobs.values.flatMap { it.values }.map { it.pack } + MANIFEST
         for (name in names - used) store.delete(path(device, name))
@@ -593,7 +684,8 @@ class SyncEngine(
         const val HISTORY = "sync-h.json"
         private const val HISTORY_MAX = com.lokal.browser.data.History.MAX
         private const val LIST_EVERY = 15 * 60_000L
-        private const val QUIET_EVERY = 2 * 60_000L
+        /** How long changes of the history and tabs wait. */
+        const val QUIET_MS = 5 * 60_000L
         private const val PACK = 6 * 1024 * 1024
         private const val PACKS_IN_MEMORY = 16L * 1024 * 1024
         private const val MASS = 20

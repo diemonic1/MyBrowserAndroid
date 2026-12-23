@@ -190,6 +190,9 @@ class TestSyncActivity : Activity() {
         override fun flush() {}
         override fun privateKey(profileId: String): ByteArray? = null
         override fun tabs(profile: ProfileInfo) = emptyList<SharedTab>()
+        override fun closeTabs(profile: ProfileInfo, requests: List<com.lokal.browser.sync.CloseRequest>) = 0
+        override fun otherTabs(profile: ProfileInfo) = com.lokal.browser.sync.OtherTabs()
+        override fun commitOtherTabs(profile: ProfileInfo, old: com.lokal.browser.sync.OtherTabs, new: com.lokal.browser.sync.OtherTabs) = true
         override fun confirmMassDelete(profile: ProfileInfo, count: Int) = null
     }
 }

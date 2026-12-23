@@ -6,10 +6,12 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.lokal.browser.BrowserApp
 import com.lokal.browser.data.AppData
+import com.lokal.browser.data.JsonStore
 import com.lokal.browser.data.ProfileCrypto
 import com.lokal.browser.data.ProfileInfo
 import com.lokal.browser.errors.ErrorReports
@@ -26,7 +28,21 @@ import org.json.JSONObject
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 
-enum class SyncPhase { Off, Waiting, Working, Synced, Error }
+/** What the colour of the sync tells (SYNC.md, 7). The history, tabs and icons never change it. */
+enum class SyncPhase {
+    Off, /** Edits not sent yet. */ Edited, /** A pass the user has started. */ Working, Synced, Error;
+
+    companion object {
+        /** Pure, tested in SyncAppTest. */
+        fun of(enabled: Boolean, byUser: Boolean, failed: Boolean, edited: Boolean): SyncPhase = when {
+            !enabled -> Off
+            byUser -> Working
+            failed -> Error
+            edited -> Edited
+            else -> Synced
+        }
+    }
+}
 
 /** What the sync can't decide without the user. */
 sealed interface SyncQuestion {
@@ -54,7 +70,14 @@ object SyncHub {
         private set
     private var stored = SyncSettings()
 
-    var phase by mutableStateOf(SyncPhase.Off)
+    val phase: SyncPhase get() = SyncPhase.of(isEnabled, byUser, error != null, edits != sentEdits)
+    /** The pass going on or about to begin was started by the user. */
+    private var byUser by mutableStateOf(false)
+    /** Counts edits that aren't quiet; [sentEdits] — how many of them the last good pass has seen. */
+    private var edits by mutableIntStateOf(0)
+    private var sentEdits by mutableIntStateOf(0)
+    /** What the passes have done, newest first. */
+    var journal by mutableStateOf(emptyList<JournalEntry>())
         private set
     var error by mutableStateOf<String?>(null)
         private set
@@ -87,6 +110,7 @@ object SyncHub {
     /** Something has changed here since the last pass began. */
     private var edited = false
     private var again = false
+    private var passing = false
     private val forgetLater = HashSet<String>()
 
     // ───────────────────────────── settings ─────────────────────────────
@@ -106,13 +130,27 @@ object SyncHub {
         if (settings != null) return
         try {
             val read = withContext(Dispatchers.IO) { SyncSettings.load(SyncSettings.store(AppData.syncFiles).read(), KeystoreBox, "${Build.MANUFACTURER} ${Build.MODEL}") }
+            val was = withContext(Dispatchers.IO) { SyncJournal.fromJson(journalStore().read()) }
             if (settings != null) return
+            journal = was
             settings = read
             stored = read
             loadError = null
         } catch (e: IOException) {
             ErrorReports.report(e, unhandled = false)
             loadError = "Не получилось прочитать настройки синхронизации. Закройте браузер и откройте снова."
+        }
+    }
+
+    private fun journalStore() = JsonStore(AppData.syncFiles, SyncJournal.FILE)
+
+    /** A pass that has changed nothing writes nothing. */
+    private fun note(report: SyncReport) {
+        val new = SyncJournal.add(journal, JournalEntry(System.currentTimeMillis(), report))
+        if (new === journal) return
+        journal = new
+        scope.launch(Dispatchers.IO) {
+            try { AppData.inOrder { journalStore().write(SyncJournal.toJson(journal)) } } catch (e: IOException) { ErrorReports.report(e, unhandled = false) }
         }
     }
 
@@ -164,6 +202,7 @@ object SyncHub {
             edit { it.copy(enabled = false) }
             throw e
         }
+        byUser = true
         begin()
     }
 
@@ -171,7 +210,6 @@ object SyncHub {
         generation++
         engine = null
         edited = true
-        phase = SyncPhase.Waiting
         error = null
         rhythm.forget()
         if (onScreen) rhythm.opened(now(), edited = true)
@@ -197,8 +235,10 @@ object SyncHub {
             host = null
             gate.unlock()
             rhythm.forget()
-            phase = SyncPhase.Off
+            byUser = false
+            sentEdits = edits
             error = null
+            AppData.forgetOtherTabs()
             lastAt = null
             devices = emptyList()
             skipped = emptyMap()
@@ -215,8 +255,8 @@ object SyncHub {
     private fun onEdit(quiet: Boolean) {
         if (!isEnabled) return
         edited = true
-        // The history and tabs change with every page and are sent once in two minutes: the check of each minute is enough for them.
-        if (!quiet) { rhythm.edited(now()); schedule() }
+        // The history and tabs change with every page and are sent five minutes later: the check of each minute is enough for them.
+        if (!quiet) { edits++; rhythm.edited(now()); schedule() }
     }
 
     fun onForeground() {
@@ -233,8 +273,9 @@ object SyncHub {
         if (isEnabled && (edited || engine?.waiting == true)) scope.launch { pass(force = true) }
     }
 
+    /** The user wants everything to go now, the history and tabs too. */
     fun syncNow() {
-        if (isEnabled) scope.launch { pass(force = true) }
+        if (isEnabled) scope.launch { pass(force = true, user = true) }
     }
 
     private fun schedule() {
@@ -249,55 +290,66 @@ object SyncHub {
 
     private fun canRun() = isEnabled && ProfileManager.busy == null
 
-    private suspend fun pass(force: Boolean) {
-        if (!canRun()) return
+    /** [force] — nothing waits, also the history and tabs. */
+    private suspend fun pass(force: Boolean, user: Boolean = false) {
+        if (!canRun()) { byUser = false; return }
+        if (user) byUser = true
+        if (force) again = true
         rhythm.started(now())
         if (engine == null) {
-            if (creating || !create()) return
+            // Whoever makes it goes on with the pass.
+            if (creating) return
+            if (!create()) { byUser = false; return }
         }
-        if (!gate.tryLock()) { if (force) again = true; return }
+        // The pass going on repeats itself; anyone else holds the gate only for a moment.
+        if (!gate.tryLock()) { if (!passing) { rhythm.edited(now()); schedule() }; return }
         val e = engine
         val h = host
-        if (!canRun() || e == null || h == null) { gate.unlock(); schedule(); return }
+        if (!canRun() || e == null || h == null) { gate.unlock(); byUser = false; schedule(); return }
+        val all = again
+        again = false
+        passing = true
         cancelled = false
-        // The usual check of every minute isn't worth showing.
-        if (force || phase != SyncPhase.Synced) phase = SyncPhase.Working
         edited = false
+        val seen = edits
+        // The same trouble again isn't news.
+        val failedBefore = error
         val began = onScreen
         val asked = askedNow.apply { clear() }
         try {
-            withContext(Dispatchers.IO) { e.run(force) }
+            withContext(Dispatchers.IO) { e.run(all) }
             rhythm.succeeded(now())
             lastAt = System.currentTimeMillis()
             devices = e.devices
             skipped = e.skipped.toMap()
-            phase = SyncPhase.Synced
+            sentEdits = seen
             error = null
+            note(e.report())
             showQuestions(questions.filter { it is SyncQuestion.MassDelete && it.profile.id in asked } + deletedElsewhere(e))
         } catch (_: CancellationException) {
             edited = true
-            if (isEnabled) phase = SyncPhase.Waiting
         } catch (x: Exception) {
             edited = true
             // Cut off in the middle, anything may be in its way.
-            if (cancelled) phase = SyncPhase.Waiting
+            if (cancelled) Unit
             // Android had frozen the app in the background, and the connection died: that isn't a failure yet.
-            else if (!began && onScreen) { phase = SyncPhase.Waiting; rhythm.opened(now(), edited = true) }
-            else fail(x)
+            else if (!began && onScreen) rhythm.opened(now(), edited = true)
+            else {
+                fail(x)
+                note(e.report().copy(error = error.takeIf { it != failedBefore }))
+            }
         } finally {
             h.passEnded()
             forgetLater.forEach(e::forget)
             forgetLater.clear()
+            passing = false
             gate.unlock()
         }
-        val more = again
-        again = false
-        if (more && isEnabled) pass(force = true) else schedule()
+        if (again && isEnabled) pass(force = true) else { byUser = false; schedule() }
     }
 
     private fun fail(x: Exception) {
         rhythm.failed(now())
-        phase = SyncPhase.Error
         error = when (x) {
             is SyncException -> x.message
             is JsonError -> "Файл синхронизации испорчен."
@@ -313,7 +365,7 @@ object SyncHub {
         val s = settings ?: return false
         val mine = generation
         creating = true
-        if (phase != SyncPhase.Error) phase = SyncPhase.Working
+        val failedBefore = error
         try {
             val c = connection(s)
             c.problem()?.let { throw SyncException(it) }
@@ -324,7 +376,11 @@ object SyncHub {
             host = h
             return true
         } catch (x: Exception) {
-            if (mine == generation) { fail(x); schedule() }
+            if (mine == generation) {
+                fail(x)
+                if (error != failedBefore) note(SyncReport(error = error))
+                schedule()
+            }
             return false
         } finally {
             creating = false
@@ -370,7 +426,11 @@ object SyncHub {
             e.recheck(p.id)
             if (p.id != AppData.profile.id) forget(e, p.id)
         }
-        onEdit(false)
+        if (!isEnabled) return
+        // Soon, but that isn't an edit yet; the user's own ones have already told of themselves.
+        edited = true
+        rhythm.edited(now())
+        schedule()
     }
 
     private fun forget(e: SyncEngine, id: String) {

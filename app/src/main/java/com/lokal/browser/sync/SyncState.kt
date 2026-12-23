@@ -88,17 +88,18 @@ class SyncState(
 ) {
     /**
      * Finds what has changed on the phone since the last time. [join] — the first sync with a cloud that already has data: what is here
-     * counts as the oldest. [keep] adds to a changed value the fields of the old one that this phone doesn't know.
+     * counts as the oldest. [keep] adds to a changed value the fields of the old one that this phone doesn't know. Returns what the user has changed.
      */
     fun diff(
         local: Map<String, String>, now: Long, device: String, join: Boolean,
         keep: (key: String, old: String, new: String) -> String = { _, _, new -> new },
-    ) {
+    ): List<String> {
+        val edits = ArrayList<String>()
         for ((key, value) in local) {
             val it = items[key]
             when {
                 // The start page of the PC: every device brings its old settings once, they must not beat the others'.
-                it == null -> items[key] = SyncItem(value, if (join || isTablo(key)) 0 else now, device)
+                it == null -> { items[key] = SyncItem(value, if (join || isTablo(key)) 0 else now, device); edits += key }
                 JsonText.same(value, it.expected) -> {}
                 !it.deleted && JsonText.same(value, it.value) -> it.settle()
                 // A setting appeared after an update while its value had been waiting: not an edit.
@@ -108,6 +109,7 @@ class SyncState(
                     val old = it.shared
                     it.change(if (old == null) value else keep(key, old, value), now, device)
                     it.showHere(value)
+                    edits += key
                 }
             }
         }
@@ -119,28 +121,32 @@ class SyncState(
                 it.deleted -> it.settle()
                 // Icons of sites are a cache: gone from here doesn't mean gone everywhere.
                 key.startsWith("f/tab-icons/") -> { it.hasLocal = true; it.local = null; it.pending = false }
-                else -> it.change(null, now, device)
+                else -> { it.change(null, now, device); edits += key }
             }
         }
+        return edits
     }
 
     /** Records that [diff] would take for deleted ones. */
     fun missing(local: Map<String, String>): List<String> =
         items.filter { (key, it) -> !it.deleted && it.expected != null && key !in local }.map { it.key }
 
-    /** Adds records of another device: the newer ones are taken and wait to be applied. */
-    fun merge(other: Map<String, SyncItem>, now: Long) {
+    /** Adds records of another device: the newer ones are taken and wait to be applied. Returns those whose value has changed. */
+    fun merge(other: Map<String, SyncItem>, now: Long): List<String> {
+        val news = ArrayList<String>()
         val old = now - KEEP_DELETED_MS
         for ((key, r) in other) {
             val it = items[key]
             if (it == null) {
                 if (r.deleted && r.time < old) continue
                 items[key] = r.public().apply { if (!deleted) { hasLocal = true; pending = true } }
+                if (!r.deleted) news += key
                 continue
             }
             // Strings are compared by the codes of their characters, as on every device.
             if (r.time < it.time || (r.time == it.time && r.device <= it.device)) continue
             val here = it.expected
+            if (!JsonText.same(it.shared, r.shared)) news += key
             it.value = r.value
             it.time = r.time
             it.device = r.device
@@ -149,6 +155,7 @@ class SyncState(
             it.pending = it.hasLocal
         }
         items.values.removeAll { it.deleted && !it.hasLocal && it.time < old }
+        return news
     }
 
     /** The file for the cloud. */

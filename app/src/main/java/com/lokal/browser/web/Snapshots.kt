@@ -74,6 +74,14 @@ object Snapshots {
         versions.remove(id)
     }
 
+    /** A closed tab is back under another id. */
+    fun rename(old: String, new: String) {
+        images.remove(old)?.let { images[new] = it }
+        versions.remove(old)?.let { versions[new] = it }
+        // A card that has looked for its picture too early looks again.
+        AppData.renameTabFiles(old, new) { main.post { if (AppData.tabs.items.any { it.id == new }) versions[new] = version(new) + 1 } }
+    }
+
     fun trim() = images.clear()
 
     /** Another profile is open. */

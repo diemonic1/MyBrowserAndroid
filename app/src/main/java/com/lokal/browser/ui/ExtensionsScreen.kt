@@ -91,7 +91,7 @@ private fun InstalledRow(e: Extensions.View) {
 private fun OfferedRow(e: Extensions.Offered) {
     val busy = Extensions.busy[e.id]
     Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(start = 16.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        ExtensionIcon(null)
+        ExtensionIcon(e.icon)
         Column(Modifier.weight(1f).padding(horizontal = 14.dp, vertical = 8.dp), Arrangement.Center) {
             Text(e.name, style = Lk.sansStyle(15.sp, FontWeight.Medium), maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(busy ?: if (e.possible) "Не установлено на телефоне" else "На телефон не ставится", style = Lk.sansStyle(13.sp, color = if (busy != null) Lk.accent else Lk.muted), maxLines = 1)

@@ -232,4 +232,13 @@ class SyncAppTest {
         assertEquals("b1 b2 b3 b4 b5", a.tree())
         assertEquals(a.tree(), b.tree())
     }
+
+    @Test fun colourOfTheSync() {
+        fun of(on: Boolean = true, user: Boolean = false, failed: Boolean = false, edited: Boolean = false) = SyncPhase.of(on, user, failed, edited)
+        assertEquals(SyncPhase.Off, of(on = false, failed = true))
+        assertEquals(SyncPhase.Synced, of())
+        assertEquals(SyncPhase.Edited, of(edited = true))
+        assertEquals(SyncPhase.Error, of(failed = true, edited = true))
+        assertEquals(SyncPhase.Working, of(user = true, failed = true))
+    }
 }

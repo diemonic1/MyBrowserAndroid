@@ -151,13 +151,25 @@ object Browser : Page.Events {
 
     fun undoClosing() {
         // Backwards: each index was right after the closings before it.
-        for (c in closed.asReversed()) AppData.changeTabs { it.restore(c.tab, c.index) }
+        for (c in closed.asReversed()) {
+            val tab = c.tab.copy(id = HistoryEntry.newId())
+            Snapshots.rename(c.tab.id, tab.id)
+            AppData.changeTabs { it.restore(tab, c.index) }
+        }
         closed = emptyList()
     }
 
     fun forgetClosed() {
         for (c in closed) deleteFiles(c.tab.id)
         closed = emptyList()
+    }
+
+    /** Closed from another device: at once and for good. */
+    fun closeAsked(id: String) {
+        val shown = current?.tabId == id
+        remove(id)
+        deleteFiles(id)
+        if (shown) onClosedByPage(null)
     }
 
     private fun deleteFiles(id: String) {

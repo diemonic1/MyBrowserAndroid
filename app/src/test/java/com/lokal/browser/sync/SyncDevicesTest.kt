@@ -426,25 +426,144 @@ class SyncDevicesTest {
         assertSameTrees(a, b)
     }
 
-    @Test fun historyAloneIsSentOnceInTwoMinutes() {
+    private fun sentNames() = cloud.written.map { it.substringAfterLast('/') }
+
+    @Test fun historyAndTabsWaitFiveMinutesAndDoNotGoAlong() {
         val b = phone()
         b.link("x")
         b.sync()
+        val before = b.manifest().files
         cloud.written.clear()
-        clock.now -= 59_000
         b.setHistory(listOf(HistoryEntry("h", "https://x/", "", 5)))
+        b.tabs = emptyList()
         b.sync()
         assertTrue(b.engine.waiting)
-        assertEquals(emptyList<String>(), cloud.written)
-        clock.now += 60_000
+        assertEquals(emptyList<String>(), sentNames())
+        // A bookmark goes alone: the manifest still names the former history and tabs.
+        b.link("y")
         b.sync()
+        assertEquals(listOf("p-default", "manifest"), sentNames())
+        for (name in listOf("h-default", "t-default")) assertEquals(before[name], b.manifest().files[name])
+        assertTrue(b.engine.waiting)
+        cloud.written.clear()
+        repeat(3) { b.sync() }
+        assertEquals(emptyList<String>(), sentNames())
+        b.sync()
+        assertEquals(setOf("h-default", "t-default", "manifest"), sentNames().toSet())
         assertFalse(b.engine.waiting)
-        assertEquals(listOf("h-default", "manifest"), cloud.written.map { it.substringAfterLast('/') })
+        assertEquals("[]", String(b.content("t-default").drop(1).toByteArray()))
         // Asked by the user — at once.
+        cloud.written.clear()
         b.setHistory(emptyList())
-        clock.now -= 59_000
         b.sync(force = true)
-        assertEquals(4, cloud.written.size)
+        assertEquals(listOf("h-default", "manifest"), sentNames())
+    }
+
+    // ───────────────────────────── tabs of other devices ─────────────────────────────
+
+    private fun tab(id: String?, url: String) = SharedTab(id, url, "Т")
+
+    @Test fun tabsOfAnotherDeviceAreSeenAndClosedThere() {
+        val a = pc()
+        val b = phone()
+        a.tabs = listOf(tab("1", "https://one/"), tab("2", "https://two/"))
+        settle(a, b)
+        assertEquals("Устройство aaa", b.others.shown().getValue("aaa").name)
+        assertEquals(a.tabs, b.others.shown().getValue("aaa").tabs)
+        assertFalse("nothing is asked — no file", "q-default" in b.ownFiles())
+        cloud.read.clear()
+        b.sync()
+        assertFalse("read only once", cloud.read.any { "/aaa/t-" in it })
+
+        b.others = b.others.ask("aaa", a.tabs[0], clock.now)
+        assertEquals(listOf("2"), b.others.shown().getValue("aaa").tabs.map { it.id })
+        cloud.written.clear()
+        b.sync()
+        assertEquals(listOf("q-default", "manifest"), sentNames())
+        assertEquals(mapOf(SyncKind.Requests to 1), b.engine.report().sent)
+        // The tabs of the one that was asked go in the same pass, though nobody hurries it.
+        cloud.written.clear()
+        a.sync()
+        assertEquals(listOf("2"), a.tabs.map { it.id })
+        assertEquals(1, a.engine.report().closed)
+        assertEquals(listOf("t-default", "manifest"), sentNames())
+        b.sync()
+        assertEquals(emptyMap<String, Any>(), b.others.requests)
+        assertEquals("{}", String(b.content("q-default").drop(1).toByteArray()))
+        settle(a, b)
+        assertQuiet(a, b)
+        a.restart(); b.restart()
+        assertQuiet(a, b)
+    }
+
+    @Test fun aTabThatHasMovedOnIsNotClosed() {
+        val a = pc()
+        val b = phone()
+        a.tabs = listOf(tab("1", "https://one/"))
+        settle(a, b)
+        b.others = b.others.ask("aaa", a.tabs[0], clock.now)
+        b.sync()
+        a.tabs = listOf(tab("1", "https://other/"))
+        a.sync(force = true)
+        assertEquals(1, a.tabs.size)
+        b.sync()
+        assertEquals("the request is over, the tab is seen again", a.tabs, b.others.shown().getValue("aaa").tabs)
+        // Opened again at the same address, but it is another tab.
+        a.tabs = listOf(tab("9", "https://one/"))
+        settle(a, b)
+        assertEquals(1, a.tabs.size)
+    }
+
+    @Test fun requestsToADeviceThatIsGoneAreForgotten() {
+        val a = pc()
+        val b = phone()
+        a.tabs = listOf(tab("1", "https://one/"))
+        settle(a, b)
+        b.others = b.others.ask("aaa", a.tabs[0], clock.now)
+        cloud.files.keys.removeAll { "/aaa/" in it }
+        b.restart()
+        b.sync(force = true)
+        assertEquals(emptyMap<String, Any>(), b.others.requests)
+        assertEquals(emptyMap<String, Any>(), b.others.shown())
+    }
+
+    @Test fun tabsOfAProfileWithAPasswordAreClosedWithItsKey() {
+        val a = pc()
+        val b = phone()
+        settle(a, b)
+        for (d in listOf(a, b)) {
+            d.addProfile(secret())
+            d.keys["p1"] = ProfileVaultTest.KEYS.privateKey.copyOf()
+            d.open = "p1"
+            d.others = OtherTabs()
+        }
+        a.tabs = listOf(tab("1", "https://one/"))
+        settle(a, b)
+        assertEquals(a.tabs, b.others.shown().getValue("aaa").tabs)
+        b.others = b.others.ask("aaa", a.tabs[0], clock.now)
+        b.sync()
+        assertEquals(1, b.content("q-p1")[0].toInt())
+        assertEquals(1, b.content("t-p1")[0].toInt())
+        a.sync()
+        assertEquals(0, a.tabs.size)
+    }
+
+    // ───────────────────────────── the journal ─────────────────────────────
+
+    @Test fun aPassTellsWhatItHasDone() {
+        val a = pc()
+        val b = phone()
+        settle(a, b)
+        assertTrue(b.engine.report().isEmpty)
+        a.link("x"); a.link("y")
+        a.settings["ui/SearchEngine"] = "\"Google\""
+        a.sync()
+        assertEquals(mapOf(SyncKind.Bookmarks to 2, SyncKind.Settings to 1), a.engine.report().sent)
+        b.sync()
+        assertEquals(mapOf("Устройство aaa" to mapOf(SyncKind.Bookmarks to 2, SyncKind.Settings to 1)), b.engine.report().got)
+        settle(a, b)
+        assertTrue(a.engine.report().isEmpty)
+        assertTrue(b.engine.report().isEmpty)
     }
 
     @Test fun settledDeviceOnlyAsksForManifests() {

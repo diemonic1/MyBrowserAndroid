@@ -3,7 +3,7 @@
 export MSYS_NO_PATHCONV=1
 PKG=com.lokal.browser
 P=.cache/phone; mkdir -p $P
-UNITY=$(grep -oP '(?<=UNITY_ANDROID_PLAYER=).*' local.env | tr -d '\r"' | tr '\\' '/')
+UNITY=$(sed -n 's/^UNITY_ANDROID_PLAYER=//p' local.env | tr -d '\r"' | tr '\\' '/')
 ADB="$UNITY/SDK/platform-tools/adb.exe"
 # Телефон виден дважды (USB и Wi-Fi) — берём первый живой.
 [ -n "$ANDROID_SERIAL" ] || export ANDROID_SERIAL=$("$ADB" devices | awk '$2=="device"{print $1; exit}')

@@ -31,6 +31,8 @@ fun searchPhoto(uri: Uri) {
         try {
             val engine = AppData.settings.imageSearchEngine
             val search = withContext(Dispatchers.IO) { PhotoSearch.read(uri, engine).also { FileChooser.forget(uri) } }
+            // The engine takes its time, and all that is seen meanwhile is its usual page.
+            toast("Отправляем картинку…")
             Browser.openPhotoSearch(search)
             Ui.open(Screen.Page)
         } catch (e: Exception) {
@@ -42,12 +44,12 @@ fun searchPhoto(uri: Uri) {
 }
 
 /** Android's own window listens and turns the speech into text; the app needs no access to the microphone for it. */
-fun openVoiceSearch() {
-    val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+fun openVoiceSearch(action: String = RecognizerIntent.ACTION_RECOGNIZE_SPEECH) {
+    val intent = Intent(action)
         .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_WEB_SEARCH)
         .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ru-RU").putExtra(RecognizerIntent.EXTRA_PROMPT, "Говорите")
         .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
-    SystemAsk.open(intent, onNoApp = { toast("На телефоне нет программы, которая распознаёт речь. Она есть в приложении Google") }) { result ->
+    SystemAsk.open(intent, onNoApp = { toast("На телефоне нет программы для распознавания речи") }) { result ->
         result?.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.let(::openInput)
     }
 }

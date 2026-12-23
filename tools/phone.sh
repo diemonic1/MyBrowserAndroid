@@ -37,3 +37,14 @@ data(){ adb shell run-as $PKG cat files/data/profiles/default/$1; echo; }
 # Данные пользователя: перед проверками save_data, в конце restore_data.
 save_data(){ stop; adb shell "run-as $PKG sh -c 'test -d files/check-backup && echo УЖЕ ЕСТЬ КОПИЯ: сначала restore_data || { cp -r files/data files/check-backup && echo копия сделана; }'"; }
 restore_data(){ stop; adb shell "run-as $PKG sh -c 'test -s files/check-backup/profiles.json && rm -rf files/data && mv files/check-backup files/data && echo данные возвращены'"; }
+# По надписям: page адрес — открыть страницу; ui — что на экране (x y надпись); press "Надпись" [пауза] — нажать. Содержимого страниц не видит.
+page(){ adb shell am start -n $PKG/.MainActivity -a android.intent.action.VIEW -d "'$1'" >/dev/null; sleep ${2:-3}; }
+ui(){ ours && adb shell uiautomator dump /sdcard/Download/mbui.xml >/dev/null && adb shell cat /sdcard/Download/mbui.xml | python -c "
+import sys,re
+s=sys.stdin.buffer.read().decode('utf-8','replace')
+for m in re.finditer(r'<node [^>]*>',s):
+    n=m.group(0); t=re.search(r' text=\"([^\"]*)\"',n).group(1); d=re.search(r'content-desc=\"([^\"]*)\"',n).group(1); b=re.search(r'bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]',n).groups()
+    if t or d: sys.stdout.buffer.write(('%d %d %s\n'%((int(b[0])+int(b[2]))//2,(int(b[1])+int(b[3]))//2,(t or d)[:90])).encode())
+"; adb shell rm -f /sdcard/Download/mbui.xml; }
+at(){ ui | grep -m1 -F "$1" | awk '{print $1,$2}'; }
+press(){ local p=$(at "$1"); [ -n "$p" ] && tap $p ${2:-1} || echo "НЕТ: $1"; }

@@ -64,7 +64,7 @@ fun BottomPanel(address: String?, leftIcon: ImageVector, leftLabel: String, onLe
                 style = Lk.sansStyle(16.sp, color = if (address == null) FieldHint else FieldText),
                 textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
-            IconBtn(Lucide.Mic, ::openVoiceSearch, Modifier.label("Голосовой ввод"), tint = FieldIcon)
+            IconBtn(Lucide.Mic, { openVoiceSearch() }, Modifier.label("Голосовой ввод"), tint = FieldIcon)
         }
         Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.SpaceAround, verticalAlignment = Alignment.CenterVertically) {
             IconBtn(Lucide.User, ::notReady, Modifier.label("Профиль"), tint = Lk.white, size = 25.dp)

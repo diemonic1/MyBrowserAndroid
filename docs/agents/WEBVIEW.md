@@ -63,7 +63,11 @@ Samsung SM-S9210, Android 17 (API 37), WebView 159.0.8154.107, `androidx.webkit`
 - **Google:** `loadDataWithBaseURL("https://lens.google.com/", …)` с формой `encoded_image` + `processed_image_dimensions`; файл кладётся
   скриптом через `DataTransfer`, форма отправляется сама. Открываются результаты.
 - **Яндекс:** открыть `https://yandex.ru/images/`, дождаться `input[type=file]`, положить файл через `DataTransfer`, послать `input` и `change`.
-  Запасной способ — событие `new ClipboardEvent('paste', {clipboardData})` на `body`; тоже работает. Прямая отправка формы (`upfile`) **не** работает.
+  Второй способ (с этапа 7 — основной) — событие `new ClipboardEvent('paste', {clipboardData})` на `body`; тоже работает. Прямая отправка формы (`upfile`) **не** работает.
+
+## Масштаб и перезагрузка
+- `reload()` возвращает прежние масштаб и место, `loadUrl` того же адреса — нет, и записи в «Назад» не добавляет (подробно — `PAGE_MENU.md`).
+- `replyProxy.executeJavaScript` и `postMessage` могут прийти не по порядку: дождаться ответа первого.
 
 ## Прочее
 - `http://` в WebView открывается только с `usesCleartextTraffic="true"` в манифесте.

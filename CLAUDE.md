@@ -4,7 +4,7 @@ Android-версия браузера с ПК (`../MyBrowserWindows`, WinUI 3 + 
 Android WebView. С пользователем общаться **по-русски**.
 
 ## Состояние
-Сделаны каркас (этап 1), вкладки и веб-страница (этап 2), главный экран (этап 3), экран вкладок (этап 4), загрузки, разрешения сайтов, ссылки и окна страниц (этап 5), история и закладки (этап 6). Дальше — по этапам, контекст между ними очищается:
+Сделаны каркас (этап 1), вкладки и веб-страница (этап 2), главный экран (этап 3), экран вкладок (этап 4), загрузки, разрешения сайтов, ссылки и окна страниц (этап 5), история и закладки (этап 6), меню «☰», поиск по фото и голосом, настройки (этап 7). Дальше — по этапам, контекст между ними очищается:
 
 1. `PROGRESS.md` — какой этап следующий, заметки и проблемы.
 2. `docs/PLAN.md` — разделы 0–2 и свой этап. Делать один этап, записать итог в `PROGRESS.md`, остановиться. Этапы 5–13 идут подряд отдельными агентами — план, 0.6.
@@ -47,14 +47,17 @@ app/src/main/java/com/lokal/browser/
              Address («адрес или поиск», короткий адрес), Suggest (подсказки), BrowserIdentity (как представляемся сайтам, план 1.14)
              SiteIcons, IconFetch, LocalNetwork (значки сайтов) — docs/agents/HOME.md
              Questions, SystemAsk, SiteRequests, FileChooser, AppLinks, DefaultBrowser (что просит сайт) — docs/agents/SITES.md
+             PageTranslation, Translator, PageLanguage, DesktopView, PhotoSearch, SiteData (меню «☰», «+», очистка) — docs/agents/PAGE_MENU.md
   downloads/ Downloads (очередь и список), HttpDownload, SavedFile, FileNames, DownloadService (уведомление) — docs/agents/DOWNLOADS.md;
              файлы из самой страницы (`blob:`) — web/PageFiles.kt
   ui/        App (оболочка), Nav (переходы, «Назад»), Motion (все анимации, план 1.15), PageScreen,
              HomeScreen, HomeGrid, Backgrounds, EditButtonsScreen (главный экран) — docs/agents/HOME.md;
              HistoryScreen, BookmarksScreen, BookmarkDialogs, ListHeader (шапка списка с поиском) — docs/agents/BOOKMARKS.md;
              TabsScreen, SettingsScreen, DownloadsScreen, PageQuestions (вопросы сайтов), PressMenu (меню удержания), FullScreenView,
+             PageBars (поиск на странице, полоска перевода), SearchInput (фото и голос), ClearDataDialog, ExtensionsScreen (заготовка) — docs/agents/PAGE_MENU.md;
              Browsing (действия с вкладками), AddressEditor (ввод адреса), BottomPanel, Menu (нижний лист), ErrorConsent, Components (кнопки, окно-вопрос, toast), Theme (Lk), Lucide
-app/src/debug/                     TestErrorActivity: пробная ошибка и пропажа движка по adb
+app/src/debug/                     проверки по adb: TestErrorActivity (пробная ошибка, пропажа движка), TestPhotoActivity (поиск по своей картинке), TestSiteDataActivity (очистка на отдельном профиле)
+app/src/main/assets/page-translate.js  скрипт перевода, копия с ПК
 app/src/test/                      тесты на JVM: data, downloads, errors, ui, web
 docs/agents/WEBVIEW.md             что умеет WebView, числа и обходы — читать перед работой со страницами
 docs/SOURCES_NOTES.md              где в образцах лежит нужное каждому этапу

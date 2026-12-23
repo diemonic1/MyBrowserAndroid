@@ -28,7 +28,7 @@ class PhotoSearch(val engine: SearchEngine, private val jpeg: ByteArray, private
 <script>$FILE
 document.querySelector('input').files=data.files;document.querySelector('form').submit()</script>""".replace(PICTURE, base64)
 
-    /** Puts the file into the field of Yandex's page; [paste] — the other way, as if it was pasted. */
+    /** Gives the file to Yandex's page: as if it was pasted ([paste]) or chosen in its field. */
     fun yandexScript(paste: Boolean): String = ("(()=>{$FILE\n" + if (paste) "document.body.dispatchEvent(new ClipboardEvent('paste',{clipboardData:data,bubbles:true}))" else
         "const f=$FIELD;f.files=data.files;for(const n of ['input','change'])f.dispatchEvent(new Event(n,{bubbles:true}))").plus("})()").replace(PICTURE, base64)
 

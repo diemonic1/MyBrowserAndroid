@@ -130,7 +130,8 @@ class Page(context: Context, val tabId: String, val openerId: String?, desktop: 
         web.webViewClient = Client()
         web.webChromeClient = Chrome()
         web.onScrolled = { dy, y ->
-            panel.onScroll(dy, y)
+            // While a picture is on its way, the page scrolls by itself.
+            if (photo == null) panel.onScroll(dy, y)
             panelShown = panel.shown
         }
         web.onPull = { dp, released ->
@@ -224,27 +225,24 @@ class Page(context: Context, val tabId: String, val openerId: String?, desktop: 
         }
     }
 
-    /** The page of Yandex draws itself for a while, and may ask first whether we are a robot. [given] — how many steps ago it got the picture. */
+    /** The page of Yandex draws itself for a while, and may ask first whether we are a robot. [given] — steps since it first got the picture. */
     private fun giveToYandex(search: PhotoSearch, step: Int, given: Int) {
         if (photo !== search) return
-        if (step * YANDEX_STEP_MS > (if ("captcha" in url) 300_000 else 45_000)) {
+        if (step * YANDEX_STEP_MS > (if ("captcha" in url) 300_000 else 60_000)) {
             photo = null
             finishLoading()
             return events.onMessage(this, "Яндекс не принял картинку. Попробуйте ещё раз или выберите Google в настройках")
         }
-        fun again(given: Int) { web.postDelayed({ giveToYandex(search, step + 1, given) }, YANDEX_STEP_MS) }
-        when (given) {
-            0 -> web.evaluateJavascript(PhotoSearch.YANDEX_READY) { ready ->
-                if (photo !== search) return@evaluateJavascript
-                // It is there, but its page may still be waking up.
-                if (ready == "true" && url.startsWith(PhotoSearch.YANDEX)) web.postDelayed({ if (photo === search) web.evaluateJavascript(search.yandexScript(paste = false), null) }, 600)
-                again(if (ready == "true" && url.startsWith(PhotoSearch.YANDEX)) 1 else 0)
-            }
-            YANDEX_PATIENCE -> {
-                web.evaluateJavascript(search.yandexScript(paste = true), null)
-                again(given + 1)
-            }
-            else -> again(given + 1)
+        fun next(given: Int) { web.postDelayed({ giveToYandex(search, step + 1, given) }, YANDEX_STEP_MS) }
+        if (given % YANDEX_PATIENCE != 0) return next(given + 1)
+        web.evaluateJavascript(PhotoSearch.YANDEX_READY) { ready ->
+            if (photo !== search) return@evaluateJavascript
+            if (ready != "true" || !url.startsWith(PhotoSearch.YANDEX)) return@evaluateJavascript next(given)
+            // It is there, but its page may still be waking up. Not taken — the other way, then the first one again.
+            web.postDelayed({
+                if (photo === search) web.evaluateJavascript(search.yandexScript(paste = given / YANDEX_PATIENCE % 2 == 0), null)
+            }, 600)
+            next(given + 1)
         }
     }
 
@@ -643,8 +641,8 @@ class Page(context: Context, val tabId: String, val openerId: String?, desktop: 
         private val EMPTY by lazy { Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888) }
         private const val IN_A_ROW_MS = 1_500L
         private const val YANDEX_STEP_MS = 400L
-        /** In steps: after that the other way is tried. */
-        private const val YANDEX_PATIENCE = 20
+        /** In steps: the picture is on its way for 6–8 seconds; after so many it is given again. */
+        private const val YANDEX_PATIENCE = 50
         private val OPENED = setOf("http", "https", "about", "blob", "data", "javascript")
     }
 }

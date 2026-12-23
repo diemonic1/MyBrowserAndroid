@@ -1,5 +1,6 @@
 package com.lokal.browser.ui
 
+import com.lokal.browser.data.HomeButton
 import com.lokal.browser.data.AppData
 import com.lokal.browser.web.Browser
 import com.lokal.browser.web.addressOrSearch
@@ -12,6 +13,12 @@ fun openInput(text: String) {
     val url = addressOrSearch(text, AppData.settings.searchEngine)
     val page = Browser.current.takeIf { Ui.nav.current == Screen.Page }
     if (page != null) page.load(url) else Browser.openTab(url)
+    Ui.open(Screen.Page)
+}
+
+/** A site button opens a new tab. */
+fun openButton(button: HomeButton) {
+    Browser.openTab(button.url)
     Ui.open(Screen.Page)
 }
 

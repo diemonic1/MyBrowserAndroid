@@ -34,6 +34,9 @@ class Page(context: Context, val tabId: String, val openerId: String?, private v
         fun onNewWindow(opener: Page): Page?
         fun onCloseWindow(page: Page)
         fun onDownload(page: Page)
+        /** The site's own icon came with the page, or the page named a bigger one. */
+        fun onIcon(page: Page, icon: Bitmap)
+        fun onIconAddress(page: Page, address: String)
         fun onEngineGone(page: Page, crashed: Boolean)
     }
 
@@ -302,6 +305,14 @@ class Page(context: Context, val tabId: String, val openerId: String?, private v
             title = newTitle
             events.onAddress(this@Page)
             events.onTitle(this@Page)
+        }
+
+        override fun onReceivedIcon(view: WebView, icon: Bitmap?) {
+            if (error == null && icon != null) events.onIcon(this@Page, icon)
+        }
+
+        override fun onReceivedTouchIconUrl(view: WebView, address: String?, precomposed: Boolean) {
+            if (error == null && address != null) events.onIconAddress(this@Page, address)
         }
 
         override fun onCreateWindow(view: WebView, isDialog: Boolean, isUserGesture: Boolean, result: Message): Boolean {

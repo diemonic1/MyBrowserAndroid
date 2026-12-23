@@ -71,9 +71,19 @@ class ModelsTest {
     }
 
     @Test fun settings() {
-        val s = Settings(SearchEngine.Yandex, SearchEngine.Google, false)
+        val s = Settings(SearchEngine.Yandex, SearchEngine.Google, false, 3, "background-1.webp")
         assertEquals(s, Settings.fromJson(again(s.toJson())))
         assertEquals(Settings(), Settings.fromJson(JSONObject("""{"SearchEngine":"Bing"}""")))
         assertNull(Settings.fromJson(JSONObject()).errorReports)
+    }
+
+    @Test fun home() {
+        assertEquals(4, Settings.fromJson(JSONObject("""{"HomeColumns":9,"HomeBackground":"../x"}""")).homeColumns)
+        assertNull(Settings.fromJson(JSONObject("""{"HomeBackground":"../x"}""")).homeBackground)
+        val b = listOf(HomeButton("1", "https://ya.ru", "Я"), HomeButton("2", "https://a.ru", ""))
+        assertEquals(b, Home.fromJson(again(Home.toJson(b + b))))
+        assertEquals(listOf(2, 3, 1), listOf(1, 2, 3).moved(0, 2))
+        assertEquals(listOf(3, 1, 2), listOf(1, 2, 3).moved(2, 0))
+        assertEquals(listOf(1), listOf(1).moved(0, 5))
     }
 }

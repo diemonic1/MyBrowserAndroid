@@ -4,7 +4,7 @@ Android-версия браузера с ПК (`../MyBrowserWindows`, WinUI 3 + 
 Android WebView. С пользователем общаться **по-русски**.
 
 ## Состояние
-Сделаны каркас (этап 1), вкладки и веб-страница (этап 2); главный экран и список вкладок — ещё заготовки. Дальше — по этапам, контекст между ними очищается:
+Сделаны каркас (этап 1), вкладки и веб-страница (этап 2), главный экран (этап 3); список вкладок — ещё заготовка. Дальше — по этапам, контекст между ними очищается:
 
 1. `PROGRESS.md` — какой этап следующий, заметки и проблемы.
 2. `docs/PLAN.md` — разделы 0–2 и свой этап. Делать один этап, записать итог в `PROGRESS.md`, остановиться.
@@ -44,7 +44,10 @@ app/src/main/java/com/lokal/browser/
   errors/    отчёты об ошибках — docs/agents/ERRORS.md
   web/       Browser (вкладки и их страницы), Page, BrowserWebView, PageError, PanelRules — docs/agents/TABS.md;
              Address («адрес или поиск», короткий адрес), Suggest (подсказки), BrowserIdentity (как представляемся сайтам, план 1.14)
-  ui/        App (оболочка), Nav (переходы, «Назад»), HomeScreen, PageScreen, TabsScreen, SettingsScreen,
+             SiteIcons, IconFetch, LocalNetwork (значки сайтов) — docs/agents/HOME.md
+  ui/        App (оболочка), Nav (переходы, «Назад»), Motion (все анимации, план 1.15), PageScreen,
+             HomeScreen, HomeGrid, Backgrounds, EditButtonsScreen (главный экран) — docs/agents/HOME.md;
+             TabsScreen, SettingsScreen,
              Browsing (действия с вкладками), AddressEditor (ввод адреса), BottomPanel, Menu (нижний лист), ErrorConsent, Components (кнопки, окно-вопрос, toast), Theme (Lk), Lucide
 app/src/debug/                     TestErrorActivity: пробная ошибка и пропажа движка по adb
 app/src/test/                      тесты на JVM: data, errors, ui, web

@@ -1,5 +1,6 @@
 package com.lokal.browser.ui
 
+import com.lokal.browser.data.HomeButton
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -32,6 +33,9 @@ object Ui {
     var nav by mutableStateOf(NavStack())
     /** The open bottom menu. */
     var menu by mutableStateOf<MenuSpec?>(null)
+
+    /** A button of the main screen being added (an empty id) or changed. */
+    var button by mutableStateOf<HomeButton?>(null)
 
     /** The address field being typed in; the value — the text to start with. Null — closed. */
     var editing by mutableStateOf<String?>(null)

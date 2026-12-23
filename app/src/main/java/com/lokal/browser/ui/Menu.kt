@@ -32,8 +32,8 @@ import androidx.compose.ui.zIndex
 /** One line of a menu; [divider] draws the line above it. */
 class MenuAction(val icon: ImageVector, val label: String, val divider: Boolean = false, val onClick: () -> Unit)
 
-/** A bottom menu: what it's for, then its actions. */
-class MenuSpec(val title: String, val subtitle: String?, val actions: List<MenuAction>)
+/** A bottom menu: what it's for, then its actions; [extra] — a line of another kind under them. */
+class MenuSpec(val title: String, val subtitle: String?, val actions: List<MenuAction>, val extra: (@Composable () -> Unit)? = null)
 
 /** The menu as a bottom sheet (VideoPlayer_Android ui/Menu.kt); shown while [Ui.menu] is set. */
 @Composable
@@ -80,6 +80,7 @@ fun ContextSheet(menu: MenuSpec, sheet: Modifier = Modifier) {
                     Text(a.label, style = Lk.sansStyle(16.sp))
                 }
             }
+            menu.extra?.invoke()
         }
     }
 }

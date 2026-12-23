@@ -1,25 +1,411 @@
 package com.lokal.browser.ui
 
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationState
+import androidx.compose.animation.core.DecayAnimationSpec
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.VectorConverter
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.animateDecay
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.rememberSplineBasedDecay
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
-import com.lokal.browser.R
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
+import com.lokal.browser.data.AppData
+import com.lokal.browser.data.HomeButton
+import com.lokal.browser.data.Settings
+import com.lokal.browser.data.moved
+import com.lokal.browser.web.SiteIcons
+import com.lokal.browser.web.shortAddress
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 
-/** The main screen, also "a new tab". For now the background and the panel; the site buttons are stage 3. */
+private val Haze = Color(0xFF9C9A9F)
+
+/** The main screen, also "a new tab" (docs/PLAN.md, 1.3): the picture, the site buttons, the panel. */
 @Composable
 fun HomeScreen() {
-    Box(Modifier.fillMaxSize().blockTouches()) {
-        Image(painterResource(R.drawable.default_background), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+    val picker = rememberLauncherForActivityResult(PickVisualMedia()) { uri -> if (uri != null) Backgrounds.choose(uri) }
+    val haptic = LocalHapticFeedback.current
+    var panel by remember { mutableIntStateOf(0) }
+
+    BoxWithConstraints(Modifier.fillMaxSize().background(Lk.bg).blockTouches()) {
+        val density = LocalDensity.current
+        val height = constraints.maxHeight.toFloat()
+        val status = WindowInsets.statusBars.getTop(density).toFloat()
+        val columns = AppData.settings.homeColumns
+        val tile = when (columns) { 2 -> 92.dp; 3 -> 76.dp; else -> 64.dp }
+        val buttons = AppData.home
+        val grid = with(density) {
+            HomeGrid(buttons.size, columns, (maxWidth - 16.dp).toPx() / columns, (tile + 58.dp).toPx(), status + 44.dp.toPx(), height - panel - 8.dp.toPx())
+        }
+        val scope = rememberCoroutineScope()
+        val state = remember { HomeState(scope, grid) }
+        state.grid = grid
+        LaunchedEffect(grid) { state.fit() }
+
+        Picture(state, status)
+        Buttons(state, buttons, tile, status, onHold = {
+            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+            openHomeMenu { picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) }
+        })
+        // Under the panel — the same picture, blurred beforehand.
+        Backgrounds.current?.let {
+            Image(
+                it.blurred, null,
+                Modifier.fillMaxSize().drawWithContent {
+                    clipRect(top = size.height - panel) {
+                        this@drawWithContent.drawContent()
+                        drawRect(Color(0x73161A14))
+                    }
+                },
+                contentScale = ContentScale.Crop, filterQuality = FilterQuality.High,
+            )
+        }
         BottomPanel(
             address = null, leftIcon = Lucide.Plus, leftLabel = "Поиск по фото", onLeft = ::notReady, onField = { Ui.editing = "" },
-            modifier = Modifier.align(Alignment.BottomCenter).background(Color(0xCC24291F)),
+            modifier = Modifier.align(Alignment.BottomCenter).onSizeChanged { panel = it.height },
         )
+
+        val opened by remember { derivedStateOf { state.shift > 1f } }
+        BackHandler(enabled = opened && Ui.menu == null && Ui.editing == null && Ui.nav.current == Screen.Home) { state.close() }
+    }
+}
+
+/** Where the rows stand and which button is under the finger. In pixels; read only while drawing, so moving rebuilds nothing. */
+private class HomeState(private val scope: CoroutineScope, start: HomeGrid) {
+    var grid by mutableStateOf(start)
+
+    /** How far the rows are pulled down from the usual position. */
+    var shift by mutableFloatStateOf(0f)
+        private set
+    private var moving: Job? = null
+    private val furthest get() = grid.last - grid.closed
+
+    /** 0 — usual, 1 — all buttons are seen. */
+    val openness: Float get() = if (grid.canOpen) (shift / (grid.open - grid.closed)).coerceIn(0f, 1f) else 0f
+    val line: Float get() = grid.closed + shift
+
+    fun grab() { moving?.cancel() }
+    fun by(delta: Float) { shift = (shift + delta).coerceIn(0f, furthest) }
+    /** Other rows (columns, buttons, the screen turned): opened stays opened, down to the panel again. */
+    fun fit() {
+        if (shift > 0f) goTo(shift.coerceIn(grid.open - grid.closed, furthest), 0f)
+    }
+    fun close() = goTo(0f, 0f)
+
+    fun release(velocity: Float, decay: DecayAnimationSpec<Float>) {
+        val target = grid.settle(line, velocity)
+        if (target != null) return goTo(target - grid.closed, velocity)
+        moving?.cancel()
+        moving = scope.launch {
+            val lowest = grid.open - grid.closed
+            AnimationState(shift, velocity).animateDecay(decay) {
+                shift = value.coerceIn(lowest, furthest)
+                if (shift != value) cancelAnimation()
+            }
+        }
+    }
+
+    private fun goTo(target: Float, velocity: Float) {
+        moving?.cancel()
+        moving = scope.launch {
+            animate(shift, target, velocity, spring(Spring.DampingRatioNoBouncy, 600f)) { value, _ -> shift = value.coerceIn(0f, furthest) }
+        }
+    }
+
+    /** The button being dragged; [finger] — where its corner is on the screen. */
+    var dragged by mutableStateOf<String?>(null)
+    var finger by mutableStateOf(Offset.Zero)
+    /** The order while dragging; saved when let go. */
+    var order by mutableStateOf<List<String>?>(null)
+
+    fun reorder() {
+        val id = dragged ?: return
+        val now = order ?: return
+        val at = grid.indexAt(finger.x + grid.cellWidth / 2, line - finger.y - grid.rowHeight / 2)
+        val from = now.indexOf(id)
+        if (from >= 0 && at != from) order = now.moved(from, at)
+    }
+}
+
+@Composable
+private fun Picture(state: HomeState, status: Float) {
+    Box(Modifier.fillMaxSize()) {
+        val picture = Backgrounds.current
+        if (picture != null) Image(picture.image, null, Modifier.fillMaxSize().appear(1f), contentScale = ContentScale.Crop)
+        // The top melts into grey; with all buttons shown the whole picture is dimmed, or their names are hard to read.
+        Canvas(Modifier.fillMaxSize()) {
+            drawRect(Brush.verticalGradient(0f to Haze.copy(alpha = 0.75f), 1f to Color.Transparent, endY = status + 260.dp.toPx()))
+            drawRect(Color.Black, alpha = 0.4f * state.openness)
+        }
+    }
+}
+
+@Composable
+private fun Buttons(state: HomeState, buttons: List<HomeButton>, tile: Dp, status: Float, onHold: () -> Unit) {
+    val hold = remember { mutableStateOf(onHold) }.also { it.value = onHold }
+    val decay = rememberSplineBasedDecay<Float>()
+    val haptic = LocalHapticFeedback.current
+    // A deleted button melts at its place while the others already move.
+    var ghost by remember { mutableStateOf<Pair<HomeButton, Offset>?>(null) }
+    LaunchedEffect(buttons) { for (b in buttons) SiteIcons.request(b.url, fetch = true) }
+
+    // Held near an edge, the button pulls the rows along.
+    LaunchedEffect(state.dragged) {
+        if (state.dragged == null) return@LaunchedEffect
+        var before = withFrameNanos { it }
+        while (true) {
+            val now = withFrameNanos { it }
+            val step = state.grid.cellWidth * 6 * (now - before) / 1e9f
+            before = now
+            val middle = state.finger.y + state.grid.rowHeight / 2
+            val edge = state.grid.rowHeight * 0.6f
+            when {
+                middle < status + edge -> state.by(step)
+                middle > state.grid.bottom - edge / 2 -> state.by(-step)
+                else -> continue
+            }
+            state.reorder()
+        }
+    }
+
+    Box(
+        Modifier.fillMaxSize()
+            .pointerInput(Unit) { detectTapGestures(onLongPress = { hold.value() }) }
+            .draggable(
+                rememberDraggableState { state.by(it) }, Orientation.Vertical,
+                onDragStarted = { state.grab() }, onDragStopped = { state.release(it, decay) },
+            )
+            // The rows go up into the haze.
+            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+            .drawWithContent {
+                drawContent()
+                drawRect(Brush.verticalGradient(0f to Color.Transparent, 1f to Color.Black, startY = status * 0.6f, endY = state.grid.top + 12.dp.toPx()), blendMode = BlendMode.DstIn)
+            }
+            .padding(horizontal = 8.dp),
+    ) {
+        if (buttons.isEmpty()) {
+            Tile(
+                "Добавить", tile, state.grid, { Offset(0f, state.line + state.grid.y(0)) }, Modifier.appear(),
+                onClick = { Ui.button = HomeButton("", "", "") },
+            ) { Icon(Lucide.Plus, null, Modifier.size(tile / 2.4f), tint = FieldIcon) }
+        }
+        val order = state.order
+        for ((place, b) in buttons.withIndex()) {
+            key(b.id) {
+                val index = order?.indexOf(b.id)?.takeIf { it >= 0 } ?: place
+                val target = Offset(state.grid.x(index), state.grid.y(index))
+                val isDragged = state.dragged == b.id
+                // Relative to the line.
+                val at = remember { Animatable(target, Offset.VectorConverter) }
+                LaunchedEffect(target, isDragged) { if (!isDragged) at.animateTo(target, Motion.move()) }
+                val lift by animateFloatAsState(if (isDragged) 1.12f else 1f, Motion.show(), label = "lift")
+                val scope = rememberCoroutineScope()
+                val button = remember { mutableStateOf(b) }.also { it.value = b }
+
+                fun drop() {
+                    val new = state.order
+                    scope.launch { at.snapTo(state.finger - Offset(0f, state.line)) }
+                    state.dragged = null
+                    if (new != null) AppData.changeHome { all -> all.sortedBy { new.indexOf(it.id).let { i -> if (i < 0) Int.MAX_VALUE else i } } }
+                    state.order = null
+                    state.release(0f, decay)
+                }
+                Tile(
+                    b.name.ifEmpty { shortAddress(b.url) }, tile, state.grid,
+                    { if (state.dragged == b.id) state.finger else at.value + Offset(0f, state.line) },
+                    Modifier.pointerInput(b.id) {
+                            var way = 0f
+                            detectDragGesturesAfterLongPress(
+                                onDragStart = {
+                                    way = 0f
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    state.grab()
+                                    state.finger = at.value + Offset(0f, state.line)
+                                    state.order = AppData.home.map { it.id }
+                                    state.dragged = b.id
+                                },
+                                onDragEnd = {
+                                    drop()
+                                    // Held and let go without moving — the menu.
+                                    if (way < viewConfiguration.touchSlop) openButtonMenu(button.value) {
+                                        ghost = button.value to at.value
+                                        AppData.changeHome { all -> all.filter { it.id != b.id } }
+                                    }
+                                },
+                                onDragCancel = { drop() },
+                            ) { change, move ->
+                                change.consume()
+                                way += move.getDistance()
+                                state.finger += move
+                                if (way >= viewConfiguration.touchSlop) state.reorder()
+                            }
+                        }.appear().graphicsLayer { scaleX = lift; scaleY = lift },
+                    above = isDragged,
+                    onClick = { openButton(button.value) },
+                ) { SiteIcon(b.url, b.name, tile * 0.7f) }
+            }
+        }
+        ghost?.let { (b, place) ->
+            key(b.id, "ghost") {
+                val left = remember { Animatable(1f) }
+                LaunchedEffect(Unit) { left.animateTo(0f, Motion.hide()); ghost = null }
+                Tile(
+                    b.name.ifEmpty { shortAddress(b.url) }, tile, state.grid, { place + Offset(0f, state.line) },
+                    Modifier.graphicsLayer { alpha = left.value; scaleX = 0.8f + 0.2f * left.value; scaleY = scaleX }, onClick = {},
+                ) { SiteIcon(b.url, b.name, tile * 0.7f) }
+            }
+        }
+    }
+}
+
+/** A light square with an icon and the name under it, one cell of the grid; [place] — of its corner, read while drawing. */
+@Composable
+private fun Tile(name: String, size: Dp, grid: HomeGrid, place: () -> Offset, modifier: Modifier, above: Boolean = false, onClick: () -> Unit, icon: @Composable () -> Unit) {
+    val density = LocalDensity.current
+    val touch = remember { MutableInteractionSource() }
+    Box(
+        Modifier.zIndex(if (above) 1f else 0f).graphicsLayer { place().let { translationX = it.x; translationY = it.y } }
+            .size(with(density) { grid.cellWidth.toDp() }, with(density) { grid.rowHeight.toDp() }),
+        contentAlignment = Alignment.TopCenter,
+    ) {
+        // The holding inside gets the finger first and keeps it from being a tap.
+        Column(Modifier.clickable(touch, null, onClick = onClick).then(modifier).padding(horizontal = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(Modifier.pressScale(touch).size(size).clip(RoundedCornerShape(size * 0.3f)).background(Color(0xD9E9E8EC)), contentAlignment = Alignment.Center) { icon() }
+            Text(
+                // A single long word (an address) is cut, not broken in the middle.
+                name, Modifier.padding(top = 6.dp).fillMaxWidth(), maxLines = if (' ' in name) 2 else 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
+                style = Lk.sansStyle(13.sp, FontWeight.Medium, Lk.white).copy(lineHeight = 16.sp, shadow = Shadow(Color(0x99000000), Offset(0f, 1f), 6f)),
+            )
+        }
+    }
+}
+
+/** A site's icon; until there is one — the first letter of its name. */
+@Composable
+fun SiteIcon(url: String, name: String, size: Dp) {
+    val shape = RoundedCornerShape(size * 0.24f)
+    val icon = SiteIcons.of(url)
+    if (icon != null) {
+        Image(icon, null, Modifier.size(size).appear(0.9f).clip(shape), contentScale = ContentScale.Fit, filterQuality = FilterQuality.High)
+    } else {
+        Box(Modifier.size(size).clip(shape).background(Color(0xFF5B6B57)), contentAlignment = Alignment.Center) {
+            val letter = name.ifBlank { shortAddress(url) }.firstOrNull { it.isLetterOrDigit() }?.uppercase() ?: "•"
+            Text(letter, style = Lk.sansStyle((size.value * 0.5f).sp, FontWeight.SemiBold, Lk.white))
+        }
+    }
+}
+
+private fun openButtonMenu(b: HomeButton, onDelete: () -> Unit) {
+    Ui.menu = MenuSpec(
+        b.name.ifEmpty { shortAddress(b.url) }, shortAddress(b.url),
+        listOf(
+            MenuAction(Lucide.Pencil, "Изменить") { Ui.button = b },
+            MenuAction(Lucide.Trash2, "Удалить", onClick = onDelete),
+        ),
+    )
+}
+
+/** Holding the background. */
+private fun openHomeMenu(onPicture: () -> Unit) {
+    Ui.menu = MenuSpec(
+        "Главный экран", null,
+        listOfNotNull(
+            MenuAction(Lucide.Image, "Сменить фон", onClick = onPicture),
+            if (AppData.settings.homeBackground == null) null else MenuAction(Lucide.RotateCcw, "Вернуть стандартный фон") { Backgrounds.reset() },
+            MenuAction(Lucide.Pencil, "Изменить кнопки") { Ui.open(Screen.EditButtons) },
+        ),
+    ) { ColumnsRow() }
+}
+
+/** The number of columns; the menu stays, the buttons regroup behind it. */
+@Composable
+private fun ColumnsRow() {
+    Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 14.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(Lucide.LayoutGrid, null, Modifier.size(20.dp), tint = Lk.text)
+        Spacer(Modifier.width(16.dp))
+        Text("Столбиков", Modifier.weight(1f), style = Lk.sansStyle(16.sp))
+        Row(Modifier.clip(CircleShape).background(Lk.bg).padding(3.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            for (n in Settings.COLUMNS) {
+                val on = AppData.settings.homeColumns == n
+                val fill by animateFloatAsState(if (on) 1f else 0f, Motion.show(), label = "choice")
+                Box(
+                    Modifier.width(48.dp).height(36.dp).clip(CircleShape).background(Lk.accent.copy(alpha = fill)).clickable { AppData.change { it.copy(homeColumns = n) } }
+                        .label("Столбиков: $n"),
+                    contentAlignment = Alignment.Center,
+                ) { Text("$n", style = Lk.sansStyle(15.sp, FontWeight.SemiBold, if (on) Lk.onAccent else Lk.text)) }
+            }
+        }
     }
 }

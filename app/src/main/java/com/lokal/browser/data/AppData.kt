@@ -21,6 +21,7 @@ object AppData {
     private lateinit var profilesStore: JsonStore
     private lateinit var tabsSave: DelayedSave
     private lateinit var historySave: DelayedSave
+    private lateinit var homeSave: DelayedSave
     /** One thread for all delayed writes, so that they never overtake each other. */
     private val writer: ScheduledExecutorService = Executors.newSingleThreadScheduledExecutor { Thread(it, "app-data") }
     private val tabStates = ConcurrentHashMap<String, ByteArray>()
@@ -42,9 +43,14 @@ object AppData {
     var bookmarks by mutableStateOf(Bookmarks())
         private set
 
+    /** Site buttons of the main screen. */
+    var home by mutableStateOf(emptyList<HomeButton>())
+        private set
+    /** Files common for all profiles. */
+    val common: ProfileFiles get() = FolderFiles(root)
+
     fun init(filesDir: File) {
         root = File(filesDir, "data")
-        val common = FolderFiles(root)
         settingsStore = JsonStore(common, Settings.FILE)
         profilesStore = JsonStore(common, Profiles.FILE)
         settings = Settings.fromJson(settingsStore.read())
@@ -67,6 +73,9 @@ object AppData {
         tabs = Tabs.fromJson(tabsStore.read())
         history = History.fromJson(historyStore.read())
         bookmarks = Bookmarks.fromJson(JsonStore(files, Bookmarks.FILE).read())
+        val homeStore = JsonStore(files, Home.FILE)
+        home = Home.fromJson(homeStore.read())
+        homeSave = DelayedSave(homeStore, 1_000, writer)
         tabsSave = DelayedSave(tabsStore, 1_000, writer)
         historySave = DelayedSave(historyStore, 10_000, writer)
         val known = tabs.items.map { TAB_STATES + it.id }
@@ -90,6 +99,13 @@ object AppData {
         tabsSave.put(new::toJson)
     }
 
+    fun changeHome(update: (List<HomeButton>) -> List<HomeButton>) {
+        val new = update(home)
+        if (new == home) return
+        home = new
+        homeSave.put { Home.toJson(new) }
+    }
+
     fun changeHistory(update: (List<HistoryEntry>) -> List<HistoryEntry>) {
         val new = update(history)
         if (new === history) return
@@ -109,7 +125,7 @@ object AppData {
 
     /** The app goes to the background and may be killed there: write what waits. */
     fun flush() {
-        for (save in listOf(tabsSave, historySave)) {
+        for (save in listOf(tabsSave, historySave, homeSave)) {
             try {
                 save.flush()
             } catch (e: IOException) {
@@ -123,7 +139,7 @@ object AppData {
     /** Settings this version doesn't know (a newer build was here) stay in the file. */
     private fun JSONObject.keepingUnknown(store: JsonStore): JSONObject {
         val old = store.read()
-        for (key in old.keys()) if (!has(key) && key != "ErrorReports") put(key, old.get(key))
+        for (key in old.keys()) if (!has(key) && key !in Settings.OPTIONAL) put(key, old.get(key))
         return this
     }
 }

@@ -1,5 +1,12 @@
 package com.lokal.browser.ui
 
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.remember
 import androidx.compose.material3.ripple
 import androidx.compose.animation.Crossfade
@@ -68,7 +75,7 @@ fun PillButton(text: String, filled: Boolean = false, enabled: Boolean = true, o
             .clickable(touch, ripple(), enabled = enabled, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 8.dp),
     ) {
-        Text(text, style = Lk.sansStyle(14.sp, FontWeight.Medium, if (filled) Lk.onAccent else Lk.text))
+        Text(text, style = Lk.sansStyle(14.sp, FontWeight.Medium, if (!enabled) Lk.subtle else if (filled) Lk.onAccent else Lk.text))
     }
 }
 
@@ -100,6 +107,27 @@ fun SectionLabel(text: String, modifier: Modifier = Modifier) {
 @Composable
 fun Hint(text: String) {
     Text(text, style = Lk.sansStyle(13.sp, color = Lk.muted), modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
+}
+
+@Composable
+fun LkTextField(
+    value: TextFieldValue, onChange: (TextFieldValue) -> Unit, modifier: Modifier = Modifier, placeholder: String = "",
+    type: KeyboardType = KeyboardType.Text, action: ImeAction = ImeAction.Done, onAction: () -> Unit = {},
+) {
+    BasicTextField(
+        value, onChange, modifier, singleLine = true,
+        textStyle = Lk.sansStyle(15.sp, color = Lk.white), cursorBrush = SolidColor(Lk.accent),
+        keyboardOptions = KeyboardOptions(keyboardType = type, imeAction = action), keyboardActions = KeyboardActions { onAction() },
+        decorationBox = { inner ->
+            Box(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Lk.bg)
+                    .border(1.dp, Lk.border2, RoundedCornerShape(10.dp)).padding(horizontal = 12.dp, vertical = 11.dp),
+            ) {
+                if (value.text.isEmpty()) Text(placeholder, style = Lk.sansStyle(15.sp, color = Lk.subtle), maxLines = 1)
+                inner()
+            }
+        },
+    )
 }
 
 /** A centred card over a dimmed screen; a tap outside closes it (or "Back"). */

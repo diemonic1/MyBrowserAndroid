@@ -47,6 +47,7 @@ fun App() {
             menu?.let { ContextSheet(it, Modifier.animateEnterExit(Motion.sheetIn, Motion.sheetOut)) }
         }
         BackHandler(enabled = Ui.menu != null) { Ui.menu = null }
+        Ui.button?.let { ButtonDialog(it) }
         ErrorConsent()
     }
 }

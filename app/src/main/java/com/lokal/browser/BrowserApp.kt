@@ -3,6 +3,7 @@ package com.lokal.browser
 import android.app.Application
 import com.lokal.browser.data.AppData
 import com.lokal.browser.errors.ErrorReports
+import com.lokal.browser.ui.Backgrounds
 import com.lokal.browser.web.Browser
 
 class BrowserApp : Application() {
@@ -11,6 +12,7 @@ class BrowserApp : Application() {
         instance = this
         ErrorReports.init(this)
         AppData.init(filesDir)
+        Backgrounds.load()
         if (AppData.settings.errorReports == true) ErrorReports.allow()
     }
 

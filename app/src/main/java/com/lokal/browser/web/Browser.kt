@@ -1,5 +1,6 @@
 package com.lokal.browser.web
 
+import android.graphics.Bitmap
 import android.app.Activity
 import android.content.Context
 import android.content.MutableContextWrapper
@@ -153,6 +154,10 @@ object Browser : Page.Events {
         // A window opened only for the file.
         if (page.isBlank && page.openerId != null) onCloseWindow(page)
     }
+
+    override fun onIcon(page: Page, icon: Bitmap) = SiteIcons.fromPage(page.url, icon)
+
+    override fun onIconAddress(page: Page, address: String) = SiteIcons.fromPage(page.url, address)
 
     /** One engine process serves all pages, so usually all of them go, each with its own call. */
     override fun onEngineGone(page: Page, crashed: Boolean) {

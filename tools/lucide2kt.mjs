@@ -4,7 +4,7 @@ import path from 'path'
 import { pathToFileURL } from 'url'
 
 const [dir, out] = process.argv.slice(2)
-const names = ["arrow-left","search","plus","square-plus","mic","refresh-cw","menu","user","x","check","clock","bookmark","settings","info","bug","download","puzzle","chevron-right","globe","triangle-alert"]
+const names = ["arrow-left","search","plus","square-plus","mic","refresh-cw","menu","user","x","check","clock","bookmark","settings","info","bug","download","puzzle","chevron-right","globe","triangle-alert","image","rotate-ccw","pencil","layout-grid","trash-2","grip-vertical"]
 
 const FILLED = []
 const camel = n => n.split('-').map(p => p[0].toUpperCase() + p.slice(1)).join('').replace(/^(\d)/, '_$1')

@@ -10,6 +10,7 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import com.lokal.browser.data.AppData
+import com.lokal.browser.ext.Extensions
 import com.lokal.browser.profiles.ProfileManager
 import com.lokal.browser.sync.SyncHub
 import com.lokal.browser.ui.App
@@ -28,6 +29,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT))
         SystemAsk.attach(this)
         Browser.attach(this)
+        Extensions.context = this
         connectBrowser()
         // Not when the same activity comes back or is opened from the list of recent apps: that link was already opened.
         if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) open(intent)
@@ -53,6 +55,7 @@ class MainActivity : ComponentActivity() {
         // First of all: a profile with a password may have been away for too long.
         ProfileManager.onForeground()
         Browser.onStart()
+        Extensions.onStart()
         SyncHub.onForeground()
     }
 
@@ -74,6 +77,7 @@ class MainActivity : ComponentActivity() {
         // The previous activity stops later than the new one starts: its word must not put out the new one's page.
         if (Browser.isIn(this)) {
             Browser.onStop()
+            Extensions.onStop()
             ProfileManager.onBackground()
             // After the edits are on the disk.
             SyncHub.onBackground()
@@ -85,6 +89,7 @@ class MainActivity : ComponentActivity() {
         // The app is closed, though its process may live on for a download.
         if (isFinishing && Browser.isIn(this)) ProfileManager.lock()
         Browser.detach(this)
+        if (Extensions.context === this) { Extensions.closeWindow(); Extensions.context = null }
     }
 
     companion object {

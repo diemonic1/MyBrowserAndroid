@@ -5,6 +5,7 @@ import androidx.compose.ui.ComposeUiFlags
 import androidx.compose.ui.ExperimentalComposeUiApi
 import com.lokal.browser.data.AppData
 import com.lokal.browser.errors.ErrorReports
+import com.lokal.browser.ext.Extensions
 import com.lokal.browser.profiles.ProfileManager
 import com.lokal.browser.sync.SyncHub
 import com.lokal.browser.ui.Backgrounds
@@ -29,7 +30,7 @@ class BrowserApp : Application() {
         super.onTrimMemory(level)
         // Merely leaving the screen (UI_HIDDEN) is not a reason to lose pages.
         @Suppress("DEPRECATION")
-        if (level >= TRIM_MEMORY_BACKGROUND || level == TRIM_MEMORY_RUNNING_CRITICAL) Browser.onLowMemory()
+        if (level >= TRIM_MEMORY_BACKGROUND || level == TRIM_MEMORY_RUNNING_CRITICAL) { Browser.onLowMemory(); Extensions.onLowMemory() }
     }
 
     companion object {

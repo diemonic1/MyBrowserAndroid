@@ -3,6 +3,7 @@ package com.lokal.browser.ui
 import com.lokal.browser.data.HomeButton
 import com.lokal.browser.data.SiteAccess
 import com.lokal.browser.data.AppData
+import com.lokal.browser.ext.Extensions
 import com.lokal.browser.profiles.ProfileManager
 import com.lokal.browser.web.Browser
 import com.lokal.browser.web.FileChooser
@@ -67,6 +68,10 @@ fun connectBrowser() {
         Ui.nav = NavStack()
     }
     Browser.onPress = ::openPressMenu
+    Extensions.onMessage = ::toast
+    Extensions.onOpenTab = { Extensions.closeWindow(); Ui.closeWindows(); openInNewTab(it) }
+    Extensions.onShowTab = { Extensions.closeWindow(); showTab(it) }
+    Extensions.onCloseTab = ::closeTab
     FileChooser.onChoose = ::openFileSourceMenu
     SiteRequests.onLocationOff = { toast("На телефоне выключена геолокация") }
     SiteRequests.onBlockedByAndroid = {

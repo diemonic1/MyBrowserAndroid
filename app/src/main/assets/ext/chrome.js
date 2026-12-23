@@ -131,7 +131,7 @@ if (!CONTENT) Object.assign(runtime, {
 });
 
 // ───────── i18n ─────────
-const messages = JSON.parse(CFG.messages);
+let messages;
 const i18n = {
   getMessage(name, subs) {
     name = String(name).toLowerCase();
@@ -141,6 +141,7 @@ const i18n = {
     if (name === '@@bidi_reversed_dir') return 'rtl';
     if (name === '@@bidi_start_edge') return 'left';
     if (name === '@@bidi_end_edge') return 'right';
+    messages = messages || JSON.parse(CFG.messages);
     const m = Object.hasOwn(messages, name) ? messages[name] : null;
     if (!m) return '';
     const s = subs == null ? [] : Array.isArray(subs) ? subs : [subs];
@@ -186,14 +187,10 @@ if (granted('storage')) chrome.storage = storage;
 // ───────── only for the extension's own pages ─────────
 if (!CONTENT) {
   const ask = (m, n) => api((...a) => call(m, ...a.slice(0, n)));
-  const absolute = u => {
-    if (u == null || /^[a-z][a-z0-9+.-]*:/i.test(u)) return u;
-    return u;
-  };
   // tabs.sendMessage(tab, message, options?)
   const tabs = {
     query: ask('tabs.query', 1), get: ask('tabs.get', 1), getCurrent: ask('tabs.getCurrent', 0),
-    create: api(o => call('tabs.create', { ...o, url: absolute((o || {}).url), page: location.href })),
+    create: api(o => call('tabs.create', { ...o, page: location.href })),
     update: api((...a) => { const o = typeof a[0] === 'number' ? a[1] : a[0]; return call('tabs.update', typeof a[0] === 'number' ? a[0] : null, o || {}); }),
     remove: api(t => call('tabs.remove', [].concat(t)).then(() => {})),
     reload: api((...a) => call('tabs.reload', typeof a[0] === 'number' ? a[0] : null).then(() => {})),
@@ -304,7 +301,16 @@ function addStyle(css) {
   const s = document.createElement('style');
   s.textContent = css;
   styles.set(css, s);
-  const put = () => (document.head || document.documentElement).appendChild(s);
+  const put = () => {
+    (document.head || document.documentElement).appendChild(s);
+    if (s.sheet) return;
+    // The page's CSP forbids inline styles; it says nothing of those made by a script.
+    s.remove();
+    const made = new CSSStyleSheet();
+    made.replaceSync(css);
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, made];
+    styles.set(css, { remove() { document.adoptedStyleSheets = document.adoptedStyleSheets.filter(x => x !== made); } });
+  };
   if (document.documentElement) put();
   else new MutationObserver((_, o) => { if (document.documentElement) { o.disconnect(); if (styles.has(css)) put(); } }).observe(document, { childList: true });
 }
@@ -356,7 +362,21 @@ if (CONTENT) {
     if (document.readyState === 'complete') go(); else { addEventListener('load', go, { once: true }); setTimeout(go, 200); }
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', phase, { once: true }); else phase();
-} else tell('hello', location.href, null);
+  // The extension puts its own file into the page as a script, and the page's CSP forbids it. Chrome lets extensions do it; here the app runs the file.
+  if (self === top) addEventListener('error', e => {
+    const s = e.target;
+    if (!(s instanceof HTMLScriptElement) || !s.src.startsWith(CFG.base)) return;
+    e.stopImmediatePropagation();
+    call('inject', s.src.slice(CFG.base.length).split(/[?#]/)[0]).then(() => s.dispatchEvent(new Event('load')), () => {});
+  }, true);
+} else {
+  tell('hello', location.href, null);
+  if (CFG.popup) addEventListener('DOMContentLoaded', () => {
+    const size = () => { const b = document.body, s = getComputedStyle(b); tell('size', Math.ceil(Math.max(b.scrollHeight, b.offsetHeight) + parseFloat(s.marginTop) + parseFloat(s.marginBottom))); };
+    new ResizeObserver(size).observe(document.body);
+    size();
+  });
+}
 addEventListener('pagehide', () => tell('bye'));
 addEventListener('pageshow', e => { if (e.persisted) tell('hello', location.href, around); });
 })

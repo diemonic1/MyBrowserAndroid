@@ -33,6 +33,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.lokal.browser.data.SearchEngine
 import com.lokal.browser.data.SiteAccess
+import com.lokal.browser.ext.Extensions
+import com.lokal.browser.ext.PageExtensions
 import com.lokal.browser.profiles.WebProfiles
 import com.lokal.browser.web.Question.Kind
 import com.lokal.browser.web.Question.ScriptType
@@ -104,6 +106,8 @@ class Page(context: Context, val tabId: String, val openerId: String?, desktop: 
 
     val web = BrowserWebView(context).also { WebProfiles.use(it) }
     val files = PageFiles(web)
+    val extensions = PageExtensions(web, tabId).also(Extensions::addPage)
+    private var closed = false
     val translation = PageTranslation(web) { events.onMessage(this, it) }
     private val desktopView = DesktopView(web)
     /** The "version for PC" was asked for. */
@@ -119,6 +123,9 @@ class Page(context: Context, val tabId: String, val openerId: String?, desktop: 
     /** The main page that is being asked for and hasn't answered yet; written from the engine's thread too. */
     @Volatile
     private var pending: String? = null
+    /** [url] for the engine's thread. */
+    @Volatile
+    private var shownUrl = ""
 
     /** What the address field shows. */
     val address: String get() = error?.url ?: opening ?: url
@@ -260,12 +267,21 @@ class Page(context: Context, val tabId: String, val openerId: String?, desktop: 
         startLoading(address)
         error = null
         opening = address
-        web.loadUrl(address)
+        whenReady { if (opening == address) web.loadUrl(address) }
     }
+
+    /** Scripts of extensions must be there before the page; right after the profile is opened they are still being read. */
+    private fun whenReady(action: () -> Unit) = Extensions.whenReady { if (!closed) action() }
 
     /** [state] — from [saveState]; if it doesn't fit (another WebView version), the address is opened anew. */
     fun restore(state: ByteArray?, address: String, oldTitle: String) {
         title = oldTitle
+        url = address
+        loading = true
+        whenReady { restoreNow(state, address) }
+    }
+
+    private fun restoreNow(state: ByteArray?, address: String) {
         val bundle = state?.let(PageState::toBundle)
         if (bundle != null && web.restoreState(bundle) != null) {
             restoredUrl = address
@@ -402,6 +418,8 @@ class Page(context: Context, val tabId: String, val openerId: String?, desktop: 
 
     /** The WebView is about to be destroyed. */
     fun close() {
+        closed = true
+        extensions.close()
         leaveFullScreen()
         Questions.drop(this)
         files.close()
@@ -474,11 +492,13 @@ class Page(context: Context, val tabId: String, val openerId: String?, desktop: 
         /** On the engine's thread. */
         override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
             if (request.isForMainFrame) pending = request.url.toString()
-            return null
+            return Extensions.intercept(request, shownUrl)
         }
 
         override fun onPageStarted(view: WebView, newUrl: String, favicon: Bitmap?) {
             loading = true
+            shownUrl = newUrl
+            Extensions.tabLoading(tabId, newUrl, true)
             if (error?.url != newUrl) error = null
             showPanel()
             windowsMuted = false
@@ -513,6 +533,7 @@ class Page(context: Context, val tabId: String, val openerId: String?, desktop: 
         override fun onPageFinished(view: WebView, newUrl: String) {
             canGoBack = view.canGoBack()
             finishLoading()
+            Extensions.tabLoading(tabId, newUrl, false)
         }
 
         override fun onReceivedError(view: WebView, request: WebResourceRequest, why: WebResourceError) {

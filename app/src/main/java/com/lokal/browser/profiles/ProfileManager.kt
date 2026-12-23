@@ -17,6 +17,7 @@ import com.lokal.browser.data.ProfileInfo
 import com.lokal.browser.data.Session
 import com.lokal.browser.downloads.Downloads
 import com.lokal.browser.errors.ErrorReports
+import com.lokal.browser.ext.Extensions
 import com.lokal.browser.sync.SyncHub
 import com.lokal.browser.web.Browser
 import kotlinx.coroutines.Dispatchers
@@ -57,6 +58,7 @@ object ProfileManager {
         WebProfiles.deleteMarked()
         val first = AppData.profiles.first
         AppData.show(AppData.prepare(if (first.isDefault || WebProfiles.supported) first.id else ProfileInfo.DEFAULT_ID))
+        AppData.session?.let(Extensions::open)
         Downloads.afterOpen()
     }
 
@@ -191,7 +193,9 @@ object ProfileManager {
         if (AppData.profile.hasPassword) Downloads.stopOf(AppData.profile.id)
         onOpened()
         Browser.closeAll()
+        Extensions.close()
         val old = AppData.show(next)
+        Extensions.open(next)
         Browser.forgetProfile()
         Downloads.afterOpen()
         return old

@@ -8,6 +8,8 @@ abstract class ExtContext(val kind: Kind, /** Of a page in a tab. */ val tab: In
     val isContent get() = kind == Kind.Content
     /** The address; from the page itself, but its site is checked with the engine. */
     var url = ""
+    /** Events it has listeners for. */
+    val listens = HashSet<String>()
     /** Gets the text of a JSON object. */
     abstract fun send(json: String)
 }

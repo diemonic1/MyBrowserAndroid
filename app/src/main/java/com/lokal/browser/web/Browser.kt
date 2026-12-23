@@ -20,6 +20,7 @@ import com.lokal.browser.downloads.DataUrl
 import com.lokal.browser.downloads.Downloads
 import com.lokal.browser.downloads.FileNames
 import com.lokal.browser.errors.ErrorReports
+import com.lokal.browser.ext.Extensions
 import com.lokal.browser.profiles.WebProfiles
 
 /**
@@ -60,6 +61,9 @@ object Browser : Page.Events {
 
     /** Two activities may live side by side for a moment; the pages belong to the newer one. */
     fun isIn(activity: Context?) = context.baseContext === activity
+
+    /** The page of a tab, if it is in memory. */
+    fun pageOf(tabId: String): Page? = pages.entries.firstOrNull { it.key == tabId }?.value
 
     /** The user sees this very page. */
     fun isShown(page: Page) = onScreen && current === page
@@ -166,6 +170,7 @@ object Browser : Page.Events {
         if (current?.tabId == id) current = null
         AppData.changeTabs { it.without(id) }
         page?.let(::destroy)
+        Extensions.tabClosed(id)
     }
 
     /** The page is seen (its screen is open). */
@@ -228,6 +233,7 @@ object Browser : Page.Events {
             old?.web?.onPause()
             old?.let(::saveState)
             current = page
+            Extensions.tabShown(page.tabId)
         }
         pages[page.tabId] // marks as the last used
         page.showPanel()

@@ -2,6 +2,7 @@ package com.lokal.browser.profiles
 
 import android.annotation.SuppressLint
 import android.webkit.CookieManager
+import android.webkit.WebStorage
 import android.webkit.WebView
 import androidx.webkit.ProfileStore
 import androidx.webkit.WebViewCompat
@@ -30,6 +31,11 @@ object WebProfiles {
     /** Of the open profile. */
     val cookies: CookieManager get() = AppData.profile.id.let { id ->
         if (id == ProfileInfo.DEFAULT_ID) CookieManager.getInstance() else ProfileStore.getInstance().getOrCreateProfile(nameOf(id)).cookieManager
+    }
+
+    /** Storages of sites of the open profile. */
+    val storage: WebStorage get() = AppData.profile.id.let { id ->
+        if (id == ProfileInfo.DEFAULT_ID) WebStorage.getInstance() else ProfileStore.getInstance().getOrCreateProfile(nameOf(id)).webStorage
     }
 
     /**

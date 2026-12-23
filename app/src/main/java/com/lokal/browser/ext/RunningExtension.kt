@@ -10,6 +10,8 @@ import com.lokal.browser.data.Session
 import com.lokal.browser.sync.JsonText
 import org.json.JSONArray
 import org.json.JSONObject
+import java.lang.ref.SoftReference
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * An enabled extension of the open profile: its files, storage, scripts for pages, the background. Made off the main thread by [open], used on
@@ -18,6 +20,7 @@ import org.json.JSONObject
 class RunningExtension private constructor(
     val installed: InstalledExtension, val files: ExtPackage, val manifest: ExtManifest, val storage: ExtStorage, private val session: Session,
     alarms: List<ExtAlarm>, /** Registered by the extension itself, as it gave them. */ registered: List<JSONObject>,
+    /** What it lets the browser load; null — it has no such rules. */ val rules: ExtRules?,
 ) {
     val id = installed.id
     val base = baseOf(id)
@@ -54,7 +57,9 @@ class RunningExtension private constructor(
     }
 
     /** The file as a script or a style; what isn't there is just skipped, as in Chrome. */
-    fun text(path: String): String = try { files.text(path).orEmpty() } catch (_: ExtensionError) { "" }
+    fun text(path: String): String = texts[path]?.get() ?: (try { files.text(path).orEmpty() } catch (_: ExtensionError) { "" }).also { texts[path] = SoftReference(it) }
+    /** Scripts of an ad blocker are megabytes, and every tab needs them. */
+    private val texts = ConcurrentHashMap<String, SoftReference<String>>()
 
     fun css(text: String) = text.replace("chrome-extension://__MSG_@@extension_id__/", base).replace("__MSG_@@extension_id__", id)
 
@@ -156,6 +161,7 @@ class RunningExtension private constructor(
         stopBackground()
         router.clear()
         storage.wipe()
+        texts.clear()
         Extensions.io.execute { files.close() }
     }
 
@@ -170,7 +176,7 @@ class RunningExtension private constructor(
         private val script: String by lazy { BrowserApp.instance.assets.open("ext/chrome.js").use { String(it.readBytes()) }.trim() }
 
         /** Not on the main thread. */
-        fun open(e: InstalledExtension, pack: java.io.File, session: Session): RunningExtension {
+        fun open(e: InstalledExtension, pack: java.io.File, session: Session, rulesFolder: java.io.File): RunningExtension {
             val files = ExtPackage(pack)
             try {
                 val manifest = ExtManifest.parse(files::read)
@@ -180,7 +186,10 @@ class RunningExtension private constructor(
                 for (area in listOf("local", "sync")) storage.load(area, ExtStorage.fromJson(read(area)))
                 fun items(name: String) = read(name).optJSONArray("Items").let { a -> (0 until (a?.length() ?: 0)).mapNotNull { a!!.optJSONObject(it) } }
                 val alarms = items("alarms").map { ExtAlarm(it.optString("Name"), it.optLong("At"), if (it.has("Period")) it.optLong("Period") else null) }
-                running = RunningExtension(e, files, manifest, storage, session, alarms, items("scripts"))
+                val rules = if (!manifest.hasRules) null else ExtRules(manifest, files::open, rulesFolder, read("rules")) { state ->
+                    com.lokal.browser.ext.Extensions.main.post { running.save("rules") { state } }
+                }
+                running = RunningExtension(e, files, manifest, storage, session, alarms, items("scripts"), rules)
                 return running
             } catch (x: Exception) {
                 files.close()

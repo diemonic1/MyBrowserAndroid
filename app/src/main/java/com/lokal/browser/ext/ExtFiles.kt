@@ -48,6 +48,39 @@ object ExtFiles {
         return answer(200, "OK", "text/html", mapOf("Content-Security-Policy" to policy, "Cache-Control" to "no-store"), "<!doctype html><meta charset=\"utf-8\"><body>$scripts".byteInputStream())
     }
 
+    // ───────────────────────────── answers instead of the network ─────────────────────────────
+
+    /** What a rule has chosen to give instead: a file of the extension or `data:`. */
+    fun instead(ext: RunningExtension, what: String, request: WebResourceRequest): WebResourceResponse {
+        val origin = request.requestHeaders.entries.firstOrNull { it.key.equals("Origin", true) }?.value
+        // Whatever way the site asks, it mustn't notice that the answer isn't from there.
+        val headers = if (origin == null) mapOf("Access-Control-Allow-Origin" to "*") else mapOf("Access-Control-Allow-Origin" to origin, "Access-Control-Allow-Credentials" to "true")
+        if (!what.startsWith("data:")) {
+            val data = try { ext.files.open(what) } catch (_: Exception) { null } ?: return blocked(request)
+            return answer(200, "OK", ExtPackage.mime(what), headers, data)
+        }
+        val comma = what.indexOf(',')
+        if (comma < 0) return blocked(request)
+        val head = what.substring(5, comma)
+        val body = what.substring(comma + 1)
+        val data = try { if (head.endsWith(";base64")) java.util.Base64.getMimeDecoder().decode(body) else Uri.decode(body).toByteArray() } catch (_: IllegalArgumentException) { return blocked(request) }
+        return answer(200, "OK", head.substringBefore(';').ifEmpty { "text/plain" }, headers, ByteArrayInputStream(data))
+    }
+
+    /** An empty frame instead of an error in it; for the rest it's as if the server had refused. */
+    fun blocked(request: WebResourceRequest): WebResourceResponse {
+        val isFrame = request.requestHeaders.entries.any { it.key.equals("Accept", true) && it.value.startsWith("text/html") }
+        return if (isFrame) answer(200, "OK", "text/html", mapOf("Cache-Control" to "no-store"), ByteArrayInputStream(ByteArray(0))) else refused()
+    }
+
+    /** The page itself is forbidden: the user has to know by whom. */
+    fun blockedPage(ext: RunningExtension): WebResourceResponse {
+        val name = android.text.TextUtils.htmlEncode(ext.manifest.name)
+        val page = "<!doctype html><html lang=ru><meta charset=utf-8><meta name=viewport content='width=device-width'><title>Страница заблокирована</title><style>body{background:#111;color:#ddd;font:17px/1.5 sans-serif;" +
+            "margin:30vh auto 0;padding:0 28px;max-width:480px}h1{font-size:22px;color:#fff}</style><h1>Страница заблокирована</h1><p>Её не пускает расширение «$name». Чтобы всё-таки открыть её, выключите расширение в меню и обновите страницу."
+        return answer(403, "Forbidden", "text/html", mapOf("Cache-Control" to "no-store", "Content-Security-Policy" to "default-src 'none'; style-src 'unsafe-inline'"), page.byteInputStream())
+    }
+
     fun missing() = answer(404, "Not Found", "text/plain", emptyMap(), ByteArrayInputStream(ByteArray(0)))
     fun refused() = answer(403, "Forbidden", "text/plain", emptyMap(), ByteArrayInputStream(ByteArray(0)))
 

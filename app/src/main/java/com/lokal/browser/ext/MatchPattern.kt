@@ -23,6 +23,9 @@ class MatchPattern private constructor(val text: String, private val scheme: Str
     /** Every site: Chrome says so in its warnings. */
     val isEverywhere: Boolean get() = host == "*"
 
+    /** Any address of a site and its subdomains: only the host matters. Ad blockers name thousands of sites this way, and an expression for each would slow down every page. */
+    val site: String? = host.drop(2).takeIf { scheme == "*" && host.startsWith("*.") && port == null && path == "/*" }
+
     /** The very host is named, without `*`: only so an extension may reach the local network. */
     fun names(host: String): Boolean = this.host.trim('[', ']').equals(host.trim('[', ']'), true)
 
@@ -78,7 +81,8 @@ class PageRule(
     }
 
     /** The same rule for the script on the page. */
-    fun toJson(): String = "{\"m\":${list(matches.map { it.regex })},\"x\":${list(excludes.map { it.regex })},\"g\":${list(globs.map(MatchPattern::glob))}," +
+    fun toJson(): String = "{\"m\":${list(matches.filter { it.site == null }.map { it.regex })},\"x\":${list(excludes.filter { it.site == null }.map { it.regex })}," +
+        "\"mh\":${list(matches.mapNotNull { it.site })},\"xh\":${list(excludes.mapNotNull { it.site })},\"g\":${list(globs.map(MatchPattern::glob))}," +
         "\"y\":${list(excludeGlobs.map(MatchPattern::glob))},\"all\":$allFrames,\"blank\":$blank}"
 
     private fun list(items: List<String>) = com.lokal.browser.sync.JsonText.list(items)

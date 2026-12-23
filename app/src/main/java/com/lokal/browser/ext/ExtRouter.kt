@@ -12,6 +12,11 @@ abstract class ExtContext(val kind: Kind, /** Of a page in a tab. */ val tab: In
     open val address: String get() = url
     /** Events it has listeners for. */
     val listens = HashSet<String>()
+    /** For `webNavigation`. Whose child a frame is, isn't known: all of them are called children of the page. */
+    fun navigation(url: String) = JsonText.of(
+        "tabId" to "$tab", "frameId" to "$frame", "parentFrameId" to if (frame == 0) "-1" else "0", "url" to JsonText.quote(url), "timeStamp" to "${System.currentTimeMillis()}", "processId" to "1",
+        "transitionType" to "\"link\"", "transitionQualifiers" to "[]", "documentLifecycle" to "\"active\"", "frameType" to if (frame == 0) "\"outermost_frame\"" else "\"sub_frame\"",
+    )
     /** Gets the text of a JSON object. */
     abstract fun send(json: String)
 }

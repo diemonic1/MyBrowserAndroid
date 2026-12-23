@@ -17,7 +17,7 @@ import com.lokal.browser.sync.JsonText
  */
 @SuppressLint("RequiresFeature")
 class PageExtensions(private val web: WebView, tabId: String) {
-    private val tab = Extensions.numberOf(tabId)
+    val tab = Extensions.numberOf(tabId)
 
     /** A frame where scripts of an extension run. */
     private class Frame(tab: Int, number: Int, val proxy: JavaScriptReplyProxy) : ExtContext(Kind.Content, tab, number) {
@@ -139,7 +139,17 @@ class PageExtensions(private val web: WebView, tabId: String) {
         frame.parent = JsonText.string(args.getOrNull(1))
         link.frames[id] = frame
         ext.router.contexts += frame
+        ext.event("webNavigation.onCommitted", "[${frame.navigation(url)}]")
     }
+
+    /** The page has changed its address by itself. */
+    fun moved(url: String) = links.values.forEach { link ->
+        val ext = link.ext ?: return@forEach
+        val frame = link.frames.values.firstOrNull { it.frame == 0 } ?: return@forEach
+        frame.url = url
+        ext.event("webNavigation.onHistoryStateUpdated", "[${frame.navigation(url)}]")
+    }
+    fun loaded() = links.values.forEach { link -> link.frames.values.firstOrNull { it.frame == 0 }?.let { link.ext?.event("webNavigation.onCompleted", "[${it.navigation(it.url)}]") } }
 
     private fun runIdle(ext: RunningExtension, frame: Frame) {
         for (g in ext.groups) if (g.runAt == RunAt.Idle && !g.mainWorld && g.rule.fits(frame.url, frame.frame == 0, frame.parent))
@@ -188,7 +198,7 @@ class PageExtensions(private val web: WebView, tabId: String) {
 
         /** The same as `fits` in chrome.js. */
         private const val CHECK = "r=>{if(self!==top&&!r.all)return false;let u=location.href;if(/^(about|blob|data):/.test(u)){if(!r.blank)return false;try{u=parent.location.href}catch(e){return false}}" +
-            "u=u.split('#')[0];const a=l=>l.some(x=>new RegExp(x).test(u));return a(r.m)&&!a(r.x)&&(!r.g.length||a(r.g))&&!a(r.y)}"
+            "u=u.split('#')[0];const a=l=>l.some(x=>new RegExp(x).test(u)),p=new URL(u).hostname.split('.'),h=l=>l.length>0&&p.some((_,i)=>l.includes(p.slice(i).join('.')));return(a(r.m)||h(r.mh))&&!a(r.x)&&!h(r.xh)&&(!r.g.length||a(r.g))&&!a(r.y)}"
 
         private val NOTHING = object : WebViewOutcomeReceiver<String, JavaScriptExecutionException> {
             override fun onResult(result: String) {}

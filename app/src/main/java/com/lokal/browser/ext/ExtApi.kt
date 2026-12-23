@@ -29,6 +29,7 @@ class ExtApi(private val ext: RunningExtension) {
         }
         try {
             if (c.isContent && m !in FOR_CONTENT) no("Access to this API is denied for content scripts")
+            if (m.startsWith("dnr.") && !ext.manifest.hasRules) no("The extension has no permission 'declarativeNetRequest'")
             permission(m)?.let { if (it !in ext.manifest.permissions) no("The extension has no permission '$it'") }
             run(c, m, args) { value, error -> if (!ext.closed) answer(value, error) }
         } catch (e: Refused) {
@@ -48,7 +49,7 @@ class ExtApi(private val ext: RunningExtension) {
         }
     }
 
-    private fun permission(m: String): String? = when (m.substringBefore('.')) { "storage" -> "storage"; "alarms" -> "alarms"; "scripting" -> "scripting"; else -> null }
+    private fun permission(m: String): String? = when (m.substringBefore('.')) { "storage" -> "storage"; "alarms" -> "alarms"; "scripting" -> "scripting"; "webNavigation" -> "webNavigation"; else -> null }
 
     private fun run(c: ExtContext, m: String, a: List<String>, done: (String?, String?) -> Unit) {
         fun text(i: Int): String? = JsonText.string(a.getOrNull(i))
@@ -94,7 +95,12 @@ class ExtApi(private val ext: RunningExtension) {
                 val s = ext.storage
                 fun changed(changes: Map<String, ExtStorage.Change>) { if (changes.isNotEmpty()) tellChanged(area, changes); ok() }
                 when (m) {
-                    "storage.get" -> ok(JsonText.of(s.get(area, list(1)).map { it.key to JsonText.quote(it.value) }))
+                    "storage.get" -> {
+                        val found = s.get(area, list(1))
+                        val make = { JsonText.of(found.map { it.key to JsonText.quote(it.value) }) }
+                        // Lists of an ad blocker, asked for by every new site.
+                        if (found.values.sumOf { it.length } < 30_000) ok(make()) else Extensions.io.execute { make().let { text -> Extensions.main.post { ok(text) } } }
+                    }
                     "storage.keys" -> ok(JsonText.list(s.all(area).keys))
                     "storage.bytes" -> ok("${s.bytes(area, list(1))}")
                     "storage.set" -> changed(s.set(area, JsonText.fields(a[1]).mapNotNull { (k, v) -> JsonText.string(v)?.also(JsonText::parse)?.let { k to it } }.toMap()))
@@ -103,6 +109,16 @@ class ExtApi(private val ext: RunningExtension) {
                     else -> { if (area == "session") s.sessionForPages = text(1) == "TRUSTED_AND_UNTRUSTED_CONTEXTS"; ok() }
                 }
             }
+
+            // ── rules for requests ──
+            "dnr.lists" -> rules(done) { JsonText.list(it.enabledLists()) }
+            "dnr.setLists" -> rules(done) { it.setLists(list(0).orEmpty(), list(1).orEmpty()); null }
+            "dnr.off" -> rules(done) { it.offIn(text(0).orEmpty()).toString() }
+            "dnr.setOff" -> rules(done) { it.setOff(text(0).orEmpty(), numbers(a.getOrNull(1)), numbers(a.getOrNull(2))); null }
+            "dnr.own" -> rules(done) { it.own(a[0] == "true").joinToString(",", "[", "]") }
+            "dnr.change" -> rules(done) { it.change(a[0] == "true", numbers(a.getOrNull(1)), a.getOrNull(2)?.takeIf { r -> r != "null" }?.let(JsonText::elements).orEmpty()); null }
+
+            "webNavigation.frames" -> ok(ext.router.ofTab(number(0) ?: -1, null).joinToString(",", "[", "]") { it.navigation(it.url) })
 
             // ── tabs ──
             "tabs.query" -> ok(tabs(obj(0)))
@@ -180,6 +196,17 @@ class ExtApi(private val ext: RunningExtension) {
 
             "fetch" -> fetch(obj(0), done)
             else -> no("Unknown call")
+        }
+    }
+
+    private fun numbers(array: String?): List<Int> = array?.takeIf { it != "null" }?.let(JsonText::elements)?.mapNotNull { JsonText.long(it)?.toInt() }.orEmpty()
+
+    /** On a thread of its own: making rules ready may take seconds. */
+    private fun rules(done: (String?, String?) -> Unit, action: (ExtRules) -> String?) {
+        val rules = ext.rules ?: return done(null, "No rules")
+        Extensions.rulesWork.execute {
+            val (value, error) = try { action(rules) to null } catch (e: IOException) { null to "Internal error." } catch (e: IllegalArgumentException) { null to (e.message ?: "Bad rules") }
+            Extensions.main.post { done(value, error) }
         }
     }
 

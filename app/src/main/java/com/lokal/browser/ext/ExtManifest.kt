@@ -83,6 +83,16 @@ class ExtManifest(private val json: JSONObject, read: (String) -> ByteArray?) {
         return accessible.any { (files, sites) -> files.any { it.matches(file) } && (sites == null || sites.any { it.matches("$site/") }) }
     }
 
+    /** Lists of `declarativeNetRequest` rules: name → file; and those that are on from the beginning. */
+    val ruleLists: Map<String, String>
+    val ruleListsOn: Set<String>
+    init {
+        val all = json.optJSONObject("declarative_net_request")?.optJSONArray("rule_resources").objects().filter { RULES.any(permissions::contains) }
+        ruleLists = all.mapNotNull { o -> path(o.optString("path"))?.let { o.optString("id") to it } }.toMap()
+        ruleListsOn = all.filter { it.optBoolean("enabled") }.map { it.optString("id") }.filterTo(LinkedHashSet()) { it in ruleLists }
+    }
+    val hasRules: Boolean get() = RULES.any(permissions::contains)
+
     private val csp = json.optJSONObject("content_security_policy")
     /** Rules for the extension's own pages: only its own code, however the manifest puts it. */
     val policy: String = listOfNotNull("script-src 'self' 'wasm-unsafe-eval'; object-src 'self'".takeIf { version3 },
@@ -107,6 +117,7 @@ class ExtManifest(private val json: JSONObject, read: (String) -> ByteArray?) {
     fun mayReach(url: String) = hosts.any { it.matches(url) }
 
     companion object {
+        private val RULES = listOf("declarativeNetRequest", "declarativeNetRequestWithHostAccess")
         private val MSG = Regex("__MSG_([\\w@]+)__")
 
         fun parse(read: (String) -> ByteArray?): ExtManifest {
@@ -139,6 +150,10 @@ class ExtManifest(private val json: JSONObject, read: (String) -> ByteArray?) {
                 o.optString("world") == "MAIN",
             )
         }
+
+        /** Only the name of the site, without the port. */
+        fun hostOf(url: String): String? = HOST.find(url)?.groupValues?.get(1)?.lowercase()
+        private val HOST = Regex("^https?://(?:[^/?#@]*@)?(\\[[^\\]/?#]*]|[^/:?#@]+)", RegexOption.IGNORE_CASE)
 
         /** `https://site:port`; null — not a site. */
         fun originOf(url: String): String? = Regex("^https?://[^/?#@]+", RegexOption.IGNORE_CASE).find(url)?.value?.lowercase()

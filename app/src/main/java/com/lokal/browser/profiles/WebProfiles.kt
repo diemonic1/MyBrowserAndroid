@@ -38,6 +38,13 @@ object WebProfiles {
         if (id == ProfileInfo.DEFAULT_ID) WebStorage.getInstance() else ProfileStore.getInstance().getOrCreateProfile(nameOf(id)).webStorage
     }
 
+    /** [client] sees what service workers of the open profile's sites load. */
+    fun watchWorkers(client: android.webkit.ServiceWorkerClient) {
+        val id = AppData.profile.id
+        val all = if (id == ProfileInfo.DEFAULT_ID) android.webkit.ServiceWorkerController.getInstance() else ProfileStore.getInstance().getOrCreateProfile(nameOf(id)).serviceWorkerController
+        all.setServiceWorkerClient(client)
+    }
+
     /**
      * Deletes what is left of deleted profiles. The WebView can do it only until a profile has been used in this run of the app,
      * so it is called at the start; what doesn't work now waits for the next one.

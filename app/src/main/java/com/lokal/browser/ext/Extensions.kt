@@ -24,6 +24,7 @@ import com.lokal.browser.web.PageFiles
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -40,6 +41,8 @@ import java.util.concurrent.Executors
 object Extensions {
     val main = Handler(Looper.getMainLooper())
     internal val io = Executors.newCachedThreadPool { Thread(it, "extensions").apply { isDaemon = true } }
+    /** Rules for requests are made ready here, one change after another. */
+    internal val rulesWork = Executors.newSingleThreadExecutor { Thread(it, "extension rules").apply { isDaemon = true } }
     private val scope = MainScope()
     /** Installing, updating, deleting: one at a time. */
     private val work = Mutex()
@@ -111,6 +114,7 @@ object Extensions {
                     val library = AppData.extensions
                     // Deleted, maybe installed anew: what the former one kept isn't for the new one.
                     val (fresh, stale) = known.entries.partition { (id, e) -> library.installed.any { it.id == id && it.stamp == e.stamp } }
+                    cleanRules(library)
                     if (isSupported) for ((id, e) in fresh) if (e.enabled) library.installed.first { it.id == id }.let { x -> openOrNull(x, s)?.let { opened += it to e } }
                     withContext(Dispatchers.Main) {
                         if (session !== s) return@withContext
@@ -146,6 +150,7 @@ object Extensions {
         running.values.toList().forEach(RunningExtension::close)
         running.clear()
         files = emptyMap()
+        lastFrames.evictAll()
         states = emptyMap()
         numbers.clear()
         main.removeCallbacks(ring)
@@ -154,13 +159,25 @@ object Extensions {
     }
 
     private fun openOrNull(e: InstalledExtension, s: Session): RunningExtension? = try {
-        RunningExtension.open(e, AppData.extensions.packageOf(e), s)
+        RunningExtension.open(e, AppData.extensions.packageOf(e), s, rulesOf(e)).also { ext -> ext.rules?.let { if (it.isBuilt) prepare(it) else rulesWork.execute { prepare(it) } } }
     } catch (x: IOException) {
         ErrorReports.report(x, unhandled = false)
         null
     }
 
+    /** Without its rules the extension still does the rest. */
+    private fun prepare(rules: ExtRules) = try { rules.prepare() } catch (x: IOException) { ErrorReports.report(x, unhandled = false) }
+
+    /** Ready rules are the same for all profiles and can always be made anew from the package, so they live in the cache. */
+    private val rulesRoot: File get() = File(BrowserApp.instance.cacheDir, "ext-rules")
+    private fun rulesOf(e: InstalledExtension) = File(rulesRoot, e.file.removeSuffix(".zip"))
+    private fun cleanRules(library: ExtensionLibrary) {
+        val used = library.installed.map { rulesOf(it).name }.toSet()
+        rulesRoot.listFiles()?.forEach { if (it.name !in used) it.deleteRecursively() }
+    }
+
     private fun begin(ext: RunningExtension) {
+        if (ext.rules != null) WebProfiles.watchWorkers(workers)
         running[ext.id] = ext
         files = running.toMap()
         pages.forEach { it.attach(ext) }
@@ -213,7 +230,9 @@ object Extensions {
         if (id in running) return
         scope.launch {
             work.withLock {
-                val ext = withContext(Dispatchers.IO) { openOrNull(e, s) } ?: return@launch onMessage("Не получилось включить расширение: его пакет испорчен")
+                val ext = doing(id, "Включаем…") {
+                    withContext(Dispatchers.IO) { openOrNull(e, s) }?.also { x -> if (x.rules != null) withContext(rulesWork.asCoroutineDispatcher()) { } }
+                } ?: return@launch onMessage("Не получилось включить расширение: его пакет испорчен")
                 var next = state.copy(enabled = true)
                 // Settings made on another device come once, before the first start (SYNC.md, 5.4); never over what is already here.
                 if (!state.seeded && !withoutData && SyncHub.isEnabled && !AppData.profile.hasPassword && ext.storage.all("local").isEmpty() && ext.storage.all("sync").isEmpty()) {
@@ -354,7 +373,7 @@ object Extensions {
         val old = AppData.extensions.installed.firstOrNull { it.id == id }
         withContext(Dispatchers.IO) { AppData.extensions.install(id, got.fromStore, got.version, got.hash, got.zip) }
         running[id]?.let(::restart)
-        if (old != null) withContext(Dispatchers.IO) { AppData.extensions.deleteOld(old) }
+        if (old != null) withContext(Dispatchers.IO) { AppData.extensions.deleteOld(old); cleanRules(AppData.extensions) }
         else AppData.onEdit(false)
         refresh()
     }
@@ -368,7 +387,7 @@ object Extensions {
                 saveStates()
                 session?.let { forgetData(it, id) }
                 try {
-                    withContext(Dispatchers.IO) { AppData.extensions.uninstall(id, everywhere) }
+                    withContext(Dispatchers.IO) { AppData.extensions.uninstall(id, everywhere); cleanRules(AppData.extensions) }
                 } catch (e: IOException) {
                     ErrorReports.report(e, unhandled = false)
                     onMessage("Не получилось удалить расширение")
@@ -475,8 +494,56 @@ object Extensions {
         running.values.toList().forEach { it.event("tabs.onRemoved", "[$number,{\"windowId\":1,\"isWindowClosing\":false}]") }
     }
 
-    /** On the engine's thread: a page of a site asks for a file of an extension; null — it isn't about extensions. */
-    fun intercept(request: WebResourceRequest, top: String): WebResourceResponse? = if (ExtFiles.isOurs(request.url)) ExtFiles.forSite(files, request, top) else null
+    // ───────────────────────────── requests of pages ─────────────────────────────
+
+    /**
+     * On the engine's thread: a file of an extension that a site asks for, or a request that one of them stops; null — let it go. [top] — the
+     * page of the tab, [next] — the one that is being opened in it. Whatever breaks here, the page must open.
+     */
+    fun intercept(request: WebResourceRequest, top: String, next: String?, tab: Int): WebResourceResponse? {
+        if (ExtFiles.isOurs(request.url)) return ExtFiles.forSite(files, request, top)
+        return try { decide(request, top, next, tab) } catch (e: Exception) { broken(e) } catch (e: StackOverflowError) { broken(e) }
+    }
+
+    private fun broken(e: Throwable): WebResourceResponse? {
+        if (!rulesFailed) { rulesFailed = true; ErrorReports.report(e, unhandled = false, kind = "ExtensionRules") }
+        return null
+    }
+    @Volatile private var rulesFailed = false
+
+    private fun decide(request: WebResourceRequest, top: String, next: String?, tab: Int): WebResourceResponse? {
+        val blockers = files.values.filter { it.rules?.isEmpty == false }
+        if (blockers.isEmpty()) return null
+        val url = request.url.toString()
+        if (!url.startsWith("http")) return null
+        fun header(name: String) = request.requestHeaders.let { h -> h[name] ?: h.entries.firstOrNull { it.key.equals(name, true) }?.value }
+        val referer = header("Referer") ?: header("Origin")?.takeIf { it != "null" }
+        // The first requests of a new page come before the app hears that it has opened.
+        val page = if (next != null && (request.isForMainFrame || ExtManifest.originOf(next).let { it != null && it == referer?.let(ExtManifest::originOf) })) next else top
+        val topPage = if (tab < 0) null else frameOf(page, NetType.MAIN, null, tab)
+        val from = if (request.isForMainFrame) referer?.let(ExtManifest::hostOf) else referer?.let(ExtManifest::hostOf) ?: topPage?.host
+        val asked = NetRequest(url, NetType.guess(url, request.method, request.isForMainFrame, from != ExtManifest.hostOf(url), ::header), request.method, from, topPage?.host ?: from, tab)
+        val frames = if (request.isForMainFrame) listOf(asked) else listOfNotNull(topPage, referer?.takeIf { from != topPage?.host }?.let { frameOf(it, NetType.FRAME, topPage?.host, tab) })
+        val (ext, match) = Verdict.of(blockers.mapNotNull { e -> e.rules!!.decide(asked, frames)?.let { e to it } }) ?: return null
+        return when {
+            request.isForMainFrame -> if (match.action == RuleAction.Block) ExtFiles.blockedPage(ext) else null
+            match.action == RuleAction.Redirect -> ExtFiles.instead(ext, match.redirect.orEmpty(), request)
+            else -> ExtFiles.blocked(request)
+        }
+    }
+
+    /** The same few pages are asked about with every request. */
+    private val lastFrames = android.util.LruCache<String, NetRequest>(24)
+    private fun frameOf(url: String, type: Int, parent: String?, tab: Int): NetRequest {
+        val key = "$type $tab $parent $url"
+        return lastFrames.get(key) ?: NetRequest(url, type, "GET", parent, if (type == NetType.MAIN) ExtManifest.hostOf(url) else parent, tab).also { lastFrames.put(key, it) }
+    }
+
+    /** What sites load in their service workers belongs to no tab. */
+    private val workers = object : android.webkit.ServiceWorkerClient() {
+        override fun shouldInterceptRequest(request: WebResourceRequest): WebResourceResponse? =
+            if (ExtFiles.isOurs(request.url)) ExtFiles.refused() else intercept(request, "", null, -1)
+    }
 
     // ───────────────────────────── time ─────────────────────────────
 

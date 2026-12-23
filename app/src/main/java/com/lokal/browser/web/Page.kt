@@ -492,7 +492,7 @@ class Page(context: Context, val tabId: String, val openerId: String?, desktop: 
         /** On the engine's thread. */
         override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
             if (request.isForMainFrame) pending = request.url.toString()
-            return Extensions.intercept(request, shownUrl)
+            return Extensions.intercept(request, shownUrl, pending, extensions.tab)
         }
 
         override fun onPageStarted(view: WebView, newUrl: String, favicon: Bitmap?) {
@@ -518,6 +518,8 @@ class Page(context: Context, val tabId: String, val openerId: String?, desktop: 
             val passing = photo != null
             canGoBack = view.canGoBack() && !passing
             pending = null
+            // The page has changed its address by itself, nothing was loaded.
+            if (newUrl.substringBefore('#') != shownUrl.substringBefore('#')) { shownUrl = newUrl; extensions.moved(newUrl) }
             if (!passing) opening = null
             loginGiven = null
             val changed = url != newUrl
@@ -534,6 +536,7 @@ class Page(context: Context, val tabId: String, val openerId: String?, desktop: 
             canGoBack = view.canGoBack()
             finishLoading()
             Extensions.tabLoading(tabId, newUrl, false)
+            extensions.loaded()
         }
 
         override fun onReceivedError(view: WebView, request: WebResourceRequest, why: WebResourceError) {

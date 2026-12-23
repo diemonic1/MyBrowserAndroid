@@ -246,6 +246,38 @@ if (!CONTENT) {
       ExecutionWorld: { ISOLATED: 'ISOLATED', MAIN: 'MAIN' },
     };
   }
+  // The rules themselves work in the app (docs/agents/EXTENSIONS.md).
+  if (granted('declarativeNetRequest') || granted('declarativeNetRequestWithHostAccess')) {
+    const own = session => api(f => call('dnr.own', session).then(l => (f || {}).ruleIds ? l.filter(r => f.ruleIds.includes(r.id)) : l));
+    const change = session => api(o => call('dnr.change', session, (o || {}).removeRuleIds || [],
+      // To send the page elsewhere is impossible, and uBlock Origin Lite has megabytes of such rules at every start.
+      ((o || {}).addRules || []).filter(r => !session || !(((r.action || {}).redirect || {}).regexSubstitution))).then(() => {}));
+    chrome.declarativeNetRequest = {
+      getEnabledRulesets: api(() => call('dnr.lists')), updateEnabledRulesets: api(o => call('dnr.setLists', (o || {}).enableRulesetIds || [], (o || {}).disableRulesetIds || []).then(() => {})),
+      getDisabledRuleIds: api(o => call('dnr.off', o.rulesetId)), updateStaticRules: api(o => call('dnr.setOff', o.rulesetId, o.disableRuleIds || [], o.enableRuleIds || []).then(() => {})),
+      getDynamicRules: own(false), updateDynamicRules: change(false), getSessionRules: own(true), updateSessionRules: change(true),
+      isRegexSupported: api(o => { try { new RegExp(o.regex); return { isSupported: true }; } catch (e) { return { isSupported: false, reason: 'syntaxError' }; } }),
+      getAvailableStaticRuleCount: nothing(300000), getMatchedRules: nothing({ rulesMatchedInfo: [] }), setExtensionActionOptions: nothing(), testMatchOutcome: nothing({ matchedRules: [] }),
+      MAX_NUMBER_OF_RULES: 30000, MAX_NUMBER_OF_DYNAMIC_RULES: 30000, MAX_NUMBER_OF_DYNAMIC_AND_SESSION_RULES: 30000, MAX_NUMBER_OF_SESSION_RULES: 5000, MAX_NUMBER_OF_UNSAFE_DYNAMIC_RULES: 5000,
+      MAX_NUMBER_OF_UNSAFE_SESSION_RULES: 5000, MAX_NUMBER_OF_REGEX_RULES: 1000, MAX_NUMBER_OF_STATIC_RULESETS: 100, MAX_NUMBER_OF_ENABLED_STATIC_RULESETS: 50, GUARANTEED_MINIMUM_STATIC_RULES: 30000,
+      GETMATCHEDRULES_QUOTA_INTERVAL: 10, MAX_GETMATCHEDRULES_CALLS_PER_INTERVAL: 20, DYNAMIC_RULESET_ID: '_dynamic', SESSION_RULESET_ID: '_session',
+      RuleActionType: { BLOCK: 'block', REDIRECT: 'redirect', ALLOW: 'allow', UPGRADE_SCHEME: 'upgradeScheme', MODIFY_HEADERS: 'modifyHeaders', ALLOW_ALL_REQUESTS: 'allowAllRequests' },
+      RuleConditionKeys: { TOP_DOMAINS: 'topDomains', EXCLUDED_TOP_DOMAINS: 'excludedTopDomains' },
+      UnsupportedRegexReason: { SYNTAX_ERROR: 'syntaxError', MEMORY_LIMIT_EXCEEDED: 'memoryLimitExceeded' }, DomainType: { FIRST_PARTY: 'firstParty', THIRD_PARTY: 'thirdParty' },
+    };
+  }
+  if (granted('webNavigation')) {
+    const frames = t => call('webNavigation.frames', t);
+    chrome.webNavigation = { getAllFrames: api(o => frames(o.tabId)), getFrame: api(o => frames(o.tabId).then(l => l.find(f => f.frameId === o.frameId) || null)) };
+    for (const n of ['onCommitted', 'onHistoryStateUpdated', 'onCompleted']) chrome.webNavigation[n] = on('webNavigation.' + n);
+    for (const n of ['onBeforeNavigate', 'onDOMContentLoaded', 'onErrorOccurred', 'onCreatedNavigationTarget', 'onReferenceFragmentUpdated', 'onTabReplaced']) chrome.webNavigation[n] = on('webNavigation.' + n, true);
+  }
+  // Asked for, but the phone has nothing of the kind: no request is ever told of.
+  if (granted('webRequest')) {
+    chrome.webRequest = { handlerBehaviorChanged: nothing(), ResourceType: Object.fromEntries(['main_frame', 'sub_frame', 'stylesheet', 'script', 'image', 'font', 'object', 'xmlhttprequest', 'ping', 'csp_report', 'media', 'websocket', 'webbundle', 'other'].map(t => [t.toUpperCase(), t])) };
+    for (const n of ['onBeforeRequest', 'onBeforeSendHeaders', 'onSendHeaders', 'onHeadersReceived', 'onAuthRequired', 'onResponseStarted', 'onBeforeRedirect', 'onCompleted', 'onErrorOccurred']) chrome.webRequest[n] = on('webRequest.' + n, true);
+  }
+  if (granted('idle')) chrome.idle = { queryState: nothing('active'), setDetectionInterval() {}, getAutoLockDelay: nothing(0), onStateChanged: on('idle.onStateChanged', true), IdleState: { ACTIVE: 'active', IDLE: 'idle', LOCKED: 'locked' } };
   // Asked for, but the phone has nothing of the kind: the calls do nothing, so that the rest of the extension goes on.
   if (granted('contextMenus')) chrome.contextMenus = { create: (o, cb) => { if (cb) setTimeout(cb); return (o || {}).id || ++seq; }, update: nothing(), remove: nothing(), removeAll: nothing(), onClicked: on('contextMenus.onClicked', true), ContextType: {}, ItemType: {} };
   if (granted('notifications')) chrome.notifications = { create: api((...a) => typeof a[0] === 'string' ? a[0] : String(++seq)), update: nothing(false), clear: nothing(false), getAll: nothing({}), onClicked: on('notifications.onClicked', true), onButtonClicked: on('notifications.onButtonClicked', true), onClosed: on('notifications.onClosed', true) };
@@ -346,7 +378,8 @@ const fits = r => {
   if (/^(about|blob|data):/.test(u)) { if (!r.blank || !around) return false; u = around; }
   u = u.split('#')[0];
   const any = l => l.some(x => new RegExp(x).test(u));
-  return any(r.m) && !any(r.x) && (!r.g.length || any(r.g)) && !any(r.y);
+  const parts = new URL(u).hostname.split('.'), host = l => l.length > 0 && parts.some((_, i) => l.includes(parts.slice(i).join('.')));
+  return (any(r.m) || host(r.mh)) && !any(r.x) && !host(r.xh) && (!r.g.length || any(r.g)) && !any(r.y);
 };
 const run = async (id, fn) => {
   let r, x = null;

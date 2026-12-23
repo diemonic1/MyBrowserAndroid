@@ -5,8 +5,10 @@ PKG=com.lokal.browser
 P=.cache/phone; mkdir -p $P
 UNITY=$(sed -n 's/^UNITY_ANDROID_PLAYER=//p' local.env | tr -d '\r"' | tr '\\' '/')
 ADB="$UNITY/SDK/platform-tools/adb.exe"
-# Телефон виден дважды (USB и Wi-Fi) — берём первый живой.
-[ -n "$ANDROID_SERIAL" ] || export ANDROID_SERIAL=$("$ADB" devices | awk '$2=="device"{print $1; exit}')
+# Телефон виден дважды; USB отваливается на секунду, поэтому сначала Wi-Fi (в имени есть двоеточие).
+devs(){ "$ADB" devices | tr -d '\r' | awk '$2=="device"{print $1}'; }
+[ -n "$ANDROID_SERIAL" ] || export ANDROID_SERIAL=$( { devs | grep :; devs; } | head -1)
+[ -n "$ANDROID_SERIAL" ] || echo "ТЕЛЕФОНА НЕТ" >&2
 adb(){ "$ADB" "$@"; }
 ours(){ adb shell dumpsys window | grep mCurrentFocus | grep -q $PKG || { echo "НЕ НАШЕ ОКНО: нажатие отменено" >&2; return 1; }; }
 inp(){ ours && adb shell input "$@"; }

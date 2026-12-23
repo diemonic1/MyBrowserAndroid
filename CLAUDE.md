@@ -4,7 +4,7 @@ Android-версия браузера с ПК (`../MyBrowserWindows`, WinUI 3 + 
 Android WebView. С пользователем общаться **по-русски**.
 
 ## Состояние
-Пока только каркас: приложение открывает страницу Google в WebView. Дальше — по этапам, контекст между ними очищается:
+Пока только каркас: приложение открывает страницу Google в WebView; пробы WebView сделаны (`docs/agents/WEBVIEW.md`). Дальше — по этапам, контекст между ними очищается:
 
 1. `PROGRESS.md` — какой этап следующий, заметки и проблемы.
 2. `docs/PLAN.md` — разделы 0–2 и свой этап. Делать один этап, записать итог в `PROGRESS.md`, остановиться.
@@ -38,5 +38,8 @@ gradlew.bat installDebug           # на подключённый телефо�
 ## Структура
 ```
 app/src/main/java/com/lokal/browser/MainActivity.kt   единственный экран: WebView, «Назад» по истории
+app/src/main/java/com/lokal/browser/web/BrowserIdentity.kt  как браузер представляется сайтам (план, 1.14)
+docs/agents/WEBVIEW.md                                что умеет WebView, числа и обходы — читать перед работой со страницами
+docs/SOURCES_NOTES.md                                 где в образцах лежит нужное каждому этапу
 tools/make_icon.py                                    иконка приложения из ../MyBrowserWindows/Assets/app.ico
 ```

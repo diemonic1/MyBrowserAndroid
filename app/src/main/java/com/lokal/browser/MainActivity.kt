@@ -21,6 +21,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
+import com.lokal.browser.web.BrowserIdentity
 
 private const val HOME_URL = "https://www.google.com/"
 
@@ -58,6 +59,7 @@ private fun BrowserScreen() {
 private fun createWebView(context: Context, onHistoryChanged: (canGoBack: Boolean) -> Unit) = WebView(context).apply {
     settings.javaScriptEnabled = true
     settings.domStorageEnabled = true
+    BrowserIdentity.apply(this)
     webViewClient = object : WebViewClient() {
         // Web links open here; intent://, market:// and the like are ignored: WebView can't open them.
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =

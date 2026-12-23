@@ -1,0 +1,70 @@
+# WebView: что проверено на телефоне (этап 0, 23.12.2026)
+
+Samsung SM-S9210, Android 17 (API 37), WebView 159.0.8154.107, `androidx.webkit` 1.18.0. На других версиях каждую
+возможность проверять через `WebViewFeature.isFeatureSupported`. `CONFIGURE_PARTITIONED_COOKIES` и прочие
+`STARTUP_FEATURE_*` проверяются только `isStartupFeatureSupported`: обычная проверка отвечает «нет».
+
+## Как браузер представляется (`web/BrowserIdentity.kt`)
+- Строка `User-Agent` и марки Client Hints меняются, `navigator.userAgentData` тоже.
+- `REQUESTED_WITH_HEADER_ALLOW_LIST` в WebView 159 **не поддерживается**, и имя пакета уходит с каждым запросом. Обход:
+  `Profile.addCustomHeader(CustomHeader("X-Requested-With", "", setOf("*")))` — заголовок уходит пустым у страниц, фреймов,
+  fetch и service worker. Заголовок свой у каждого профиля: ставить каждому до первой загрузки.
+- **Не лечится:** запросы, которые делает сам service worker, идут со стандартной строкой WebView (`wv`, модель телефона).
+  `CustomHeader("User-Agent", …)` принимается, но на них не действует.
+
+## Профили
+- Cookie и `localStorage` не смешиваются, у профиля по умолчанию своё хранилище. `setProfile` — сразу после создания WebView.
+- `deleteProfile` в процессе, где профиль уже открывали, бросает `IllegalStateException`, даже после `destroy()` и сборки мусора.
+  После перезапуска приложения удаляется. Значит: пометить «удалить» и удалить при следующем запуске до создания WebView,
+  а id удалённого профиля не использовать повторно.
+
+## Скрипты
+- `addJavaScriptOnEvent` + `getExecutionWorld(web, имя)`: миры не видят переменных страницы и друг друга, DOM общий.
+  Работает во фреймах (и с другого сайта), на `about:blank` и на странице с CSP `script-src 'none'`. `eval` в изолированном мире CSP не запрещает.
+- `DOCUMENT_START` — `readyState=loading`, до скриптов страницы; `DOCUMENT_END` — `interactive`.
+- Сообщения: `addWebMessageListener(…, world, …)`. Объект виден только в своём мире, странице не виден. Приходят адрес
+  фрейма и `isMainFrame`; ответ — `replyProxy.postMessage`, код в том же фрейме и мире — `replyProxy.executeJavaScript`.
+- Основной мир — `JavaScriptExecutionWorld.PAGE_WORLD_NAME`; его объект **виден странице**, мост расширений туда не ставить.
+- 10 миров по скрипту в 1 МБ: регистрация 82 мс, пустая страница открылась за 74 мс.
+
+## `shouldInterceptRequest`
+- Видны страница, фреймы, css, js, картинки, fetch, XHR, `sendBeacon`, favicon. Вызов из фонового потока.
+- Есть `Referer` (с чужого сайта — только корень), `Accept`, `Client Hints`, свои заголовки страницы. `Origin` — только у POST и запросов на чужой сайт.
+- **Нет `Sec-Fetch-*`**, хотя серверу они уходят. Тип запроса выводить: `isForMainFrame`; `Accept` с `text/html` — фрейм, `text/css` — стиль,
+  `image/…` — картинка; у скрипта, fetch и XHR `Accept` одинаковый (`*/*`) — различать по адресу, для правил считать неоднозначным.
+- Не видны WebSocket и тело POST. Блокировка — свой ответ 403 с пустым телом (проверено на css).
+- Service worker — отдельно: `profile.serviceWorkerController.setServiceWorkerClient`, у каждого профиля свой.
+
+## Нижняя панель
+- Менять высоту WebView при скрытии панели нельзя: блок `50vh` прыгнул на 56 px (684 → 796 px высоты окна).
+- Решение: WebView во весь экран, панель **поверх** него; `ViewCompat.setOnApplyWindowInsetsListener` отдаёт WebView нижний отступ
+  `systemBars` = высота панели (строить из пришедших insets, иначе потеряется клавиатура). Сайты с `env(safe-area-inset-bottom)` поднимаются сами, прыжка нет.
+- **Исключение:** страница не прокручивается целиком (`scrollHeight <= innerHeight`: Яндекс Карты, вход Figma) — панель закрыла бы её нижние
+  кнопки навсегда. Там WebView укорачивать на высоту панели и панель не прятать.
+- Прижатая к низу полоса обычного сайта (баннер cookie) закрыта панелью, пока не пролистать вниз. Если мешает — искать такой
+  элемент через `elementsFromPoint` и тоже укорачивать; не проверено.
+- Прокрутка страницы — `onScrollChanged`. Прокрутка внутри блока туда не приходит: скрипт в своём мире слушает `scroll` с `capture: true`.
+- Клавиатура: окно страницы не меняется, сужается `visualViewport` (796 → 470), поле само прокручивается в видимую часть. Панель прятать при `ime > 0`.
+
+## Обновление потягиванием
+- Сигнал — переопределённый `WebView.overScrollBy` с `scrollY + deltaY < 0`: движок зовёт его, только когда жест никто не забрал.
+  `deltaY` приходит умноженным на плотность экрана **второй раз** — делить на `density`. Порог — около 90 dp.
+- Проверено: срабатывает вверху страницы и вверху внутренней ленты; молчит в середине ленты, на карте (`touch-action: none`,
+  `preventDefault`, Яндекс Карты). `overscroll-behavior: contain` не отменяет сигнал — читать стиль у `html` и `body` и не обновлять.
+
+## Снимок страницы
+- `PixelCopy` области WebView, сразу в 540 px по ширине: 9–13 мс (первый раз до 36), картинка точная. Нужна видимая страница;
+  в снимок попадает наша панель — низ карточки обрезать.
+- `WebView.draw(Canvas)`: 3–30 мс, панель не попадает, но часть слоёв искажается (сплющенные подписи на yandex.ru). Только запасной способ.
+- WebP 80: 10–85 КБ, сжатие 28–53 мс — в фоне.
+
+## Поиск по фото
+- **Google:** `loadDataWithBaseURL("https://lens.google.com/", …)` с формой `encoded_image` + `processed_image_dimensions`; файл кладётся
+  скриптом через `DataTransfer`, форма отправляется сама. Открываются результаты.
+- **Яндекс:** открыть `https://yandex.ru/images/`, дождаться `input[type=file]`, положить файл через `DataTransfer`, послать `input` и `change`.
+  Запасной способ — событие `new ClipboardEvent('paste', {clipboardData})` на `body`; тоже работает. Прямая отправка формы (`upfile`) **не** работает.
+
+## Прочее
+- `intent://` приходит сам, без нажатия (Яндекс Карты): не пустить в `shouldOverrideUrlLoading`, иначе вместо сайта страница ошибки.
+- `window.open` — `onCreateWindow`; окно «Войти через Google» с Figma открывается.
+- `Notification` и `PublicKeyCredential` на страницах нет (второе включается `setWebAuthenticationSupport`, не пробовали).

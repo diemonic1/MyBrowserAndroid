@@ -9,7 +9,8 @@ class MatchPattern private constructor(val text: String, private val scheme: Str
         append('^').append(if (scheme == "*") "https?" else scheme).append("://")
         // No "@" may get here: what stands before it is a name of a user, not a site.
         when {
-            host == "*" -> append("[^/?#@]+")
+            // Pages of extensions are nobody else's, whatever the pattern says.
+            host == "*" -> append("(?![^/?#@]*\\.invalid[:/?#])[^/?#@]+")
             host.startsWith("*.") -> append("([^/:?#@]+\\.)?").append(quote(host.drop(2)))
             else -> append(quote(host))
         }
@@ -44,6 +45,7 @@ class MatchPattern private constructor(val text: String, private val scheme: Str
             if (text == "<all_urls>") return MatchPattern(text, "*", "*", null, "/*")
             val m = PATTERN.matchEntire(text) ?: return null
             val (scheme, host, port, path) = m.destructured
+            if (host.lowercase().let { it == "*.invalid" || it.endsWith(".invalid") }) return null
             return MatchPattern(text, scheme, host.lowercase(), port.takeIf { it.isNotEmpty() && it != "*" }, path)
         }
 

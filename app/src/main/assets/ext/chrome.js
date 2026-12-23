@@ -9,6 +9,8 @@ if (!port) return;
 const post = port.postMessage.bind(port);
 try { delete self[CFG.port]; } catch (e) { /* stays, no harm: this is the extension's own world */ }
 const CONTENT = CFG.kind === 'content';
+// What relative addresses start from: for a worker it is its script.
+const PLACE = CFG.kind === 'background' && CFG.worker || location.href;
 const hide = (name, value) => Object.defineProperty(self, name, { value, configurable: true });
 const cid = Math.random().toString(36).slice(2) + Date.now().toString(36);
 let seq = 0;
@@ -190,7 +192,7 @@ if (!CONTENT) {
   // tabs.sendMessage(tab, message, options?)
   const tabs = {
     query: ask('tabs.query', 1), get: ask('tabs.get', 1), getCurrent: ask('tabs.getCurrent', 0),
-    create: api(o => call('tabs.create', { ...o, page: location.href })),
+    create: api(o => call('tabs.create', { ...o, page: PLACE })),
     update: api((...a) => { const o = typeof a[0] === 'number' ? a[1] : a[0]; return call('tabs.update', typeof a[0] === 'number' ? a[0] : null, o || {}); }),
     remove: api(t => call('tabs.remove', [].concat(t)).then(() => {})),
     reload: api((...a) => call('tabs.reload', typeof a[0] === 'number' ? a[0] : null).then(() => {})),
@@ -218,7 +220,7 @@ if (!CONTENT) {
   Object.assign(chrome, {
     tabs,
     windows: { getCurrent: api(o => windowWith(o)), getLastFocused: api(o => windowWith(o)), get: api((i, o) => windowWith(o)), getAll: api(o => Promise.resolve(windowWith(o)).then(w => [w])),
-      create: api(o => call('tabs.create', { url: [].concat((o || {}).url || [])[0], page: location.href }).then(t => ({ ...theWindow, tabs: [t] }))), update: api(() => theWindow), remove: nothing(),
+      create: api(o => call('tabs.create', { url: [].concat((o || {}).url || [])[0], page: PLACE }).then(t => ({ ...theWindow, tabs: [t] }))), update: api(() => theWindow), remove: nothing(),
       onFocusChanged: on('windows.onFocusChanged', true), onCreated: on('windows.onCreated', true), onRemoved: on('windows.onRemoved', true), WINDOW_ID_NONE: -1, WINDOW_ID_CURRENT: -2 },
     permissions: { contains: ask('permissions.contains', 1), getAll: api(() => ({ permissions: CFG.permissions, origins: CFG.hosts })), request: ask('permissions.contains', 1), remove: nothing(false),
       onAdded: on('permissions.onAdded', true), onRemoved: on('permissions.onRemoved', true) },
@@ -372,7 +374,7 @@ if (CONTENT) {
 } else {
   tell('hello', location.href, null);
   if (CFG.popup) addEventListener('DOMContentLoaded', () => {
-    const size = () => { const b = document.body, s = getComputedStyle(b); tell('size', Math.ceil(Math.max(b.scrollHeight, b.offsetHeight) + parseFloat(s.marginTop) + parseFloat(s.marginBottom))); };
+    const size = () => { const b = document.body, s = getComputedStyle(b); tell('size', Math.ceil((s.overflowY === 'hidden' ? b.offsetHeight : Math.max(b.scrollHeight, b.offsetHeight)) + parseFloat(s.marginTop) + parseFloat(s.marginBottom))); };
     new ResizeObserver(size).observe(document.body);
     size();
   });

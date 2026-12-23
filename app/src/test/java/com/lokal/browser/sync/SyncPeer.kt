@@ -18,7 +18,10 @@ object SyncPeer {
         val c = SyncConnection(o.getValue("endpoint"), o.getValue("region"), "", o.getValue("bucket"), o.getValue("folder"), o.getValue("key"), o.getValue("secret"), o.getValue("password"), allowLocal = true)
         val clock = TestDevice.Clock()
         val pc = TestDevice(TestCloud(), args.getOrElse(1) { "aaaaaaaaaaaa" }, pc = true, clock)
-        pc.engine = pc.engine(c.deriveKey(), c.store(), folder = c.folder)
+        store = c.store()
+        key = c.deriveKey()
+        root = c.folder.ifEmpty { "." }
+        pc.engine = pc.engine(key, store, folder = c.folder)
         ServerSocket(9101, 5, InetAddress.getLoopbackAddress()).use { server ->
             println("ready")
             while (true) server.accept().use { s ->
@@ -28,6 +31,26 @@ object SyncPeer {
                 s.getOutputStream().write("$answer\n".toByteArray())
             }
         }
+    }
+
+    private val packages = LinkedHashMap<String, ByteArray>()
+    private val shared = LinkedHashMap<String, ByteArray>()
+    private lateinit var store: ObjectStore
+    private lateinit var key: ByteArray
+    private lateinit var root: String
+
+    /** The engine of the phone doesn't send packages, so one more device has them: only files, written by hand. */
+    private fun publishPackages() {
+        val files = LinkedHashMap<String, String>()
+        fun put(name: String, data: ByteArray, listed: Boolean = true) {
+            val path = "$root/devices/eeeeeeeeeeee/$name"
+            store.put(path, SyncCrypto.seal(key, path, if (name == "manifest") data else byteArrayOf(0) + data))
+            if (listed) files[name] = SyncCrypto.hash(data)
+        }
+        for ((hash, data) in packages) put("k-$hash", data, listed = false)
+        for ((name, data) in shared) put(name, data)
+        put("b-c", BlobPlace.write(packages.entries.associate { (hash, data) -> hash to BlobPlace("k-$hash", 0, data.size) }).toByteArray())
+        put("manifest", SyncManifest("Пакеты", SyncManifest.utc(System.currentTimeMillis()), files).toJson().toByteArray(), listed = false)
     }
 
     private fun sync(pc: TestDevice, clock: TestDevice.Clock) {
@@ -55,6 +78,16 @@ object SyncPeer {
             "icon" -> pc.files.getValue(profile).write("tab-icons/${a[1]}.png", File(a[2]).readBytes())
             "answer" -> pc.answer = a[1] == "delete"
             "show" -> {}
+            "ext" -> pc.settings["ext/${a[1]}"] = "{\"s\":\"Store\"}"
+            "unext" -> pc.settings.remove("ext/${a[1]}")
+            // ext-own id key zip [x-zip profile]: an own extension of the user, its package and data.
+            "ext-own" -> {
+                val zip = File(a[3]).readBytes()
+                pc.settings["ext/${a[1]}"] = "{\"s\":\"Unpacked\",\"k\":\"${a[2]}\",\"h\":\"b:${SyncCrypto.hash(zip)}\"}"
+                packages[SyncCrypto.hash(zip)] = zip
+                if (a.size > 5) shared["x-${a[5]}-${a[1]}"] = File(a[4]).readBytes()
+                publishPackages()
+            }
             else -> return "?"
         }
         if (a[0] == "use") return "ok"

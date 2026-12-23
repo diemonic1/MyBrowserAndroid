@@ -41,6 +41,10 @@ class ExtApi(private val ext: RunningExtension) {
             answer(null, "Bad arguments")
         } catch (_: JSONException) {
             answer(null, "Bad arguments")
+        } catch (_: IndexOutOfBoundsException) {
+            answer(null, "Bad arguments")
+        } catch (_: IllegalArgumentException) {
+            answer(null, "Bad arguments")
         }
     }
 
@@ -53,6 +57,8 @@ class ExtApi(private val ext: RunningExtension) {
         fun list(i: Int): List<String>? = a.getOrNull(i)?.takeIf { it != "null" }?.let(JsonText::elements)?.mapNotNull(JsonText::string)
         fun obj(i: Int): JSONObject = a.getOrNull(i)?.takeIf { it.startsWith("{") }?.let(::JSONObject) ?: JSONObject()
         fun ok(value: String? = null) = done(value, null)
+        /** What a part of the extension has answered goes as a text: `undefined` is no JSON. */
+        fun reply(value: String?, error: String?) = done(value?.let(JsonText::quote), error)
 
         when (m) {
             "listen" -> text(0)?.let { c.listens += it; if (c.kind == ExtContext.Kind.Background) ext.wakeFor += it }
@@ -63,10 +69,10 @@ class ExtApi(private val ext: RunningExtension) {
             "runtime.send" -> {
                 val message = text(0) ?: "null"
                 val sender = sender(c)
-                ext.withBackground { ext.router.message(message, sender, ext.router.ofExtension(c), done) }
+                ext.withBackground { ext.router.message(message, sender, ext.router.ofExtension(c), ::reply) }
             }
             "reply" -> number(0)?.let { ext.router.replied(c, it, text(1).orEmpty(), text(2)) }
-            "tabs.send" -> ext.router.message(text(1) ?: "null", sender(c), ext.router.ofTab(number(0) ?: no("Bad tab"), number(2)), done)
+            "tabs.send" -> ext.router.message(text(1) ?: "null", sender(c), ext.router.ofTab(number(0) ?: no("Bad tab"), number(2)), ::reply)
             "runtime.connect" -> {
                 val port = text(0) ?: return
                 val name = text(1).orEmpty()
@@ -144,11 +150,13 @@ class ExtApi(private val ext: RunningExtension) {
                 val tab = tab(o.optInt("tab", -1))
                 val frames = o.optJSONArray("frames")?.let { f -> (0 until f.length()).map { f.optInt(it) } }
                 val page = Browser.pageOf(tab.id)?.extensions ?: no("The tab is asleep")
+                // Frames of other sites need a permission of their own.
+                fun allowed(f: ExtContext) = f.frame == 0 || ext.manifest.mayReach(f.address) || ext.activeTab == tab.number to tab.url && ExtManifest.originOf(f.address) == ExtManifest.originOf(tab.url)
                 if (!ext.manifest.mayReach(tab.url) && ext.activeTab != tab.number to tab.url) no("Cannot access contents of the page. Extension manifest must request permission to access the respective host.")
-                if (m == "scripting.run") page.execute(ext, frames, o.optBoolean("all"), main = a.getOrNull(1) == "true", files = list(2)?.map(::file), code = text(3), done)
+                if (m == "scripting.run") page.execute(ext, frames, o.optBoolean("all"), main = a.getOrNull(1) == "true", files = list(2)?.map(::file), code = text(3), ::allowed, done)
                 else {
                     val css = (list(2)?.joinToString("\n") { ext.text(file(it)) } ?: text(3).orEmpty()).let(ext::css)
-                    for (f in ext.router.ofTab(tab.number, null)) if (if (frames != null) f.frame in frames else f.frame == 0 || o.optBoolean("all"))
+                    for (f in ext.router.ofTab(tab.number, null)) if (allowed(f) && if (frames != null) f.frame in frames else f.frame == 0 || o.optBoolean("all"))
                         f.send(JsonText.of("t" to if (a.getOrNull(1) == "true") "\"css\"" else "\"uncss\"", "x" to JsonText.quote(css)))
                     ok()
                 }

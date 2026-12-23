@@ -1,0 +1,1 @@
+put('idle', document.readyState);

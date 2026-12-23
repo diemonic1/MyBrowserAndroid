@@ -35,7 +35,7 @@ data class InstalledExtension(val id: String, val fromStore: Boolean, val versio
 
 /**
  * Extensions of the whole phone (files/data/extensions/): packages and the list shared by the sync. What came in the list isn't installed by
- * itself: the user does it with a button. Thread-safe; tested in ExtensionLibraryTest.
+ * itself: the user does it with a button. Thread-safe; tested in ExtPackageTest.
  */
 class ExtensionLibrary(private val root: File, forgetSync: () -> Unit, private val now: () -> Long = System::currentTimeMillis) {
     private val files = FolderFiles(root)

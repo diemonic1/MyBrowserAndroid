@@ -22,6 +22,7 @@ class PageExtensions(private val web: WebView, tabId: String) {
     /** A frame where scripts of an extension run. */
     private class Frame(tab: Int, number: Int, val proxy: JavaScriptReplyProxy) : ExtContext(Kind.Content, tab, number) {
         var parent: String? = null
+        override val address get() = if (PageRule.isEmptyFrame(url)) parent.orEmpty() else url
         override fun send(json: String) = proxy.postMessage(json)
     }
 
@@ -124,6 +125,8 @@ class PageExtensions(private val web: WebView, tabId: String) {
 
     private fun hello(link: Link, ext: RunningExtension, id: String, args: List<String>, from: String, isMain: Boolean, proxy: JavaScriptReplyProxy) {
         val url = JsonText.string(args.getOrNull(0)).orEmpty()
+        // A page of another extension inside a site.
+        if (from.endsWith(RunningExtension.HOST)) return
         // The engine knows better whose frame it is.
         if (!PageRule.isEmptyFrame(url) && ExtManifest.originOf(url) != ExtManifest.originOf("$from/")) return
         if (isMain) {
@@ -154,8 +157,8 @@ class PageExtensions(private val web: WebView, tabId: String) {
     }
 
     /** `scripting.executeScript`: [files] or [code] — an expression. */
-    fun execute(ext: RunningExtension, frames: List<Int>?, all: Boolean, main: Boolean, files: List<String>?, code: String?, done: (String?, String?) -> Unit) {
-        val where = links[ext.id]?.frames?.values.orEmpty().filter { if (frames != null) it.frame in frames else it.frame == 0 || all }
+    fun execute(ext: RunningExtension, frames: List<Int>?, all: Boolean, main: Boolean, files: List<String>?, code: String?, allowed: (ExtContext) -> Boolean, done: (String?, String?) -> Unit) {
+        val where = links[ext.id]?.frames?.values.orEmpty().filter { allowed(it) && if (frames != null) it.frame in frames else it.frame == 0 || all }
         fun result(frame: Int, value: String?) = JsonText.of("frameId" to "$frame", "result" to value?.let(JsonText::quote))
         if (main) {
             // Into the page's own world the app gets only in the main frame.

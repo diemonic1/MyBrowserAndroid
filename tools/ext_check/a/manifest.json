@@ -1,0 +1,16 @@
+{
+  "manifest_version": 3, "name": "__MSG_name__", "version": "1.0", "default_locale": "en",
+  "description": "Проверочное: хранилище, сообщения, время, скрипты, скрытие блоков",
+  "permissions": ["storage", "alarms", "scripting", "tabs"],
+  "host_permissions": ["http://localhost:8770/*"],
+  "background": { "service_worker": "js/bg.js" },
+  "action": { "default_popup": "ui/popup.html" },
+  "options_ui": { "page": "ui/options.html" },
+  "content_scripts": [
+    { "matches": ["http://localhost:8770/*", "http://127.0.0.1:8770/frame*"], "exclude_matches": ["*://*/skip*"], "js": ["js/start.js"], "css": ["css/a.css"], "run_at": "document_start", "all_frames": true, "match_about_blank": true },
+    { "matches": ["http://localhost:8770/*"], "exclude_matches": ["*://*/skip*"], "js": ["js/end.js"], "run_at": "document_end" },
+    { "matches": ["http://localhost:8770/*"], "exclude_matches": ["*://*/skip*"], "js": ["js/idle.js"] },
+    { "matches": ["http://localhost:8770/*"], "exclude_matches": ["*://*/skip*"], "js": ["js/main.js"], "run_at": "document_start", "world": "MAIN" }
+  ],
+  "web_accessible_resources": [{ "resources": ["pub.txt"], "matches": ["http://localhost:8770/*"] }]
+}

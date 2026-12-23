@@ -43,6 +43,7 @@ fun showTab(id: String) {
 
 /** A link from another app; whatever was open here gives way to it. */
 fun openFromOutside(url: String) {
+    Extensions.closeWindow()
     Ui.closeWindows()
     Browser.openTab(url)
     Ui.open(Screen.Page)
@@ -64,6 +65,7 @@ fun connectBrowser() {
     ProfileManager.onMessage = ::toast
     ProfileManager.coverMs = Motion.HIDE + 30L
     ProfileManager.onOpened = {
+        Extensions.closeWindow()
         Ui.closeWindows()
         Ui.nav = NavStack()
     }

@@ -23,6 +23,11 @@ class ExtManifestTest {
         assertFalse(fits("http://localhost:81/*", "http://localhost:82/a"))
         // A dot is a dot.
         assertFalse(fits("https://a.ru/*", "https://axru/"))
+        // Pages of another extension.
+        assertFalse(fits("<all_urls>", "https://abc.mb-ext.invalid/options.html"))
+        assertFalse(fits("*://*/*", "https://abc.mb-ext.invalid:443/"))
+        assertTrue(fits("<all_urls>", "https://a.ru/x.invalid/"))
+        for (bad in listOf("*://*.mb-ext.invalid/*", "https://abc.mb-ext.invalid/*", "*://*.invalid/*")) assertNull(bad, MatchPattern.parse(bad))
         for (bad in listOf("", "a.ru", "ftp://a.ru/*", "file:///*", "https://a.*.ru/*", "https://a.ru", "https://u@a.ru/*", "https://*a.ru/*")) assertNull(bad, MatchPattern.parse(bad))
     }
 

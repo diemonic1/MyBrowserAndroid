@@ -146,13 +146,28 @@ class ExtRulesTest {
         assertEquals(NetType.XHR or NetType.PING, guess("https://a.com/tag", "*/*", method = "POST"))
     }
 
+    @Test fun onlyNeededListsAreKept() {
+        val zip = folder.newFile()
+        val lists = "[{\"id\":\"AR\",\"languages\":[\"ar\"]},{\"id\":\"RU\",\"languages\":[\"ru\",\"uk\"]},{\"id\":\"ALL\"},{\"id\":\"ON\",\"languages\":[\"fr\"]}]"
+        val manifest = "{\"manifest_version\":3,\"version\":\"1\",\"permissions\":[\"declarativeNetRequest\"],\"declarative_net_request\":{\"rule_resources\":[{\"id\":\"ON\",\"enabled\":true,\"path\":\"data/rules/dnr/ON\"}]}}"
+        java.util.zip.ZipOutputStream(zip.outputStream()).use { z ->
+            for ((n, t) in listOf("manifest.json" to manifest, "data/rules/index.json" to lists, "a.js" to "", "a.js.map" to "") + listOf("AR", "RU", "ALL", "ON").flatMap { listOf("data/rules/dnr/$it" to "", "data/rules/dnr/$it.map" to "", "data/rules/abp/$it" to "") }) {
+                z.putNextEntry(java.util.zip.ZipEntry(n)); z.write(t.toByteArray()); z.closeEntry()
+            }
+        }
+        ExtPackage(zip).use { assertEquals(setOf("a.js.map", "data/rules/dnr/AR", "data/rules/dnr/AR.map", "data/rules/abp/AR"), SlimPackage.extra(it, "ru")) }
+    }
+
     /** With the packages from the store, if they are here (.cache/ext/crx): what is left out and how long it takes. */
     @Test fun realPackages() {
         val cache = File("../.cache/ext/crx")
         assumeTrue(cache.isDirectory)
         for (id in listOf("ddkjiahejlhfcafbddmgiahcphecmpfh", "gighmmpiobklfepjocnamgkkbiglidom")) {
             val crx = File(cache, "$id.crx").takeIf(File::isFile) ?: continue
-            val zip = folder.newFile().also { CrxFile.check(crx, id).writeZip(it) }
+            val whole = folder.newFile().also { CrxFile.check(crx, id).writeZip(it) }
+            val slim = folder.newFile()
+            val zip = if (SlimPackage.make(whole, slim, "ru")) slim else whole
+            println("$id rules package ${whole.length() / 1024} KB -> ${zip.length() / 1024} KB")
             ExtPackage(zip).use { p ->
                 val m = ExtManifest.parse(p::read)
                 val dir = File(folder.root, id)

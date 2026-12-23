@@ -352,6 +352,8 @@ object Extensions {
                 try {
                     WebStore.download(id, engine, com.lokal.browser.web.BrowserIdentity.userAgent, crx) { got, size -> size?.takeIf { it > 0 }?.let { all -> main.post { if (id in busy) busy = busy + (id to "Скачиваем: ${got * 100 / all}%") } } }
                     CrxFile.check(crx, id).writeZip(zip)
+                    val slim = File(zip.path + ".slim")
+                    try { if (SlimPackage.make(zip, slim) && !slim.renameTo(zip)) throw IOException("Can't keep the package") } finally { slim.delete() }
                 } finally {
                     crx.delete()
                 }

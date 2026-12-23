@@ -82,6 +82,8 @@ class ExtPackage(private val file: File) : Closeable {
 
     fun has(path: String) = path in entries
 
+    fun packedSize(path: String): Long = entries[path]?.compressedSize ?: 0
+
     fun open(path: String): InputStream? = entries[path]?.let(zip::getInputStream)
 
     /** The whole file; one that turns out longer than it says, or than [limit], isn't read. */

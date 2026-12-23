@@ -4,7 +4,7 @@ Android-версия браузера с ПК (`../MyBrowserWindows`, WinUI 3 + 
 Android WebView. С пользователем общаться **по-русски**.
 
 ## Состояние
-Пока только каркас: приложение открывает страницу Google в WebView; пробы WebView сделаны (`docs/agents/WEBVIEW.md`). Дальше — по этапам, контекст между ними очищается:
+Каркас (этап 1): данные, тема, экраны-заготовки, отчёты об ошибках. Дальше — по этапам, контекст между ними очищается:
 
 1. `PROGRESS.md` — какой этап следующий, заметки и проблемы.
 2. `docs/PLAN.md` — разделы 0–2 и свой этап. Делать один этап, записать итог в `PROGRESS.md`, остановиться.
@@ -24,6 +24,7 @@ Android WebView. С пользователем общаться **по-русс�
 JDK 17, Android SDK и Gradle 8.13 из Unity 6000.0.70f1 и направляет все кеши и временные файлы в `.cache/`.
 
 ```
+gradlew.bat testDebugUnitTest      # тесты на JVM
 gradlew.bat assembleDebug          # app\build\outputs\apk\debug\MyBrowser_v1.0.<build>.apk
 gradlew.bat installDebug           # на подключённый телефон
 ```
@@ -37,9 +38,20 @@ gradlew.bat installDebug           # на подключённый телефо�
 
 ## Структура
 ```
-app/src/main/java/com/lokal/browser/MainActivity.kt   единственный экран: WebView, «Назад» по истории
-app/src/main/java/com/lokal/browser/web/BrowserIdentity.kt  как браузер представляется сайтам (план, 1.14)
-docs/agents/WEBVIEW.md                                что умеет WebView, числа и обходы — читать перед работой со страницами
-docs/SOURCES_NOTES.md                                 где в образцах лежит нужное каждому этапу
-tools/make_icon.py                                    иконка приложения из ../MyBrowserWindows/Assets/app.ico
+app/src/main/java/com/lokal/browser/
+  BrowserApp.kt, MainActivity.kt   запуск; единственная Activity
+  data/      данные: AppData (состояние для экранов), JsonStore, ProfileFiles, модели — docs/agents/APPDATA.md
+  errors/    отчёты об ошибках — docs/agents/ERRORS.md
+  web/       BrowserIdentity (как представляемся сайтам, план 1.14), Address (короткий адрес)
+  ui/        App (оболочка), Nav (переходы, «Назад»), HomeScreen, PageScreen, TabsScreen, SettingsScreen,
+             BottomPanel, Menu (нижний лист), ErrorConsent, Components (кнопки, окно-вопрос, toast), Theme (Lk), Lucide
+app/src/debug/                     TestErrorActivity: пробная ошибка по adb
+app/src/test/                      тесты на JVM: data, errors, ui, web
+docs/agents/WEBVIEW.md             что умеет WebView, числа и обходы — читать перед работой со страницами
+docs/SOURCES_NOTES.md              где в образцах лежит нужное каждому этапу
+docs/checks/stage-<N>.md           что проверить руками
+tools/lucide2kt.mjs                значки: список внутри, создаёт ui/Lucide.kt
+tools/make_icon.py                 иконка приложения из ../MyBrowserWindows/Assets/app.ico
 ```
+Папки `sync/` и `ext/` появятся на своих этапах. Вопросы пользователю — только своим окном (`ConfirmDialog`).
+Кнопка, чей этап не настал, вызывает `notReady()`.

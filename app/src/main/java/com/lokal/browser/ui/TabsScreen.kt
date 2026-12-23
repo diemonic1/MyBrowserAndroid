@@ -1,0 +1,67 @@
+package com.lokal.browser.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.lokal.browser.data.AppData
+import com.lokal.browser.data.Tabs
+import com.lokal.browser.web.shortAddress
+
+/** Open tabs. The grid of cards, search and closing by a swipe are stage 4. */
+@Composable
+fun TabsScreen() {
+    val tabs = AppData.tabs.items
+    Box(Modifier.fillMaxSize().background(Color.Black).blockTouches().systemBarsPadding()) {
+        if (tabs.isEmpty()) {
+            Column(Modifier.align(Alignment.Center).padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("Нет открытых вкладок", style = Lk.sansStyle(22.sp, FontWeight.Medium, Lk.white))
+                Spacer(Modifier.height(10.dp))
+                Text("Здесь будут открытые вами сайты", style = Lk.sansStyle(15.sp, color = Lk.muted), textAlign = TextAlign.Center)
+                Spacer(Modifier.height(28.dp))
+                PillButton("Новая вкладка") { Ui.open(Screen.Home) }
+            }
+        } else {
+            Column(Modifier.align(Alignment.BottomCenter).padding(start = 14.dp, end = 14.dp, bottom = 84.dp)) {
+                for (tab in tabs) {
+                    Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Lk.card).border(1.dp, Lk.accent, RoundedCornerShape(14.dp))
+                            .clickable { Ui.open(Screen.Page) }.padding(start = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(tab.title.ifEmpty { shortAddress(tab.url) }, style = Lk.sansStyle(15.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(shortAddress(tab.url), style = Lk.sansStyle(13.sp, color = Lk.muted), maxLines = 1)
+                        }
+                        IconBtn(Lucide.X, { AppData.changeTabs { Tabs() }; Ui.nav = Ui.nav.withoutPage() })
+                    }
+                }
+            }
+        }
+        IconBtn(
+            Lucide.SquarePlus, { Ui.open(Screen.Home) },
+            Modifier.align(Alignment.BottomEnd).padding(14.dp).clip(CircleShape).background(Color(0xFFEAEAEA)), tint = Color.Black,
+        )
+    }
+}

@@ -1,0 +1,79 @@
+package com.lokal.browser.data
+
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ModelsTest {
+    private fun again(o: JSONObject) = JSONObject(o.toString())
+    private fun book(vararg b: Bookmark, order: Map<String, List<String>> = emptyMap()) = Bookmarks(b.associateBy { it.id }, order)
+    private fun ids(b: List<Bookmark>) = b.map { it.id }
+
+    @Test fun bookmarkHasTheSyncFields() {
+        val o = Bookmark("a", "Имя", "https://ya.ru/").toJson()
+        assertEquals(setOf("t", "u", "p"), o.keys().asSequence().toSet())
+        assertEquals("", o.getString("p"))
+        assertTrue(Bookmark.fromJson("f", JSONObject("""{"t":"Папка","p":""}""")).isFolder)
+    }
+
+    @Test fun bookmarksSurviveAFile() {
+        val b = book(Bookmark("f", "Папка"), Bookmark("a", "A", "u:a", "f", "Chrome"), order = mapOf("" to listOf("f"), "x" to emptyList()))
+        val r = Bookmarks.fromJson(again(b.toJson()))
+        assertEquals(b.items, r.items)
+        assertEquals(mapOf("" to listOf("f")), r.order)
+    }
+
+    @Test fun orderThenTheRestById() {
+        val b = book(Bookmark("c", "", "u"), Bookmark("a", "", "u"), Bookmark("b", "", "u"), order = mapOf("" to listOf("c", "gone")))
+        assertEquals(listOf("c", "a", "b"), ids(b.inFolder("")))
+    }
+
+    @Test fun lostParentGoesToTheBar() {
+        val b = book(Bookmark("a", "", "u", "gone"), Bookmark("l", "", "u"), Bookmark("b", "", "u", "l"))
+        assertEquals(listOf("a", "b", "l"), ids(b.inFolder("")))
+    }
+
+    @Test fun circleIsBrokenAtTheSmallestId() {
+        val b = book(Bookmark("b", "", parent = "a"), Bookmark("a", "", parent = "b"), Bookmark("0", "", "u", "b"), Bookmark("s", "", parent = "s"))
+        assertEquals(listOf("a", "s"), ids(b.inFolder("")))
+        assertEquals("a", b.folderOf("b"))
+        assertEquals("b", b.folderOf("0"))
+    }
+
+    @Test fun historyIsNewestFirstAndLimited() {
+        val items = (0 until History.MAX + 5).map { HistoryEntry("%05d".format(it), "u", "t", it.toLong()) }
+        val r = History.fromJson(again(History.toJson(items)))
+        assertEquals(History.MAX, r.size)
+        assertEquals((History.MAX + 4).toLong(), r.first().time)
+        assertEquals(setOf("u", "t", "d"), items[0].toJson().keys().asSequence().toSet())
+        assertTrue(Regex("[0-9a-f]{16}").matches(HistoryEntry.newId()))
+    }
+
+    @Test fun tabs() {
+        val t = Tabs(listOf(TabState("1", "https://ya.ru/", "Я"), TabState("2", "about:blank", "")), "1")
+        assertEquals(t, Tabs.fromJson(again(t.toJson())))
+        assertNull(Tabs.fromJson(again(t.copy(activeId = "9").toJson())).activeId)
+        assertEquals("""[{"Url":"https://ya.ru/","Title":"Я"}]""".let { org.json.JSONArray(it).toString() }, t.forSync().toString())
+    }
+
+    @Test fun profiles() {
+        val crypto = ProfileCrypto("s", 600000, "w", "p")
+        val list = listOf(ProfileInfo("default", "Основной"), ProfileInfo("abc", "Работа", true, "2026-01-01T00:00:00Z", crypto))
+        assertEquals(list, Profiles.fromJson(again(Profiles.toJson(list))))
+        assertEquals("default", Profiles.fromJson(JSONObject()).single().id)
+        // The default profile can't have a password, an id can't be a path.
+        assertFalse(Profiles.fromJson(Profiles.toJson(listOf(list[0].copy(crypto = crypto)))).single().hasPassword)
+        assertEquals(1, Profiles.fromJson(Profiles.toJson(listOf(ProfileInfo("../x", "")))).size)
+        assertEquals(setOf("n", "b", "c"), list[1].toSync().keys().asSequence().toSet())
+    }
+
+    @Test fun settings() {
+        val s = Settings(SearchEngine.Yandex, SearchEngine.Google, false)
+        assertEquals(s, Settings.fromJson(again(s.toJson())))
+        assertEquals(Settings(), Settings.fromJson(JSONObject("""{"SearchEngine":"Bing"}""")))
+        assertNull(Settings.fromJson(JSONObject()).errorReports)
+    }
+}

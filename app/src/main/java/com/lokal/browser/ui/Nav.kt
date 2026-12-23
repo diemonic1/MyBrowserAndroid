@@ -1,0 +1,38 @@
+package com.lokal.browser.ui
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+
+enum class Screen { Home, Page, Tabs, Settings }
+
+/**
+ * Where the user is: the main screen is always at the bottom, the page above it, the rest on top (docs/PLAN.md, 1.2).
+ * Pure, tested in NavTest.
+ */
+data class NavStack(val screens: List<Screen> = listOf(Screen.Home)) {
+    val current: Screen get() = screens.last()
+
+    fun open(screen: Screen): NavStack = when (screen) {
+        Screen.Home -> NavStack()
+        Screen.Page -> NavStack(listOf(Screen.Home, Screen.Page))
+        // The list of tabs is above what it was called from, "Back" returns there.
+        Screen.Tabs, Screen.Settings -> if (screen in screens) NavStack(screens.take(screens.indexOf(screen) + 1)) else NavStack(screens + screen)
+    }
+
+    /** Null — nowhere to go back to, the app closes. */
+    fun back(): NavStack? = if (screens.size > 1) NavStack(screens.dropLast(1)) else null
+
+    /** The page is gone (its tab is closed): no way back to it. */
+    fun withoutPage(): NavStack = NavStack(screens - Screen.Page)
+}
+
+/** What the screens share. */
+object Ui {
+    var nav by mutableStateOf(NavStack())
+    /** The open bottom menu. */
+    var menu by mutableStateOf<MenuSpec?>(null)
+
+    fun open(screen: Screen) { nav = nav.open(screen) }
+    fun back() { nav.back()?.let { nav = it } }
+}

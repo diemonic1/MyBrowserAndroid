@@ -38,7 +38,15 @@ data class HomeGrid(val count: Int, val columns: Int, val cellWidth: Float, val 
         else -> if (y - closed > (open - closed) / 2) open else closed
     }
 
-    private companion object {
-        const val FLING = 400f
+    companion object {
+        private const val FLING = 400f
+
+        /** Let go after pulling up from the usual position by [pull]: far or quick enough to open the tabs. [dp] — pixels in one. */
+        fun opensTabs(pull: Float, velocity: Float, dp: Float): Boolean = when {
+            // Thought better of it and went back.
+            velocity > 300 * dp -> false
+            velocity < -300 * dp -> pull > 24 * dp
+            else -> pull > 90 * dp
+        }
     }
 }

@@ -54,6 +54,15 @@ class HomeGridTest {
         assertEquals(g.closed, g.settle(1200f, -900f))
     }
 
+    @Test fun theWayUpOpensTabs() {
+        assertTrue(HomeGrid.opensTabs(300f, 0f, 3f))
+        assertTrue(HomeGrid.opensTabs(100f, -2000f, 3f))
+        // A touch, a short slow move, and one taken back.
+        assertEquals(false, HomeGrid.opensTabs(40f, -2000f, 3f))
+        assertEquals(false, HomeGrid.opensTabs(200f, 0f, 3f))
+        assertEquals(false, HomeGrid.opensTabs(600f, 1500f, 3f))
+    }
+
     @Test fun findsThePlaceUnderTheFinger() {
         val g = grid(9)
         for (i in 0 until 9) assertEquals(i, g.indexAt(g.x(i) + 50, -g.y(i) - 75))

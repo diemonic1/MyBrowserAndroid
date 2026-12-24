@@ -138,7 +138,7 @@ fun HomeScreen() {
         val shade = 0.2f + 0.35f * (Backgrounds.current?.bottomLight ?: 0f)
         BottomPanel(
             address = null, leftIcon = Lucide.Plus, leftLabel = "Поиск по фото", onLeft = ::openPhotoMenu, onField = { Ui.editing = "" },
-            modifier = Modifier.align(Alignment.BottomCenter).onSizeChanged { panel = it.height }.then(glass.pane(shade) { state.shift; state.finger }),
+            modifier = Modifier.align(Alignment.BottomCenter).onSizeChanged { panel = it.height }.pulls(state).then(glass.pane(shade) { state.shift; state.finger }),
         )
 
         val opened by remember { derivedStateOf { state.shift > 1f } }
@@ -160,13 +160,36 @@ private class HomeState(private val scope: CoroutineScope, start: HomeGrid) {
     val openness: Float get() = if (grid.canOpen) (shift / (grid.open - grid.closed)).coerceIn(0f, 1f) else 0f
     val line: Float get() = grid.closed + shift
 
-    fun grab() { moving?.cancel() }
-    fun by(delta: Float) { shift = (shift + delta).coerceIn(0f, furthest) }
+    /** How far the finger has gone up from the usual position: on to the tabs. */
+    var pull by mutableFloatStateOf(0f)
+        private set
+    /** With the buttons shown the way up only puts them away. */
+    private var canPull = false
+
+    fun grab() {
+        moving?.cancel()
+        canPull = openness < 0.1f
+    }
+
+    fun by(delta: Float) {
+        val to = shift - pull + delta
+        shift = to.coerceIn(0f, furthest)
+        pull = if (canPull) (-to).coerceAtLeast(0f) else 0f
+    }
+
     /** Other rows (columns, buttons, the screen turned): opened stays opened, down to the panel again. */
     fun fit() {
         if (shift > 0f) goTo(shift.coerceIn(grid.open - grid.closed, furthest), 0f)
     }
     fun close() = goTo(0f, 0f)
+
+    /** The finger that has been moving the screen is let go. */
+    fun letGo(velocity: Float, decay: DecayAnimationSpec<Float>, dp: Float) {
+        if (pull == 0f) return release(velocity, decay)
+        if (HomeGrid.opensTabs(pull, velocity, dp)) Ui.open(Screen.Tabs)
+        moving?.cancel()
+        moving = scope.launch { animate(pull, 0f, animationSpec = Motion.move()) { value, _ -> pull = value } }
+    }
 
     fun release(velocity: Float, decay: DecayAnimationSpec<Float>) {
         val target = grid.settle(line, velocity)
@@ -203,6 +226,17 @@ private class HomeState(private val scope: CoroutineScope, start: HomeGrid) {
     }
 }
 
+/** Down — the buttons come, up — the tabs open. */
+@Composable
+private fun Modifier.pulls(state: HomeState): Modifier {
+    val decay = rememberSplineBasedDecay<Float>()
+    val dp = LocalDensity.current.density
+    return draggable(
+        rememberDraggableState { state.by(it) }, Orientation.Vertical,
+        onDragStarted = { state.grab() }, onDragStopped = { state.letGo(it, decay, dp) },
+    )
+}
+
 @Composable
 private fun Picture(state: HomeState, status: Float) {
     Box(Modifier.fillMaxSize()) {
@@ -226,7 +260,8 @@ private fun Picture(state: HomeState, status: Float) {
 private fun Clock(state: HomeState, size: Dp, top: Dp, status: Float) {
     val picture = Backgrounds.current ?: return
     val density = LocalDensity.current
-    BoxWithConstraints(Modifier.fillMaxSize()) {
+    // Goes a little after the finger: the screen answers to the way up.
+    BoxWithConstraints(Modifier.fillMaxSize().graphicsLayer { translationY = -state.pull * 0.25f }) {
         val from = with(density) { top.toPx() }
         val to = from + with(density) { (size * 1.4f).toPx() }
         val dark = remember(picture, constraints, from, to) {
@@ -269,10 +304,7 @@ private fun Buttons(state: HomeState, buttons: List<HomeButton>, tile: Dp, capsu
     Box(
         Modifier.fillMaxSize()
             .pointerInput(Unit) { detectTapGestures(onLongPress = { hold.value() }) }
-            .draggable(
-                rememberDraggableState { state.by(it) }, Orientation.Vertical,
-                onDragStarted = { state.grab() }, onDragStopped = { state.release(it, decay) },
-            )
+            .pulls(state)
             // The rows go up into the haze.
             .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
             .drawWithContent {

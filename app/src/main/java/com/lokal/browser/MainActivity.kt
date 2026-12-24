@@ -31,6 +31,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         // Light icons in the system bars: the app is always dark.
         enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT))
+        ProfileManager.finishClosing()
         SystemAsk.attach(this)
         Browser.attach(this)
         Extensions.context = this
@@ -66,12 +67,14 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        SyncHub.onResume()
         // Only for the list of recent apps (see onPause): screenshots are allowed.
         if (Build.VERSION.SDK_INT < 33) window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
     }
 
     override fun onPause() {
         super.onPause()
+        SyncHub.onPause()
         // The app may be killed later, and its window is gone by onStop.
         Browser.snapshot()
         if (Build.VERSION.SDK_INT < 33 && Ui.isPrivate) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
@@ -103,7 +106,7 @@ class MainActivity : ComponentActivity() {
         super.onDestroy()
         video.detach()
         // The app is closed, though its process may live on for a download.
-        if (isFinishing && Browser.isIn(this)) ProfileManager.lock()
+        if (isFinishing && Browser.isIn(this)) ProfileManager.lockWhenSent()
         Browser.detach(this)
         if (Extensions.context === this) { Extensions.closeWindow(); Extensions.context = null }
     }

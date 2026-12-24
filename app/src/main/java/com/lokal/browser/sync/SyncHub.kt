@@ -277,6 +277,34 @@ object SyncHub {
         if (!quiet) { edits++; rhythm.edited(now()); schedule() }
     }
 
+    /** The last pass before the app is gone has something to do. */
+    private val waits: Boolean get() = isEnabled && (edited || passing || engine?.waiting == true)
+
+    /**
+     * The app may be leaving the screen. By [onBackground] it is too late to ask for the [SyncService]: swiped away from the list of recent
+     * apps, the app may have 30 ms left then.
+     */
+    fun onPause() {
+        if (!waits) return
+        SyncService.start(BrowserApp.instance)
+        // Only something above the app (a question of the system), or its small window.
+        main.postDelayed(notLeft, LEAVING_MS)
+    }
+
+    private const val LEAVING_MS = 3_000L
+    private val notLeft = Runnable { if (onScreen) SyncService.stop() }
+
+    fun onResume() {
+        main.removeCallbacks(notLeft)
+        SyncService.stop()
+    }
+
+    /** Returns when no pass is going, or it takes too long. */
+    suspend fun waitForPass() {
+        val until = now() + SyncService.LONGEST_MS
+        while ((creating || passing) && now() < until) delay(50)
+    }
+
     fun onForeground() {
         onScreen = true
         if (!isEnabled) return
@@ -288,7 +316,14 @@ object SyncHub {
     fun onBackground() {
         onScreen = false
         timer?.cancel()
-        if (isEnabled && (edited || engine?.waiting == true)) scope.launch { pass(force = true) }
+        if (!waits) return SyncService.stop()
+        SyncService.start(BrowserApp.instance)
+        scope.launch {
+            pass(force = true)
+            // It may have left the work to the pass already going.
+            waitForPass()
+            if (!onScreen) SyncService.stop()
+        }
     }
 
     /** The user wants everything to go now, the history and tabs too. */

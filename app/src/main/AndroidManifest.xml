@@ -56,6 +56,12 @@
             android:exported="false"
             android:foregroundServiceType="dataSync" />
 
+        <!-- The last sync when the app is closed. -->
+        <service
+            android:name=".sync.SyncService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
         <!-- Closes a profile with a password after 5 minutes in the background. -->
         <receiver android:name=".profiles.ProfileManager$LockAlarm" android:exported="false" />
 

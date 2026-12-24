@@ -285,6 +285,26 @@ object ProfileManager {
         SyncHub.profilesChanged()
     }
 
+    /** The app is closed, the profile waits only for its last pass. */
+    private var closing = false
+
+    /** The app is closed: its tabs go to the cloud first, [lock] would break that off. */
+    fun lockWhenSent() {
+        if (!AppData.profile.hasPassword) return lock()
+        closing = true
+        scope.launch {
+            SyncHub.waitForPass()
+            finishClosing()
+        }
+    }
+
+    /** Also when the app is opened again before that: without the password the profile isn't shown. */
+    fun finishClosing() {
+        if (!closing) return
+        closing = false
+        lock()
+    }
+
     /** Wakes the app when it is time to close the profile. */
     class LockAlarm : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) = lockIfTime()

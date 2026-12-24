@@ -87,6 +87,21 @@ class SyncAppTest {
 
     // ───────────────────────────── when ─────────────────────────────
 
+    @Test fun answersAreLookedForOftenButNotForLong() {
+        val r = SyncRhythm()
+        r.watch(0)
+        r.started(0)
+        assertEquals(SyncRhythm.WATCH, r.next)
+        r.failed(1_000)
+        assertEquals(61_000L, r.next)
+        r.started(SyncRhythm.WATCH_FOR)
+        assertEquals(SyncRhythm.WATCH_FOR + SyncRhythm.EVERY, r.next)
+        r.watch(0)
+        r.stopWatching()
+        r.started(0)
+        assertEquals(SyncRhythm.EVERY, r.next)
+    }
+
     @Test fun rhythm() {
         val r = SyncRhythm()
         assertEquals(Long.MAX_VALUE, r.next)

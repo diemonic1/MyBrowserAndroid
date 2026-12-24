@@ -27,6 +27,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.IOException
+import java.time.Instant
 import java.util.concurrent.ConcurrentHashMap
 
 /** What the colour of the sync tells (SYNC.md, 7). The history, tabs and icons never change it. */
@@ -355,6 +356,20 @@ object SyncHub {
         if (isEnabled) scope.launch { pass(force = true, user = true) }
     }
 
+    /** Not handed to the engine yet. */
+    private var call: String? = null
+
+    /** The menu of the sync is opened: a pass here, and the other devices are called to send all they have (SYNC.md, 7). */
+    fun callOthers() {
+        if (!isEnabled) return
+        call = Instant.now().toString()
+        rhythm.watch(now())
+        syncNow()
+    }
+
+    /** The menu is closed: once a minute again. */
+    fun stopWatching() = rhythm.stopWatching()
+
     private fun schedule() {
         timer?.cancel()
         if (!onScreen || !isEnabled) return
@@ -389,6 +404,7 @@ object SyncHub {
         cancelled = false
         edited = false
         val seen = edits
+        call?.let { e.call = it; call = null }
         // The same trouble again isn't news.
         val failedBefore = error
         val began = onScreen

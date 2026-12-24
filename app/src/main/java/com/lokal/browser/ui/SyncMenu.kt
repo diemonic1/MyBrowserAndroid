@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -80,8 +81,11 @@ internal fun syncTint(): Color = animateColorAsState(syncColor(SyncHub.phase), M
 
 /** From the list of profiles. The pass begins at once, so there is no button for it. */
 fun openSyncMenu() {
-    SyncHub.syncNow()
-    Ui.menu = MenuSpec("Синхронизация", null, listOf(MenuAction(Lucide.Settings, "Настройки синхронизации", divider = true) { Ui.open(Screen.Sync) }), top = { SyncState() })
+    SyncHub.callOthers()
+    Ui.menu = MenuSpec("Синхронизация", null, listOf(MenuAction(Lucide.Settings, "Настройки синхронизации", divider = true) { Ui.open(Screen.Sync) }), top = {
+        DisposableEffect(Unit) { onDispose { SyncHub.stopWatching() } }
+        SyncState()
+    })
 }
 
 /** What is going on, the devices and the journal: the same in the menu and in the settings. */

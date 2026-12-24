@@ -777,6 +777,59 @@ class SyncDevicesTest {
         assertEquals(keys.crypto, a.profile("p1")!!.crypto)
     }
 
+    // ───────────────────────────── calls ─────────────────────────────
+
+    private fun TestDevice.openTab(id: String) { tabs = tabs + SharedTab(id, "https://$id.ru/", id) }
+    private fun OtherTabs.urls() = devices.values.flatMap { it.tabs }.map { it.url }
+
+    @Test fun calledDeviceSendsTabsAtOnceAndOnlyOnce() {
+        val a = pc()
+        val b = phone()
+        settle(a, b)
+        a.openTab("new")
+        a.sync()
+        b.sync()
+        assertFalse("https://new.ru/" in b.others.urls())
+        b.engine.call = "1"
+        b.sync(force = true)
+        assertEquals("1", b.manifest().call)
+        a.sync()
+        b.sync()
+        assertTrue("https://new.ru/" in b.others.urls())
+        // The answer is not a call, and the same call isn't answered again: the next tab waits for its time.
+        assertNull(a.manifest().call)
+        a.openTab("later")
+        a.sync()
+        b.sync()
+        assertFalse("https://later.ru/" in b.others.urls())
+        b.engine.call = "2"
+        b.sync()
+        a.sync()
+        b.sync()
+        assertTrue("https://later.ru/" in b.others.urls())
+        assertQuiet(a, b)
+    }
+
+    @Test fun callIsAnsweredAfterFailure() {
+        val a = pc()
+        val b = phone()
+        settle(a, b)
+        a.openTab("new")
+        a.sync()
+        b.engine.call = "1"
+        cloud.failOn = { it.endsWith("bbb/manifest") }
+        assertThrows(SyncException::class.java) { b.sync() }
+        cloud.failOn = { false }
+        b.sync()
+        assertEquals("1", b.manifest().call)
+        cloud.failOn = { it.endsWith("aaa/t-default") }
+        assertThrows(SyncException::class.java) { a.sync() }
+        cloud.failOn = { false }
+        a.sync()
+        b.sync()
+        assertTrue("https://new.ru/" in b.others.urls())
+    }
+
     @Test fun newerFormatStops() {
         val b = phone()
         b.link("x")

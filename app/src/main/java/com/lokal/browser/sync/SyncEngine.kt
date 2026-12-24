@@ -46,6 +46,8 @@ class SyncEngine(
         var manifest = SyncManifest()
         /** The manifest has been read, not only seen in the list. */
         var isKnown = false
+        /** The call of this device that has been answered here. */
+        var answered: String? = null
         /** Group → the version of its index of pictures and the index. */
         val blobs = HashMap<String, Pair<String, Map<String, BlobPlace>>>()
     }
@@ -88,6 +90,9 @@ class SyncEngine(
     /** Changes of the history and tabs are waiting for their time. */
     @Volatile var waiting = false
         private set
+    /** Calls the other devices to send all they have now; a new value goes with the next pass. */
+    @Volatile var call: String? = null
+    private var sentCall: String? = null
     /** The other devices as they last wrote about themselves. */
     @Volatile var devices: List<OtherDevice> = emptyList()
         private set
@@ -131,6 +136,7 @@ class SyncEngine(
         closed = 0
         loadPublished()
         readManifests(force)
+        val calls = remotes.values.mapNotNull { r -> r.manifest.call?.takeIf { it != r.answered }?.let { r to it } }
         val output = LinkedHashMap<String, Outgoing>()
         try {
             syncCommon(output)
@@ -140,7 +146,9 @@ class SyncEngine(
                 check()
                 syncProfile(p, output)
             }
-            publish(output, quiet)
+            publish(output, quiet || calls.isNotEmpty())
+            // Not earlier: a pass that has failed answers next time.
+            for ((remote, call) in calls) remote.answered = call
             cleanUp()
         } finally {
             packs.clear()
@@ -595,7 +603,8 @@ class SyncEngine(
         val (changed, later) = different.partition { (name, file) -> !file.quiet || quietToo || name in urgent || isTime(name, file) }
         waiting = later.isNotEmpty()
         urgent.retainAll(different.mapTo(HashSet()) { it.key })
-        if (changed.isEmpty() && stale.isEmpty() && !published.unfinished) return
+        val call = call
+        if (changed.isEmpty() && stale.isEmpty() && !published.unfinished && call == sentCall) return
 
         // Written down before the first file goes: if the app is killed on the way, the next start sends these again and writes the manifest.
         published.unfinished = true
@@ -616,8 +625,9 @@ class SyncEngine(
         savePublished()
 
         val path = path(device, MANIFEST)
-        store.put(path, SyncCrypto.seal(key, path, SyncManifest(deviceName, SyncManifest.utc(now()), LinkedHashMap(published.files), requests = requests?.own()).toJson().toByteArray()))
+        store.put(path, SyncCrypto.seal(key, path, SyncManifest(deviceName, SyncManifest.utc(now()), LinkedHashMap(published.files), requests = requests?.own(), call = call).toJson().toByteArray()))
         published.unfinished = false
+        sentCall = call
         savePublished()
         for ((name, file) in changed) noteSent(name, file)
         for (name in stale) store.delete(path(device, name))

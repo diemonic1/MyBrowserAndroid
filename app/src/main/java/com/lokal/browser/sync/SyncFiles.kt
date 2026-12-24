@@ -3,10 +3,11 @@ package com.lokal.browser.sync
 import java.time.Instant
 
 /** The main file of a device: written last, says which versions of its other files are in force (SYNC.md, 4). */
-class SyncManifest(val name: String = "", val utc: String = "", val files: Map<String, String> = emptyMap(), val format: Int = FORMAT, /** For the statistics; null — an old version. */ val requests: RequestCounts? = null) {
+class SyncManifest(val name: String = "", val utc: String = "", val files: Map<String, String> = emptyMap(), val format: Int = FORMAT, /** For the statistics; null — an old version. */ val requests: RequestCounts? = null,
+    /** The last call to the others to sync now: every new one has its own value (the time); only compared. */ val call: String? = null) {
     fun toJson(): String = JsonText.of(
         "Format" to "$format", "Name" to JsonText.quote(name), "Utc" to JsonText.quote(utc),
-        "Files" to JsonText.of(files.map { it.key to JsonText.quote(it.value) }), "Requests" to requests?.toJson(),
+        "Files" to JsonText.of(files.map { it.key to JsonText.quote(it.value) }), "Requests" to requests?.toJson(), "Call" to call?.let(JsonText::quote),
     )
 
     companion object {
@@ -16,7 +17,7 @@ class SyncManifest(val name: String = "", val utc: String = "", val files: Map<S
             val f = JsonText.fields(text)
             return SyncManifest(
                 JsonText.string(f["Name"]).orEmpty(), JsonText.string(f["Utc"]).orEmpty(),
-                JsonText.fields(f["Files"] ?: "{}").mapValues { JsonText.string(it.value).orEmpty() }, JsonText.long(f["Format"])?.toInt() ?: FORMAT, RequestCounts.read(f["Requests"]),
+                JsonText.fields(f["Files"] ?: "{}").mapValues { JsonText.string(it.value).orEmpty() }, JsonText.long(f["Format"])?.toInt() ?: FORMAT, RequestCounts.read(f["Requests"]), JsonText.string(f["Call"]),
             )
         }
 

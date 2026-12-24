@@ -56,6 +56,7 @@ fun SettingsScreen() = SettingsPage("Настройки") {
     Section(Lucide.RefreshCw, "Синхронизация", syncText(), Screen.Sync, if (SyncHub.isEnabled) syncTint() else Lk.text)
     Section(Lucide.Search, "Поиск", "${settings.searchEngine.title}, по картинке — ${settings.imageSearchEngine.title}", Screen.SetSearch)
     Section(Lucide.House, "Главный экран", "Столбиков: ${settings.homeColumns}, фон — ${if (settings.homeBackground == null) "стандартный" else "свой"}", Screen.SetHome)
+    Section(Lucide.CloudSun, "Погода", if (settings.weatherOn) settings.weatherCity?.name ?: "Город не выбран" else "Не показывается", Screen.SetWeather)
     Section(Lucide.Puzzle, "Расширения", Extensions.installed.size.let { if (it == 0) "Не установлены" else "Установлено: $it" }, Screen.Extensions)
     Section(Lucide.ShieldCheck, "Сайты и разрешения", AppData.siteAnswers.items.size.let { if (it == 0) "Камера, микрофон, местоположение" else "Сайтов с ответами: $it" }, Screen.SetSites)
     Section(Lucide.Save, "Сохранённые страницы", AppData.saved.run { if (items.isEmpty()) "Открываются без интернета" else "Страниц: ${items.size}, занимают ${sizeText(size)}" }, Screen.SetSaved)

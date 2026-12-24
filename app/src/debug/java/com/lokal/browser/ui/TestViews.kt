@@ -57,6 +57,12 @@ fun TestViews(view: String) {
             }
             Spacer(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(150.dp).then(glass.pane(0.2f + 0.35f * (Backgrounds.current?.bottomLight ?: 0f)) { scroll.value }))
         }
+        "weather" -> Row(Modifier.fillMaxSize()) {
+            for ((back, ink) in listOf(Color(0xFFF2F2F2) to Color(0xFF1C1E21), Color(0xFF3A4A44) to Color.White, Color.Black to Color.White)) Column(Modifier.weight(1f).background(back).statusBarsPadding()) {
+                val all = com.lokal.browser.web.Sky.entries.map { it to true } + listOf(com.lokal.browser.web.Sky.Clear to false, com.lokal.browser.web.Sky.PartlyCloudy to false)
+                for ((sky, day) in all) Row(Modifier.padding(9.dp), Arrangement.spacedBy(12.dp)) { for (colored in listOf(true, false)) WeatherIcon(sky, day, colored, ink, 46.dp) }
+            }
+        }
         "address" -> AddressEditor("https://site.example/page?a=1", active = true)
         "stats" -> Column(Modifier.fillMaxSize().background(Lk.card).statusBarsPadding()) {
             fun of(vararg counts: Pair<String, Long>) = com.lokal.browser.sync.RequestCounts("2026-12", counts.toMap())

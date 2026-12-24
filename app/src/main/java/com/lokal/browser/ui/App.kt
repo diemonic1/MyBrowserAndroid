@@ -87,6 +87,7 @@ private fun Shell() {
                 Screen.SetProfiles -> ProfilesSettings()
                 Screen.SetSearch -> SearchSettings()
                 Screen.SetHome -> HomeSettings()
+                Screen.SetWeather -> WeatherSettings()
                 Screen.SetSites -> SitesSettings()
                 Screen.SetSaved -> SavedPagesSettings()
                 Screen.SetData -> DataSettings()

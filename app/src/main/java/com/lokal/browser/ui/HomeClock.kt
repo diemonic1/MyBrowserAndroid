@@ -1,8 +1,11 @@
 package com.lokal.browser.ui
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -28,6 +31,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.lokal.browser.R
+import com.lokal.browser.data.AppData
+import com.lokal.browser.web.Weather
 import kotlinx.coroutines.delay
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -51,9 +56,9 @@ object ClockFace {
 private val Digits = FontFamily(Font(R.font.clock_digits))
 private val DarkInk = Color(0xFF1C1E21)
 
-/** The time and the date under it; [size] — of the digits, whatever the phone's text size is. [alpha] is read while drawing. */
+/** The time, the date under it and the [weather]; [size] — of the digits, whatever the phone's text size is. [alpha] is read while drawing. */
 @Composable
-internal fun HomeClock(dark: Boolean, size: Dp, top: Dp, alpha: () -> Float) {
+internal fun HomeClock(dark: Boolean, size: Dp, top: Dp, weather: Weather?, alpha: () -> Float) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var now by remember { mutableStateOf(LocalDateTime.now()) }
     LaunchedEffect(lifecycle) {
@@ -73,5 +78,12 @@ internal fun HomeClock(dark: Boolean, size: Dp, top: Dp, alpha: () -> Float) {
     Column(Modifier.fillMaxWidth().offset(y = top).graphicsLayer { this.alpha = alpha() }, horizontalAlignment = Alignment.CenterHorizontally) {
         Text(ClockFace.time(now), style = style(Digits, size, FontWeight.Normal), maxLines = 1, softWrap = false)
         Text(ClockFace.date(now), style = style(FontFamily.SansSerif, (size * 0.19f).coerceAtLeast(16.dp), FontWeight.Light), maxLines = 1, softWrap = false)
+        if (weather != null) {
+            val height = (size * 0.24f).coerceAtLeast(19.dp)
+            Row(Modifier.padding(top = size * 0.1f).appear(1f), Arrangement.spacedBy(height * 0.4f), Alignment.CenterVertically) {
+                Text(weather.degrees(AppData.settings.weatherFahrenheit), style = style(FontFamily.SansSerif, height, FontWeight.Light), maxLines = 1, softWrap = false)
+                WeatherIcon(weather.sky, weather.isDay, AppData.settings.weatherColored, ink, height * 1.35f, Modifier.label(weather.text))
+            }
+        }
     }
 }

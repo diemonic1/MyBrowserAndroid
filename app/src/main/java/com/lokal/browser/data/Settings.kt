@@ -4,6 +4,18 @@ import org.json.JSONObject
 
 enum class SearchEngine { Google, Yandex }
 
+/** A city whose weather is shown; [region] tells it from others of the same name. */
+data class City(val name: String, val region: String, val latitude: Double, val longitude: Double) {
+    fun toJson(): JSONObject = JSONObject().put("Name", name).put("Region", region).put("Latitude", latitude).put("Longitude", longitude)
+
+    companion object {
+        fun fromJson(o: JSONObject): City? {
+            val city = City(o.stringOrNull("Name") ?: return null, o.optString("Region"), o.optDouble("Latitude"), o.optDouble("Longitude"))
+            return city.takeIf { it.latitude in -90.0..90.0 && it.longitude in -180.0..180.0 }
+        }
+    }
+}
+
 /**
  * Settings of the app, the same for all profiles. Names and values are those of the PC's `UiSettings`, because sync
  * carries them as `ui/<name>` (SYNC.md, 5.1); what is marked as this phone's own is never synced.
@@ -21,17 +33,23 @@ data class Settings(
     val homeBackground: String? = null,
     /** Making this browser the default one was already offered; this phone's own. */
     val defaultBrowserOffered: Boolean = false,
+    /** The weather under the clock of the main screen (docs/agents/WEATHER.md); all of it is this phone's own. */
+    val weatherOn: Boolean = false,
+    val weatherCity: City? = null,
+    val weatherFahrenheit: Boolean = false,
+    val weatherColored: Boolean = true,
 ) {
     fun toJson(): JSONObject = JSONObject()
         .put("SearchEngine", searchEngine.name).put("ImageSearchEngine", imageSearchEngine.name).put("SuggestBookmarks", suggestBookmarks).putOpt("ErrorReports", errorReports)
         .put("HomeColumns", homeColumns).putOpt("HomeBackground", homeBackground)
         .put("DefaultBrowserOffered", defaultBrowserOffered)
+        .put("WeatherOn", weatherOn).putOpt("WeatherCity", weatherCity?.toJson()).put("WeatherFahrenheit", weatherFahrenheit).put("WeatherColored", weatherColored)
 
     companion object {
         const val FILE = "settings.json"
         val COLUMNS = 2..4
         /** Written only when there is a value, so their absence is a value too. */
-        val OPTIONAL = setOf("ErrorReports", "HomeBackground")
+        val OPTIONAL = setOf("ErrorReports", "HomeBackground", "WeatherCity")
 
         fun fromJson(o: JSONObject): Settings {
             val d = Settings()
@@ -43,6 +61,10 @@ data class Settings(
                 o.optInt("HomeColumns", d.homeColumns).coerceIn(COLUMNS),
                 o.stringOrNull("HomeBackground")?.takeIf { FolderFiles.isSafePath(it) },
                 o.optBoolean("DefaultBrowserOffered"),
+                o.optBoolean("WeatherOn"),
+                o.optJSONObject("WeatherCity")?.let(City::fromJson),
+                o.optBoolean("WeatherFahrenheit"),
+                o.optBoolean("WeatherColored", d.weatherColored),
             )
         }
 

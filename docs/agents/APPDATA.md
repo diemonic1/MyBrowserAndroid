@@ -25,6 +25,7 @@
 | `profiles/<id>/data.vault` | профиль с паролем: всё, что выше, кроме аватарки, одним зашифрованным файлом | `PROFILES.md` |
 | `profiles/<id>/sync-p.json`, `sync-h.json` | состояние синхронизации: профиль, история | `SYNC.md` |
 | `sync/` | подключение (`settings.json`, секреты зашифрованы), состояние общего раздела; не для профиля | `SYNC.md` |
+| `weather.json` | последняя погода и её город, только этот телефон | `web/WeatherNow.kt`, `WEATHER.md` |
 | `background-<время>.webp` | свой фон главного экрана (имя — в `settings.json`) | `ui/Backgrounds.kt` |
 
 Вне `data/`: `files/error-reports/` — неотправленные отчёты об ошибках (`ERRORS.md`).

@@ -93,6 +93,7 @@ import com.lokal.browser.web.shortAddress
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import com.lokal.browser.web.WeatherNow
 
 private val Haze = Color(0xFF9C9A9F)
 private const val HAZE = 0.15f
@@ -258,17 +259,20 @@ private fun Picture(state: HomeState, status: Float) {
 /** Gives way to the buttons. */
 @Composable
 private fun Clock(state: HomeState, size: Dp, top: Dp, status: Float) {
+    val city = AppData.settings.run { if (weatherOn) weatherCity else null }
+    KeepWeather(city)
+    val weather = city?.let(WeatherNow::of)
     val picture = Backgrounds.current ?: return
     val density = LocalDensity.current
     // Goes a little after the finger: the screen answers to the way up.
     BoxWithConstraints(Modifier.fillMaxSize().graphicsLayer { translationY = -state.pull * 0.25f }) {
         val from = with(density) { top.toPx() }
-        val to = from + with(density) { (size * 1.4f).toPx() }
+        val to = from + with(density) { (size * if (weather == null) 1.4f else 1.8f).toPx() }
         val dark = remember(picture, constraints, from, to) {
             val haze = HAZE * (1 - (from + to) / 2 / (status + with(density) { HAZE_HEIGHT.toPx() })).coerceIn(0f, 1f)
             ClockFace.isDark(picture.lightAt(constraints.maxWidth, constraints.maxHeight, from, to), Blur.light(intArrayOf(Haze.toArgb()), 1), haze)
         }
-        HomeClock(dark, size, top) { (1f - state.openness * 2.5f).coerceAtLeast(0f) }
+        HomeClock(dark, size, top, weather) { (1f - state.openness * 2.5f).coerceAtLeast(0f) }
     }
 }
 

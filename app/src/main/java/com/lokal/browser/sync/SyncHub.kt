@@ -1,5 +1,6 @@
 package com.lokal.browser.sync
 
+import android.app.NotificationManager
 import android.content.pm.ApplicationInfo
 import android.os.Build
 import android.os.Handler
@@ -115,10 +116,14 @@ object SyncHub {
 
     // ───────────────────────────── settings ─────────────────────────────
 
+    private var starting: Job? = null
+
     /** At the start of the app. Not connected — nothing else happens. */
     fun init() {
+        // Up to 1.0.97 the last pass had a notification; its line would stay in the settings of the phone.
+        BrowserApp.instance.getSystemService(NotificationManager::class.java).deleteNotificationChannel("sync")
         AppData.onEdit = { quiet -> if (Looper.myLooper() == Looper.getMainLooper()) onEdit(quiet) else main.post { onEdit(quiet) } }
-        scope.launch {
+        starting = scope.launch {
             val enabled = withContext(Dispatchers.IO) { AppData.syncFiles.read(SyncSettings.FILE) != null && SyncSettings.isEnabled(SyncSettings.store(AppData.syncFiles).read()) }
             if (enabled) load()
             if (isEnabled) begin()
@@ -281,27 +286,30 @@ object SyncHub {
     private val waits: Boolean get() = isEnabled && (edited || passing || engine?.waiting == true)
 
     /**
-     * The app may be leaving the screen. By [onBackground] it is too late to ask for the [SyncService]: swiped away from the list of recent
+     * The app may be leaving the screen. By [onBackground] it is too late to ask for the [SyncJob]: swiped away from the list of recent
      * apps, the app may have 30 ms left then.
      */
     fun onPause() {
         if (!waits) return
-        SyncService.start(BrowserApp.instance)
+        SyncJob.start()
         // Only something above the app (a question of the system), or its small window.
         main.postDelayed(notLeft, LEAVING_MS)
     }
 
     private const val LEAVING_MS = 3_000L
-    private val notLeft = Runnable { if (onScreen) SyncService.stop() }
+    private val notLeft = Runnable { if (onScreen) SyncJob.stop() }
 
     fun onResume() {
         main.removeCallbacks(notLeft)
-        SyncService.stop()
+        SyncJob.stop()
     }
+
+    /** Without a network nobody waits for long. */
+    private const val LONGEST_MS = 60_000L
 
     /** Returns when no pass is going, or it takes too long. */
     suspend fun waitForPass() {
-        val until = now() + SyncService.LONGEST_MS
+        val until = now() + LONGEST_MS
         while ((creating || passing) && now() < until) delay(50)
     }
 
@@ -316,14 +324,30 @@ object SyncHub {
     fun onBackground() {
         onScreen = false
         timer?.cancel()
-        if (!waits) return SyncService.stop()
-        SyncService.start(BrowserApp.instance)
+        if (!waits) return SyncJob.stop()
+        SyncJob.start()
         scope.launch {
-            pass(force = true)
-            // It may have left the work to the pass already going.
-            waitForPass()
-            if (!onScreen) SyncService.stop()
+            sendAll()
+            if (!onScreen) { if (waits) SyncJob.later() else SyncJob.stop() }
         }
+    }
+
+    private suspend fun sendAll() {
+        pass(force = true)
+        // It may have left the work to the pass already going.
+        waitForPass()
+    }
+
+    /** From the [SyncJob] when nobody here waits for it: the app was killed before it had sent everything, or there was no network. False — nothing to do. */
+    fun sendLeft(): Boolean {
+        if (onScreen) return false
+        scope.launch {
+            starting?.join()
+            if (waits) sendAll()
+            // Failed again: that is left to the next opening of the app.
+            if (!onScreen) SyncJob.stop()
+        }
+        return true
     }
 
     /** The user wants everything to go now, the history and tabs too. */

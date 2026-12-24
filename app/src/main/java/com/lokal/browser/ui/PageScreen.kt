@@ -140,10 +140,12 @@ fun PageScreen(page: Page, visible: Boolean, drawn: Boolean) {
         }
         if (!drawn || Browser.small) return@Box
         page.error?.let { ErrorPage(page, it, with(density) { panelHeight.toDp() }) }
+        if (page.recovering) Box(Modifier.fillMaxSize().background(Lk.bg))
         PullIcon(page)
 
         ProgressLine(page) { -(1f - hidden.value) * panelHeight }
         Column(Modifier.align(Alignment.BottomCenter).graphicsLayer { translationY = hidden.value * size.height }) {
+            OfflineStrip(page)
             SavingStrip(page)
             TranslationStrip(page)
             BottomPanel(

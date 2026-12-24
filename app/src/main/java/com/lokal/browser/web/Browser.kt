@@ -97,10 +97,15 @@ object Browser : Page.Events {
 
     override fun onCopy(page: Page, saved: SavedPage?) = AppData.changeTabs { it.saved(page.tabId, saved?.id) }
 
-    override fun onUnreachable(page: Page, address: String): Boolean {
-        if (page.isCopy) return false
-        val saved = AppData.saved.find(address) ?: return false
-        page.openCopy(saved)
+    override fun onUnreachable(page: Page, address: String, noInternet: Boolean): Boolean {
+        if (page.isCopyOf(address)) return false
+        val saved = AppData.saved.find(address)
+        if (saved == null) {
+            val kept = AppData.recent.find(address) ?: return false
+            page.openCopy(kept, Page.Offline(kept.at, noInternet))
+            return true
+        }
+        page.openCopy(saved, silent = true)
         onMessage(page, "Сайт недоступен — открыта сохранённая страница")
         return true
     }
@@ -142,6 +147,7 @@ object Browser : Page.Events {
         val web = WebView(context).also { WebProfiles.use(it) }
         SiteData.clear(web, data, cache) {
             later.post { web.destroy() }
+            AppData.changeRecent { SavedPages() }
             if (data) openAnew()
             done()
         }
@@ -306,7 +312,8 @@ object Browser : Page.Events {
     }
 
     private fun saveState(page: Page) {
-        page.saveState()?.let { AppData.saveTabState(page.tabId, it) }
+        val state = page.saveState()
+        if (state != null) AppData.saveTabState(page.tabId, state) else if (page.isStandIn) AppData.forgetTabState(page.tabId)
     }
 
     private fun unload(page: Page) {

@@ -46,7 +46,7 @@ app/src/main/java/com/lokal/browser/
              Address («адрес или поиск», короткий адрес), Suggest (подсказки), Services (популярные сервисы), BrowserIdentity (как представляемся сайтам, план 1.14)
              SiteIcons, IconFetch, LocalNetwork (значки сайтов) — docs/agents/HOME.md
              Questions, SystemAsk, SiteRequests, FileChooser, AppLinks, DefaultBrowser (что просит сайт) — docs/agents/SITES.md
-             PageSaver, SavedCopy (сохранённые страницы), PageVideo (видео для маленького окна) — docs/agents/SAVED_PAGES.md; BookmarkIcons (значки закладок)
+             PageSaver, SavedCopy (сохранённые страницы и копии открытых для чтения без сети), PageVideo (видео для маленького окна) — docs/agents/SAVED_PAGES.md; BookmarkIcons (значки закладок)
              OpenMeteo, WeatherNow (погода) — docs/agents/WEATHER.md
              PageTranslation, Translator, PageLanguage, DesktopView, PhotoSearch, SiteData (меню «☰», «+», очистка) — docs/agents/PAGE_MENU.md
   profiles/  ProfileManager (действия с профилями, автозакрытие), ProfileVault, ProfileSealing, VaultFiles (шифрование), WebProfiles (cookies) — docs/agents/PROFILES.md

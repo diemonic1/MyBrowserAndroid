@@ -17,6 +17,7 @@
 | `profiles/<id>/downloads.json` | список загрузок, до 500 (сами файлы — в общей папке «Загрузки») | `data/Download.kt` |
 | `profiles/<id>/saved-pages.json` | сохранённые страницы и ключи их файлов, только этот телефон | `data/SavedPages.kt`, `SAVED_PAGES.md` |
 | `saved/<id профиля>/<страница>/` | файлы сохранённых страниц, зашифрованы; в хранилище профиля не помещаются | `data/SealedFolder.kt` |
+| `profiles/<id>/recent-pages.json`, `recent/<id профиля>/<страница>/` | копии открытых страниц для чтения без сети, так же зашифрованы; до 300 МБ и 30 дней | `SAVED_PAGES.md` |
 | `profiles/<id>/bookmark-icons/` | значки закладок с ПК | `web/BookmarkIcons.kt` |
 | `profiles/<id>/tab-icons/`, `icon-misses.json` | значки сайтов; у кого не нашлось | `web/SiteIcons.kt` |
 | `profiles/<id>/extensions.json`, `ext/<id>/` | что включено; данные расширений | `EXTENSIONS.md` |

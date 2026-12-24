@@ -37,6 +37,17 @@ import java.util.Locale
 @Composable
 fun SavedPagesSettings() = SettingsPage("Сохранённые страницы") {
     var deleting by remember { mutableStateOf<SavedPage?>(null) }
+    val recent = AppData.recent
+    SwitchRow("Запоминать открытые страницы", AppData.settings.keepPages) { on ->
+        AppData.change { it.copy(keepPages = on) }
+        if (!on) AppData.changeRecent { SavedPages() }
+    }
+    Hint(
+        "Если сайт недоступен или нет интернета, откроется последняя копия страницы: её можно читать, но кнопки на ней не работают. Копии зашифрованы, хранятся 30 дней и занимают не больше 300 МБ. " +
+            "Страницы с полем для пароля не запоминаются." + if (recent.items.isEmpty()) "" else "\n\nСейчас страниц: ${recent.items.size}, занимают ${sizeText(recent.size)}.",
+    )
+    if (recent.items.isNotEmpty()) Row(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) { PillButton("Удалить копии") { AppData.changeRecent { SavedPages() }; toast("Копии удалены") } }
+    Spacer(Modifier.height(12.dp))
     SavedPagesList(AppData.saved, ::openSavedPage) { deleting = it }
     deleting?.let { page ->
         ConfirmDialog("Удалить сохранённую страницу?", { deleting = null }) {
@@ -53,7 +64,7 @@ fun SavedPagesSettings() = SettingsPage("Сохранённые страницы
 @Composable
 internal fun SavedPagesList(saved: SavedPages, onOpen: (SavedPage) -> Unit, onDelete: (SavedPage) -> Unit) {
     if (saved.items.isEmpty()) return Hint("Здесь будут страницы, которые открываются без интернета. Чтобы сохранить страницу, откройте её и выберите в меню «☰» пункт «Сохранить страницу».")
-    Hint("Страниц: ${saved.items.size}, занимают на телефоне ${sizeText(saved.size)}. На другие устройства они не попадают.")
+    Hint("Вы сохранили страниц: ${saved.items.size}, занимают на телефоне ${sizeText(saved.size)}. На другие устройства они не попадают.")
     Column(Modifier.animateContentSize(Motion.move())) {
         for (page in saved.items) key(page.id) {
             LaunchedEffect(Unit) { SiteIcons.request(page.url, fetch = false) }

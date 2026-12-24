@@ -1,27 +1,30 @@
-// Сохранение страницы на телефон (web/PageSaver.kt). Живёт в отдельном «мире» страницы, запускается только по просьбе пользователя.
+// Сохранение страницы на телефон (web/PageSaver.kt). Живёт в отдельном «мире» страницы, запускается по просьбе пользователя или само (auto):
+// тогда тихо, только снимок, с пределами по размеру, а при оплачиваемом интернете (cheap) — без повторных запросов за картинками.
 // kind() — игра это (сохранять вместе со скриптами) или обычная страница; collect() — отдаёт программе все её файлы.
 (() => {
   if (globalThis.__mbSave) return;
   const port = mybrowserSave, PART = 1 << 20, AT_ONCE = 6, MAX_FILES = 6000, MAX_MISSES = 400;
+  const AUTO_FILES = 300, AUTO_FILE = 4e6, AUTO_ALL = 20e6, AUTO_MS = 20000;
   const waits = new Map();
-  let nextId = 0, stopped = false;
+  // Каждое сохранение со своим номером: остаток прерванного не смешается с новым.
+  let nextId = 0, run = 0;
 
   // Вопрос программе; ответ приходит, когда она записала.
   const ask = (what, more, data) => new Promise(done => {
     const id = ++nextId;
     waits.set(id, done);
-    port.postMessage(JSON.stringify({ what, id, ...more }));
+    port.postMessage(JSON.stringify({ what, id, run, ...more }));
     if (data) port.postMessage(data);
   });
   const answered = id => { const w = waits.get(id); waits.delete(id); w && w(); };
 
   // Файлы идут по одному, по частям: память телефона не бесконечна.
   let line = Promise.resolve();
-  const send = (urls, type, headers, data) => (line = line.then(async () => {
-    if (stopped) return;
+  const send = (mine, urls, type, headers, data) => (line = line.then(async () => {
+    if (run !== mine) return;
     await ask('file', { urls, type, headers });
-    for (let i = 0; i < data.byteLength && !stopped; i += PART) await ask('part', {}, data.slice(i, i + PART));
-    if (!stopped) await ask('end', {});
+    for (let i = 0; i < data.byteLength && run === mine; i += PART) await ask('part', {}, data.slice(i, i + PART));
+    if (run === mine) await ask('end', {});
   }));
 
   const loaded = () => performance.getEntriesByType('resource');
@@ -36,13 +39,17 @@
     const area = innerWidth * innerHeight;
     const canvas = [...document.querySelectorAll('canvas')].some(c => { const r = c.getBoundingClientRect(); return r.width * r.height >= area / 4; });
     const files = new Set([...loaded().map(e => e.name), ...await cached()].filter(u => GAME.test(u)));
-    return { app: area >= screen.width * screen.height / 4 && (canvas || files.size >= 3) };
+    // Страницу, где вводят пароль, сама программа не запоминает.
+    return { app: area >= screen.width * screen.height / 4 && (canvas || files.size >= 3), secret: !!document.querySelector('input[type=password]') };
   }
 
   const EXT = 'js|mjs|cjs|css|json|wasm|png|jpe?g|webp|avif|gif|svg|ico|bmp|ktx2?|basis|dds|tga|hdr|exr|glb|gltf|bin|obj|mtl|fbx|dae|stl|ply|drc|mp3|ogg|oga|wav|m4a|aac|opus|flac|mp4|webm|ttf|otf|woff2?|eot|fnt|atlas|skel|plist|xml|txt|csv|glsl|vert|frag|wgsl|data|mem|unityweb|pck|br|gz|zip|dat|html?|webmanifest|tmx|tsx|ldtk|spine|lottie|riv|moc3';
   const NAMED = new RegExp('["\'`(]([^"\'`()<>\\s\\\\{}$,;]{1,300}?\\.(?:' + EXT + ')(?:\\?[^"\'`()<>\\s\\\\{}]{0,200})?)["\'`)]', 'gi');
 
-  async function collect(app, main) {
+  async function collect({ app, main, auto, cheap }) {
+    const mine = run;
+    let all = 0;
+    const styles = new Set();
     const base = location.href.split('#')[0], seen = new Set(), queue = [], origins = new Set([location.origin]);
     let running = 0, misses = 0;
     // sure — страница это уже загружала; иначе имя найдено в её файлах и может оказаться чем угодно.
@@ -50,7 +57,7 @@
       let u; try { u = new URL(address, from); } catch { return; }
       if (!/^https?:$/.test(u.protocol)) return;
       u.hash = '';
-      if (!sure && !origins.has(u.origin) || seen.has(u.href) || seen.size >= MAX_FILES) return;
+      if (!sure && !origins.has(u.origin) || seen.has(u.href) || seen.size >= (auto ? AUTO_FILES : MAX_FILES)) return;
       seen.add(u.href);
       queue.push([u.href, sure]);
     };
@@ -64,25 +71,28 @@
     const headersOf = r => { const h = {}; for (const [k, v] of r.headers) h[k] = v; return h; };
 
     async function take(url, sure) {
-      if (!sure && misses >= MAX_MISSES) return;
-      const own = new URL(url).origin === location.origin;
+      if (!sure && misses >= MAX_MISSES || auto && all >= AUTO_ALL) return;
+      const own = new URL(url).origin === location.origin, saving = cheap && !styles.has(url);
+      // Картинки чужих сайтов при показе копии возьмутся из кеша, если они ещё там.
+      if (saving && !own) return;
       let r, data;
       try {
-        r = await fetch(url, { cache: 'force-cache', credentials: own ? 'include' : 'omit', signal: AbortSignal.timeout(90000) });
+        r = await fetch(url, { cache: saving ? 'only-if-cached' : 'force-cache', mode: saving ? 'same-origin' : 'cors', credentials: own ? 'include' : 'omit', signal: AbortSignal.timeout(auto ? 10000 : 90000) });
         if (r.ok) data = await r.arrayBuffer();
       } catch {
         // Чужой сайт не даёт читать свои файлы скрипту — их скачает сама программа.
-        if (sure && !stopped) await ask('need', { url });
+        if (sure && !saving && run === mine) await ask('need', { url });
         return;
       }
       const type = r.headers.get('content-type') || '';
       const page = /^text\/html/i.test(type);
       if (!r.ok || page && !sure && !/\.html?($|\?)/i.test(url)) { misses++; return; }
       if (!app && /html|javascript|json/i.test(type)) return;
+      if (auto && (data.byteLength > AUTO_FILE || (all += data.byteLength) > AUTO_ALL)) return;
       const urls = r.redirected ? [url, r.url.split('#')[0]] : [url];
       if (app && data.byteLength < 30e6 && (page || /javascript|css|json|manifest|xml/i.test(type) || /\.(m?js|css|json|html?|atlas|fnt|mtl|gltf)($|\?)/i.test(url))) scan(new TextDecoder().decode(data), urls[urls.length - 1]);
       if (!app && /css/i.test(type) && loaded().length >= 250) for (const [, u] of new TextDecoder().decode(data).matchAll(/url\(\s*["']?([^"')]+)["']?\s*\)/g)) add(u, true, r.url);
-      await send(urls, type, headersOf(r), data);
+      await send(mine, urls, type, headersOf(r), data);
     }
 
     if (app) {
@@ -94,27 +104,36 @@
       try { for (const s of await navigator.serviceWorker.getRegistrations()) add((s.active || s.waiting || s.installing).scriptURL, true); } catch { }
       scan(document.documentElement.outerHTML, base);
     } else {
-      const { html, files } = picture();
+      // Сами — когда странице нечем заняться: копирование большой страницы её ненадолго останавливает.
+      if (auto) await new Promise(r => requestIdleCallback(r, { timeout: 3000 }));
+      if (run !== mine) return;
+      const { html, files } = picture(auto, styles);
       seen.add(base);
-      await send([base], 'text/html; charset=utf-8', {}, new TextEncoder().encode(html).buffer);
+      await send(mine, [base], 'text/html; charset=utf-8', {}, new TextEncoder().encode(html).buffer);
       for (const u of files) add(u, true);
-      for (const e of loaded()) if (['img', 'css', 'link', 'other', 'image', 'input'].includes(e.initiatorType) && !/\.m?js($|\?)/i.test(e.name)) add(e.name, true);
+      // Сами не повторяем того, чего на странице не видно: это бывают счётчики посещений.
+      for (const e of loaded()) if ((auto ? ['css'] : ['img', 'css', 'link', 'other', 'image', 'input']).includes(e.initiatorType) && !/\.m?js($|\?)/i.test(e.name)) add(e.name, true);
     }
 
-    await Promise.all(Array.from({ length: AT_ONCE }, async () => {
-      while (!stopped) {
+    let late = false;
+    const work = Promise.all(Array.from({ length: AT_ONCE }, async () => {
+      while (run === mine && !late) {
         const next = queue.shift();
         if (next) { running++; try { await take(...next); } catch { } finally { running--; } }
         else if (!running) return;
         else await new Promise(r => setTimeout(r, 50));
       }
     }));
+    // Один зависший файл не должен губить копию, о которой никто не просил.
+    if (auto) { await Promise.race([work, new Promise(r => setTimeout(r, AUTO_MS))]); late = true; } else await work;
     await line;
-    if (!stopped) port.postMessage(JSON.stringify({ what: 'finish', id: 0 }));
+    if (run !== mine) return;
+    port.postMessage(JSON.stringify({ what: 'finish', id: 0, run }));
+    run = 0;
   }
 
   // Страница такой, какая она сейчас на экране, без скриптов.
-  function picture() {
+  function picture(auto, styles) {
     const out = document.implementation.createHTMLDocument(''), files = new Set();
     const rules = s => { try { return [...s.cssRules].map(r => r.cssText).join('\n'); } catch { return ''; } };
     const style = text => { const e = out.createElement('style'); e.textContent = text; return e; };
@@ -129,6 +148,7 @@
       if (name === 'LINK') {
         if (!/stylesheet|icon/i.test(n.rel)) return null;
         if (/^(blob|data):/i.test(n.href) && n.sheet) return style(rules(n.sheet));
+        if (/stylesheet/i.test(n.rel)) try { const u = new URL(n.href); u.hash = ''; styles.add(u.href); } catch { }
         files.add(n.href);
       }
       if (name === 'SOURCE') return null;
@@ -141,7 +161,7 @@
         if (later && (!src || n.naturalWidth <= 1)) try { src = new URL(later, document.baseURI).href; } catch { }
         if (/^blob:/i.test(src)) src = drawn(n, n.naturalWidth, n.naturalHeight);
         for (const a of ['srcset', 'sizes', 'loading', 'crossorigin', 'integrity']) e.removeAttribute(a);
-        if (src) { e.setAttribute('src', src); files.add(src); }
+        if (src) { e.setAttribute('src', src); if (!auto || !n.complete || n.naturalWidth > 1) files.add(src); }
       } else if (name === 'CANVAS') {
         const c = e, r = n.getBoundingClientRect();
         e = out.createElement('img');
@@ -186,8 +206,13 @@
   }
 
   globalThis.__mbSave = {
-    kind, answered,
-    collect(app, main) { stopped = false; collect(app, main).catch(e => { if (!stopped) port.postMessage(JSON.stringify({ what: 'broken', id: 0, why: String(e) })); }); },
-    stop() { stopped = true; waits.clear(); line = Promise.resolve(); },
+    answered,
+    async kind(at) { const k = await kind(); port.postMessage(JSON.stringify({ ...k, run: at })); },
+    collect(how) {
+      const mine = run = how.run;
+      waits.clear(); line = Promise.resolve();
+      collect(how).catch(e => { if (run === mine) port.postMessage(JSON.stringify({ what: 'broken', id: 0, run, why: String(e) })); });
+    },
+    stop() { run = 0; waits.clear(); line = Promise.resolve(); },
   };
 })();

@@ -55,4 +55,14 @@ class PageRulesTest {
         assertTrue(e.text.contains("ya.ru") && e.text.endsWith("ERR_NAME_NOT_RESOLVED"))
         assertEquals("Нет интернета", PageError.network("https://ya.ru", -2, "net::ERR_INTERNET_DISCONNECTED").title)
     }
+
+    @Test fun backSkipsAttemptsAndCopies() {
+        assertEquals(0, BackSteps.of(listOf("a", "a")))
+        assertEquals(-3, BackSteps.of(listOf("a", "data:x", "b", "data:x")))
+        assertEquals(0, BackSteps.of(listOf("a", "data:x")))
+        assertEquals(-3, BackSteps.of(listOf("a", "a", "b", "b")))
+        assertEquals(-1, BackSteps.of(listOf("a", "b")))
+        assertEquals(-2, BackSteps.of(listOf("x", "a", "b", "b")))
+        assertEquals(0, BackSteps.of(emptyList()))
+    }
 }

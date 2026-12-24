@@ -53,3 +53,21 @@ object Certificates {
     fun isAllowed(key: String) = key in allowed
     fun reset() = allowed.clear()
 }
+
+/**
+ * "Back" over what a site that doesn't answer leaves in the list: an entry of the attempt and one of the copy shown instead, the second
+ * one with the address `data:…`. The step is to the attempt before: the site is asked again, and if it is silent, its copy opens.
+ */
+object BackSteps {
+    /** [urls] — up to the current one. 0 — nowhere to go. */
+    fun of(urls: List<String>): Int {
+        val pages = ArrayList<String>()
+        for (url in urls) pages += if (url.startsWith("data:")) pages.lastOrNull() ?: url else url
+        val now = pages.lastIndex
+        var to = now
+        while (to >= 0 && pages[to] == pages[now]) to--
+        if (to < 0) return 0
+        while (to > 0 && pages[to - 1] == pages[to]) to--
+        return to - now
+    }
+}

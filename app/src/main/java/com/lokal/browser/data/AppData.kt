@@ -65,6 +65,9 @@ object AppData {
     /** Pages that open without the internet. */
     var saved by mutableStateOf(SavedPages())
         private set
+    /** Pages kept by themselves while they were opened: shown when their site doesn't answer. */
+    var recent by mutableStateOf(SavedPages())
+        private set
     /** Newest first. How far the running ones are — `downloads/Downloads`. */
     var downloads by mutableStateOf(emptyList<Download>())
         private set
@@ -139,14 +142,17 @@ object AppData {
         downloads = start.downloads
         otherTabs = start.otherTabs
         saved = start.saved
+        recent = start.recent
         val known = tabs.items.map { it.id }.toSet()
         val files = next.files
         // Closed just before the app was.
         writer.execute { for (folder in listOf(TAB_STATES, TAB_SHOTS)) files.list(folder.trimEnd('/')).filter { it.removePrefix(folder) !in known }.forEach(files::delete) }
         // The same with a page whose saving broke off.
-        val kept = saved.items.map { it.id }.toSet()
-        val pages = File(root, SAVED + next.id)
-        writer.execute { pages.listFiles()?.filter { it.name !in kept }?.forEach { it.deleteRecursively() } }
+        for ((pages, list) in listOf(File(root, SAVED + next.id) to saved, File(root, RECENT + next.id) to recent)) {
+            val kept = list.items.map { it.id }.toSet()
+            writer.execute { pages.listFiles()?.filter { it.name !in kept }?.forEach { it.deleteRecursively() } }
+        }
+        changeRecent { it }
         return old
     }
 
@@ -172,6 +178,7 @@ object AppData {
         require(id != ProfileInfo.DEFAULT_ID && profiles.of(id) == null) { "The profile is in use" }
         filesOf(id).root.deleteRecursively()
         File(root, SAVED + id).deleteRecursively()
+        File(root, RECENT + id).deleteRecursively()
     }
 
     fun change(update: (Settings) -> Settings) {
@@ -298,9 +305,12 @@ object AppData {
         onEdit(true)
     }
 
-    /** The user deleted it: this doesn't wait for the usual delay. */
+    /** The user deleted it: this doesn't wait for the usual delay. The kept copies of these pages go too. */
     fun deleteHistory(update: (List<HistoryEntry>) -> List<HistoryEntry>) {
+        val old = history
         changeHistory(update)
+        val left = history.map { it.url }.toSet()
+        changeRecent { r -> if (left.isEmpty()) SavedPages() else r.withoutUrls(old.map { it.url }.filterNot(left::contains).toSet()) }
         val save = open.historySave
         writer.execute(save::flush)
     }
@@ -337,6 +347,22 @@ object AppData {
         return File(root, "$SAVED${open.id}/$id")
     }
 
+    /** The same for pages kept by themselves; old ones make room for new. */
+    fun changeRecent(update: (SavedPages) -> SavedPages) {
+        val new = update(recent).within(SavedPages.RECENT_SIZE, System.currentTimeMillis() - SavedPages.RECENT_MS)
+        if (new == recent) return
+        val gone = recent.items.map { it.id } - new.items.map { it.id }.toSet()
+        recent = new
+        open.recentSave.put(new::toJson)
+        val folders = gone.map(::recentFolder)
+        writer.execute { folders.forEach { it.deleteRecursively() } }
+    }
+
+    fun recentFolder(id: String): File {
+        require(ProfileInfo.isValidId(id)) { "Bad id" }
+        return File(root, "$RECENT${open.id}/$id")
+    }
+
     fun changeDownloads(update: (List<Download>) -> List<Download>) {
         val new = update(downloads)
         if (new == downloads) return
@@ -366,6 +392,13 @@ object AppData {
         writer.execute { if (session.tabStates[id] === state) session.files.write(TAB_STATES + id, state) }
     }
 
+    /** The kept "back" list doesn't fit what the tab shows any more. */
+    fun forgetTabState(id: String) {
+        val session = open
+        session.tabStates.remove(id)
+        writer.execute { session.files.delete(TAB_STATES + id) }
+    }
+
     fun tabState(id: String): ByteArray? = open.tabStates[id] ?: files.read(TAB_STATES + id)
 
     /** The app goes to the background and may be killed there: write what waits. */
@@ -377,6 +410,7 @@ object AppData {
     private const val TAB_STATES = "tab-state/"
     private const val TAB_SHOTS = "tab-shots/"
     private const val SAVED = "saved/"
+    private const val RECENT = "recent/"
 
     /** Settings this version doesn't know (a newer build was here) stay in the file. */
     private fun JSONObject.keepingUnknown(store: JsonStore): JSONObject {

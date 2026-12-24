@@ -9,9 +9,12 @@ import com.lokal.browser.data.strings
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
+import java.io.InputStream
 import java.io.OutputStream
 import java.util.Base64
 import java.util.concurrent.CopyOnWriteArraySet
+import java.util.zip.GZIPInputStream
+import java.util.zip.GZIPOutputStream
 
 /**
  * The files of a [SavedPage]: each answers for the addresses it was loaded from, so the page lives at its own address, with its own
@@ -19,7 +22,7 @@ import java.util.concurrent.CopyOnWriteArraySet
  */
 class SavedCopy(val page: SavedPage, private val folder: SealedFolder, files: List<Entry>) {
     /** [type] — the whole Content-Type. */
-    class Entry(val number: Int, val urls: List<String>, val type: String, val size: Long, val headers: Map<String, String> = emptyMap())
+    class Entry(val number: Int, val urls: List<String>, val type: String, val size: Long, val headers: Map<String, String> = emptyMap(), /** Texts are, with gzip. */ val packed: Boolean = false)
 
     private val byUrl = HashMap<String, Entry>()
     /** Without `?…`; null — several different ones. */
@@ -36,7 +39,7 @@ class SavedCopy(val page: SavedPage, private val folder: SealedFolder, files: Li
     /** What is asked for with a number that is new each time is the same file. */
     fun find(url: String): Entry? = url.substringBefore('#').let { byUrl[it] ?: byPath[it.substringBefore('?')] }
 
-    fun open(e: Entry) = folder.open(e.number)
+    fun open(e: Entry): InputStream = folder.open(e.number).let { if (e.packed) GZIPInputStream(it, 1 shl 16) else it }
 
     /** Of a page saved as a picture. */
     fun html(): String = open(find(page.url) ?: throw IOException("No page")).use { it.readBytes() }.toString(Charsets.UTF_8)
@@ -54,7 +57,7 @@ class SavedCopy(val page: SavedPage, private val folder: SealedFolder, files: Li
         headers.putIfAbsent("Cross-Origin-Resource-Policy", "cross-origin")
         val (mime, charset) = typeOf(entry.type)
         // The engine skips to the place by itself, we only say which part it is.
-        val from = asked("Range")?.let(::startOf)?.takeIf { it < entry.size }
+        val from = asked("Range")?.let(::startOf)?.takeIf { it < entry.size && !entry.packed }
         if (from != null) headers["Content-Range"] = "bytes $from-${entry.size - 1}/${entry.size}"
         return WebResourceResponse(mime, charset, if (from != null) 206 else 200, if (from != null) "Partial Content" else "OK", headers, stream)
     }
@@ -75,7 +78,9 @@ class SavedCopy(val page: SavedPage, private val folder: SealedFolder, files: Li
         /** A file being written; it counts only after [done]. */
         inner class File(private val urls: List<String>, private val type: String, private val headers: Map<String, String>) {
             private val number = synchronized(this@Writer) { next++ }
-            private val out: OutputStream = folder.write(number)
+            /** A blocker of ads alone adds 700 KB of styles to every page. */
+            private val packed = Regex("text/(html|css)|image/svg", RegexOption.IGNORE_CASE).containsMatchIn(type)
+            private val out: OutputStream = folder.write(number).let { if (packed) GZIPOutputStream(it, 1 shl 16) else it }
             private var length = 0L
 
             fun write(part: ByteArray, count: Int = part.size) {
@@ -87,7 +92,7 @@ class SavedCopy(val page: SavedPage, private val folder: SealedFolder, files: Li
                 out.close()
                 synchronized(this@Writer) {
                     val fresh = urls.filter(known::add)
-                    files += Entry(number, fresh, type, length, headers)
+                    files += Entry(number, fresh, type, length, headers, packed)
                     size += length
                 }
             }
@@ -118,12 +123,12 @@ class SavedCopy(val page: SavedPage, private val folder: SealedFolder, files: Li
         }
 
         internal fun toJson(files: List<Entry>) = JSONObject().put("Files", JSONArray(files.map {
-            JSONObject().put("N", it.number).put("Urls", JSONArray(it.urls)).put("Type", it.type).put("Size", it.size).put("Headers", JSONObject(it.headers))
+            JSONObject().put("N", it.number).put("Urls", JSONArray(it.urls)).put("Type", it.type).put("Size", it.size).put("Headers", JSONObject(it.headers)).putOpt("Packed", true.takeIf { _ -> it.packed })
         }))
 
         internal fun fromJson(o: JSONObject) = o.optJSONArray("Files").objects().map { f ->
             val headers = f.optJSONObject("Headers") ?: JSONObject()
-            Entry(f.getInt("N"), f.optJSONArray("Urls").strings(), f.optString("Type"), f.optLong("Size"), headers.keys().asSequence().associateWith(headers::getString))
+            Entry(f.getInt("N"), f.optJSONArray("Urls").strings(), f.optString("Type"), f.optLong("Size"), headers.keys().asSequence().associateWith(headers::getString), f.optBoolean("Packed"))
         }
 
         /** "text/html; charset=utf-8" → the type and the charset. */

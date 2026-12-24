@@ -40,6 +40,24 @@ class SavedTest {
         assertEquals(1, saved.without("a".repeat(32)).items.size)
     }
 
+    @Test fun keptPagesMakeRoomForNew() {
+        fun kept(id: String, at: Long, size: Long) = page(id, "https://$id.ru/").copy(at = at, size = size)
+        val all = SavedPages().with(kept("a", 1, 10)).with(kept("b", 5, 10)).with(kept("c", 6, 10))
+        fun ids(p: SavedPages) = p.items.map { it.id.take(1) }
+        assertEquals(listOf("c", "b", "a"), ids(all.within(30, 0)))
+        assertEquals(listOf("c", "b"), ids(all.within(29, 0)))
+        assertEquals(listOf("c", "b"), ids(all.within(100, 2)))
+        assertEquals(listOf("c", "a"), ids(all.withoutUrls(setOf("https://b.ru/#x"))))
+    }
+
+    @Test fun keptPageIsFoundByWhatWasAsked() {
+        val saved = SavedPages().with(page("a", "https://www.a.ru/").copy(from = "https://a.ru/")).with(page("b", "https://b.ru/#/one"))
+        assertEquals(saved, SavedPages.fromJson(JSONObject(saved.toJson().toString())))
+        assertEquals("https://www.a.ru/", saved.find("https://a.ru/")?.url)
+        assertNull(saved.find("https://b.ru/#/two"))
+        assertEquals(2, saved.with(page("c", "https://b.ru/#/one")).items.size)
+    }
+
     @Test fun tabRemembersSavedPage() {
         val tabs = Tabs().plus(TabState("x", "https://a.ru/", "A")).saved("x", "p")
         assertEquals("p", Tabs.fromJson(tabs.toJson()).items[0].saved)
@@ -65,6 +83,17 @@ class SavedTest {
         assertNull(text("https://a.ru/s?q=3"))
         assertNull(text("https://a.ru/none"))
         assertEquals(mapOf("H" to "1"), copy.find("https://a.ru/")?.headers)
+    }
+
+    @Test fun textsArePacked() {
+        val writer = SavedCopy.Writer(SealedFolder(temp.root, key))
+        val text = "#ad {display: none}\n".repeat(20_000)
+        writer.File(listOf("https://a.ru/"), "text/html; charset=utf-8", emptyMap()).run { write(text.toByteArray()); done() }
+        writer.finish()
+        assertTrue(temp.root.resolve("1").length() < text.length / 20)
+        val copy = SavedCopy.load(page("a", "https://a.ru/"), temp.root)
+        assertEquals(text, copy.html())
+        assertEquals(text.length.toLong(), copy.find("https://a.ru/")?.size)
     }
 
     @Test fun typesAndRanges() {

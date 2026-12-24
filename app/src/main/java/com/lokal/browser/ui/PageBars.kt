@@ -48,6 +48,9 @@ import com.lokal.browser.downloads.sizeText
 import com.lokal.browser.web.Page
 import com.lokal.browser.web.PageSaver
 import com.lokal.browser.web.PageTranslation.State
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 /** "Find on the page": in place of the panel, over the keyboard. */
 @Composable
@@ -156,6 +159,34 @@ fun SavingStrip(page: Page) {
         }
     }
 }
+
+/** The site doesn't answer, and what is shown is old. */
+@Composable
+fun OfflineStrip(page: Page) {
+    var hidden by remember(page) { mutableStateOf<Page.Offline?>(null) }
+    val now = page.offline?.takeIf { it !== hidden && !page.recovering }
+    AnimatedVisibility(
+        now != null,
+        enter = fadeIn(Motion.show()) + slideInVertically(Motion.show()) { it / 2 }, exit = fadeOut(Motion.hide()) + slideOutVertically(Motion.hide()) { it / 2 },
+    ) {
+        var shown by remember { mutableStateOf(now) }
+        if (now != null) shown = now
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp).clip(RoundedCornerShape(14.dp)).background(Lk.card).blockTouches().padding(start = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Lucide.Clock, null, Modifier.size(18.dp), tint = Lk.muted)
+            Text(
+                shown?.let { (if (it.noInternet) "Нет интернета" else "Сайт недоступен") + (it.at?.let { at -> ", копия от ${KEPT_AT.format(Date(at))}" } ?: ", страница из кеша") }.orEmpty(),
+                Modifier.weight(1f).padding(horizontal = 12.dp), style = Lk.sansStyle(14.sp), maxLines = 2, overflow = TextOverflow.Ellipsis,
+            )
+            StripButton("Обновить", page::reload)
+            IconBtn(Lucide.X, { hidden = page.offline }, Modifier.label("Скрыть полоску"), tint = Lk.muted, size = 18.dp)
+        }
+    }
+}
+
+private val KEPT_AT = SimpleDateFormat("d MMMM, HH:mm", Locale("ru"))
 
 @Composable
 private fun StripButton(text: String, onClick: () -> Unit) {

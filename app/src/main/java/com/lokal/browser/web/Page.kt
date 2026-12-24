@@ -42,11 +42,15 @@ import com.lokal.browser.ext.PageExtensions
 import com.lokal.browser.profiles.WebProfiles
 import com.lokal.browser.web.Question.Kind
 import com.lokal.browser.web.Question.ScriptType
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.IOException
 
 /** A tab's page that is in memory: its WebView and what the screen shows about it. Main thread only. */
@@ -86,7 +90,7 @@ class Page(context: Context, val tabId: String, val openerId: String?, desktop: 
         /** The page is shown from a saved copy ([saved]) or from the internet again (null). */
         fun onCopy(page: Page, saved: SavedPage?)
         /** The site didn't answer. True — the saved copy opens instead. */
-        fun onUnreachable(page: Page, address: String): Boolean
+        fun onUnreachable(page: Page, address: String, noInternet: Boolean): Boolean
         fun onVideo(page: Page)
     }
 
@@ -126,6 +130,7 @@ class Page(context: Context, val tabId: String, val openerId: String?, desktop: 
     val saver = PageSaver(web, object : PageSaver.Events {
         override val url get() = this@Page.url
         override val title get() = this@Page.title
+        override val from get() = askedAs
         override fun onMessage(text: String) = events.onMessage(this@Page, text)
     })
     val video = PageVideo(web) { events.onVideo(this) }
@@ -135,6 +140,30 @@ class Page(context: Context, val tabId: String, val openerId: String?, desktop: 
     var isCopy by mutableStateOf(false)
         private set
     private val scope = MainScope()
+
+    /** The site doesn't answer, and the page is shown as it was [at] (null — from the engine's cache, nobody knows when). */
+    class Offline(val at: Long?, val noInternet: Boolean)
+    var offline by mutableStateOf<Offline?>(null)
+        private set
+    /** Between the site's silence and what is shown instead: the engine's own page of the error is covered. */
+    var recovering by mutableStateOf(false)
+        private set
+    private var recoveryLoads = false
+    /** The engine has put its page of the error; what is asked for before that may be lost. */
+    private var errorCame = CompletableDeferred<Unit>()
+    /** Already looked for in the engine's cache. */
+    private var triedCache: String? = null
+    /** Nothing but the cache is asked until this page is there. */
+    private var onlyCache = false
+    /** What this tab came back with, and for which address: a kept copy has no "back" list of its own. */
+    private var restored: Pair<String, ByteArray>? = null
+    /** The page changed its address without loading anything. */
+    private var moved = false
+    private var keeping: Job? = null
+    /** Copies were shown here instead of pages: each has left two entries in the "back" list. */
+    private var hadStandIn = false
+    /** The address the site sent us from to [url]; empty — it didn't. */
+    private val askedAs get() = web.originalUrl.orEmpty().takeIf { !moved && isWebUrl(it) && !SavedPages.isSame(it, url) }.orEmpty()
     private val desktopView = DesktopView(web)
     /** The "version for PC" was asked for. */
     var desktop by mutableStateOf(desktop)
@@ -299,6 +328,7 @@ class Page(context: Context, val tabId: String, val openerId: String?, desktop: 
 
     fun load(given: String) {
         reading = null
+        goOnline()
         setCopy(null)
         val address = Detours.past(given) ?: given
         photo = null
@@ -318,11 +348,52 @@ class Page(context: Context, val tabId: String, val openerId: String?, desktop: 
         isCopy = new != null
         old?.let(SavedCopy.shown::remove)
         new?.let(SavedCopy.shown::add)
-        events.onCopy(this, new?.page)
+        // A copy kept by itself is only for now: next time the tab asks the site again.
+        events.onCopy(this, new?.page.takeIf { offline == null })
     }
 
-    /** Opens a saved page: all it needs is on the phone. */
-    fun openCopy(saved: SavedPage) {
+    private fun goOnline() {
+        offline = null
+        endRecovery()
+        triedCache = null
+        onlyCache = false
+        web.settings.cacheMode = WebSettings.LOAD_DEFAULT
+    }
+
+    private fun beginRecovery() {
+        recovering = true
+        recoveryLoads = false
+        errorCame = CompletableDeferred()
+    }
+
+    private fun endRecovery() {
+        recovering = false
+        recoveryLoads = false
+    }
+
+    /** The site didn't answer and there is no copy: maybe the engine still has the page, though an old one. */
+    private fun openFromCache(address: String, noInternet: Boolean) {
+        beginRecovery()
+        startLoading(address)
+        error = null
+        opening = address
+        triedCache = address
+        scope.launch {
+            withTimeoutOrNull(ERROR_COMES_MS) { errorCame.await() }
+            if (triedCache != address) return@launch
+            restoredUrl = address
+            offline = Offline(null, noInternet)
+            onlyCache = true
+            web.settings.cacheMode = WebSettings.LOAD_CACHE_ONLY
+            recoveryLoads = true
+            web.loadUrl(address)
+        }
+    }
+
+    /** Opens a saved page: all it needs is on the phone. [silent] — it is shown because the site doesn't answer; [instead] — and it was kept by itself. */
+    fun openCopy(saved: SavedPage, instead: Offline? = null, silent: Boolean = instead != null) {
+        goOnline()
+        if (silent) beginRecovery()
         photo = null
         url = saved.url
         title = saved.title
@@ -330,14 +401,20 @@ class Page(context: Context, val tabId: String, val openerId: String?, desktop: 
         error = null
         opening = saved.url
         reading = saved
-        val folder = AppData.savedFolder(saved.id)
+        val folder = if (instead != null) AppData.recentFolder(saved.id) else AppData.savedFolder(saved.id)
         scope.launch {
             val (found, html) = try {
                 withContext(Dispatchers.IO) { SavedCopy.load(saved, folder).let { it to if (saved.app) null else it.html() } }
             } catch (_: IOException) {
-                if (reading === saved) fail(PageError(saved.url, "Сохранённая страница не открылась", "Её файлы повреждены. Откройте страницу с интернетом и сохраните ещё раз."))
+                if (reading !== saved) return@launch
+                if (instead != null) {
+                    AppData.changeRecent { it.without(saved.id) }
+                    reading = null
+                    openFromCache(saved.url, instead.noInternet)
+                } else fail(PageError(saved.url, "Сохранённая страница не открылась", "Её файлы повреждены. Откройте страницу с интернетом и сохраните ещё раз."))
                 return@launch
             }
+            if (silent) withTimeoutOrNull(ERROR_COMES_MS) { errorCame.await() }
             whenReady {
                 if (reading !== saved) return@whenReady
                 reading = null
@@ -346,7 +423,16 @@ class Page(context: Context, val tabId: String, val openerId: String?, desktop: 
                 error = null
                 opening = saved.url
                 restoredUrl = saved.url
+                offline = instead
                 setCopy(found)
+                if (instead != null) {
+                    // Pictures that weren't worth asking for twice may still be there.
+                    web.settings.cacheMode = WebSettings.LOAD_CACHE_ELSE_NETWORK
+                }
+                if (silent) {
+                    recoveryLoads = true
+                    hadStandIn = true
+                }
                 if (html == null) web.loadUrl(saved.url)
                 // Not by its address: a service worker of the site would answer with the live page.
                 else web.loadDataWithBaseURL(saved.url, html, "text/html", "utf-8", saved.url)
@@ -379,9 +465,10 @@ class Page(context: Context, val tabId: String, val openerId: String?, desktop: 
     private fun restoreNow(state: ByteArray?, address: String) {
         val bundle = state?.let(PageState::toBundle)
         if (bundle != null && web.restoreState(bundle) != null) {
+            restored = address to state
             restoredUrl = address
             url = address
-            canGoBack = web.canGoBack()
+            canGoBack = stepsBack() != 0
             loading = true
         } else {
             restoredUrl = address
@@ -396,8 +483,14 @@ class Page(context: Context, val tabId: String, val openerId: String?, desktop: 
         fail(PageError.crash(address))
     }
 
+    fun isCopyOf(address: String) = copy?.page?.let { SavedPages.isSame(it.url, address) } == true
+
+    /** A copy instead of the page is on the screen: what [saveState] gives then may be nothing at all. */
+    val isStandIn: Boolean get() = isCopy && offline != null
+
     fun saveState(): ByteArray? {
         if (isBlank || photo != null) return null
+        if (isStandIn) return restored?.takeIf { it.first == url }?.second
         val bundle = Bundle()
         web.saveState(bundle) ?: return null
         return PageState.toBytes(bundle)
@@ -407,6 +500,8 @@ class Page(context: Context, val tabId: String, val openerId: String?, desktop: 
         val failed = error
         showPanel()
         photo?.let { return searchPhoto(it) }
+        if (offline != null) return load(url)
+        goOnline()
         copy?.page?.let { if (!it.app && SavedPages.isSame(it.url, url)) return openCopy(it) }
         if (failed != null && web.url != failed.url) load(failed.url) else {
             startLoading(address)
@@ -417,6 +512,7 @@ class Page(context: Context, val tabId: String, val openerId: String?, desktop: 
     fun stop() {
         reading = null
         photo = null
+        endRecovery()
         web.stopLoading()
         finishLoading()
     }
@@ -428,7 +524,34 @@ class Page(context: Context, val tabId: String, val openerId: String?, desktop: 
             error = null
             return
         }
-        if (web.canGoBack()) web.goBack()
+        val steps = stepsBack()
+        if (steps == 0) return
+        if (offline != null || hadStandIn && copy != null) {
+            goOnline()
+            setCopy(null)
+        }
+        web.goBackOrForward(steps)
+    }
+
+    /** 0 — nowhere. */
+    private fun stepsBack(): Int {
+        if (!web.canGoBack()) return 0
+        if (!hadStandIn) return -1
+        val list = web.copyBackForwardList()
+        return BackSteps.of((0..list.currentIndex).map { list.getItemAtIndex(it).url })
+    }
+
+    /** Some time after the page has come (or moved to another address by itself) a copy of it is kept for the time without the internet. */
+    private fun keepSoon(after: Long) {
+        keeping?.cancel()
+        keeping = scope.launch {
+            delay(after)
+            if (!AppData.settings.keepPages || error != null || copy != null || offline != null || photo != null || !isWebUrl(url) || !Browser.isShown(this@Page)) return@launch
+            val last = AppData.recent.find(url)
+            if (last == null || !SavedPages.isSame(last.url, url) || System.currentTimeMillis() - last.at > KEEP_AGAIN_MS) saver.keep()
+            // The same page by another address.
+            else askedAs.let { from -> if (from.isNotEmpty() && from != last.from) AppData.changeRecent { all -> SavedPages(all.items.map { if (it.id == last.id) it.copy(from = from) else it }) } }
+        }
     }
 
     /** The user decided to open a site with a bad certificate. Until the app is restarted. */
@@ -566,9 +689,17 @@ class Page(context: Context, val tabId: String, val openerId: String?, desktop: 
 
     private fun fail(why: PageError) {
         error = why
+        offline = null
+        onlyCache = false
+        endRecovery()
+        web.settings.cacheMode = WebSettings.LOAD_DEFAULT
         finishLoading()
         showPanel()
     }
+
+    /** Why the site didn't answer: the cache has only its own reasons. */
+    private var unanswered: PageError? = null
+    private fun failAgain() { unanswered?.let(::fail) }
 
     private inner class Client : WebViewClient() {
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
@@ -580,6 +711,8 @@ class Page(context: Context, val tabId: String, val openerId: String?, desktop: 
             }
             if (request.isForMainFrame) {
                 Detours.past(request.url.toString())?.let { load(it); return true }
+                // From an old page — to the site again, not to another old one.
+                if (offline != null && !onlyCache) { load(request.url.toString()); return true }
                 pending = request.url.toString()
             }
             return false
@@ -595,6 +728,7 @@ class Page(context: Context, val tabId: String, val openerId: String?, desktop: 
         override fun onPageStarted(view: WebView, newUrl: String, favicon: Bitmap?) {
             loading = true
             shownUrl = newUrl
+            moved = false
             Extensions.tabLoading(tabId, newUrl, true)
             if (error?.url != newUrl) error = null
             showPanel()
@@ -606,12 +740,14 @@ class Page(context: Context, val tabId: String, val openerId: String?, desktop: 
         }
 
         override fun doUpdateVisitedHistory(view: WebView, newUrl: String, isReload: Boolean) {
+            // The engine's page of the error: nobody sees it.
+            if (recovering && !recoveryLoads) { errorCame.complete(Unit); return }
             photoFound(newUrl)
             val passing = photo != null
-            canGoBack = view.canGoBack() && !passing
+            canGoBack = stepsBack() != 0 && !passing
             pending = null
             // The page has changed its address by itself, nothing was loaded.
-            if (newUrl.substringBefore('#') != shownUrl.substringBefore('#')) { shownUrl = newUrl; extensions.moved(newUrl) }
+            if (newUrl.substringBefore('#') != shownUrl.substringBefore('#')) { shownUrl = newUrl; moved = true; extensions.moved(newUrl) }
             if (!passing) opening = null
             loginGiven = null
             val changed = url != newUrl
@@ -621,21 +757,40 @@ class Page(context: Context, val tabId: String, val openerId: String?, desktop: 
             events.onAddress(this@Page)
             val restored = restoredUrl
             restoredUrl = null
+            if (onlyCache && error == null) {
+                onlyCache = false
+                web.settings.cacheMode = WebSettings.LOAD_CACHE_ELSE_NETWORK
+            }
+            keepSoon(KEEP_SLOW_MS)
             if (error == null && !isReload && restored != newUrl && isWebUrl(newUrl)) events.onVisit(this@Page)
         }
 
         override fun onPageFinished(view: WebView, newUrl: String) {
-            canGoBack = view.canGoBack()
+            if (recovering && !recoveryLoads) return
+            canGoBack = stepsBack() != 0
             finishLoading()
+            if (recoveryLoads) endRecovery()
+            keepSoon(KEEP_MS)
             Extensions.tabLoading(tabId, newUrl, false)
             extensions.loaded()
         }
+
+        override fun onPageCommitVisible(view: WebView, newUrl: String) { if (recoveryLoads) endRecovery() }
 
         override fun onReceivedError(view: WebView, request: WebResourceRequest, why: WebResourceError) {
             if (!request.isForMainFrame || error?.kind == PageError.Kind.Certificate) return
             // A tab restored on a counter.
             Detours.past(request.url.toString())?.let { return load(it) }
-            if (why.errorCode != ERROR_UNSAFE_RESOURCE && events.onUnreachable(this@Page, request.url.toString())) return
+            val address = request.url.toString()
+            val noInternet = "INTERNET_DISCONNECTED" in why.description?.toString().orEmpty()
+            if (why.errorCode != ERROR_UNSAFE_RESOURCE) {
+                if (triedCache == address) return failAgain()
+                if (events.onUnreachable(this@Page, address, noInternet)) return
+                if (request.method == "GET" && isWebUrl(address)) {
+                    unanswered = PageError.network(address, why.errorCode, why.description?.toString().orEmpty())
+                    return openFromCache(address, noInternet)
+                }
+            }
             fail(PageError.network(request.url.toString(), why.errorCode, why.description?.toString().orEmpty()))
         }
 
@@ -674,11 +829,11 @@ class Page(context: Context, val tabId: String, val openerId: String?, desktop: 
 
         override fun onProgressChanged(view: WebView, percent: Int) {
             progress = percent
-            if (percent >= 100) finishLoading()
+            if (percent >= 100 && !(recovering && !recoveryLoads)) finishLoading()
         }
 
         override fun onReceivedTitle(view: WebView, newTitle: String?) {
-            if (error != null || newTitle == null || !isRealTitle(newTitle, view.url.orEmpty())) return
+            if (error != null || recovering && !recoveryLoads || newTitle == null || !isRealTitle(newTitle, view.url.orEmpty())) return
             title = newTitle
             events.onAddress(this@Page)
             events.onTitle(this@Page)
@@ -763,6 +918,12 @@ class Page(context: Context, val tabId: String, val openerId: String?, desktop: 
         private const val IS_WIDE = "(()=>{let e=document.fullscreenElement;while(e&&e.shadowRoot&&e.shadowRoot.fullscreenElement)e=e.shadowRoot.fullscreenElement;" +
             "if(!e)return null;if(e.tagName==='IFRAME')return true;const v=e.tagName==='VIDEO'?e:e.querySelector('video');return v?(v.videoWidth?v.videoWidth>v.videoHeight:null):false})()"
         private val EMPTY by lazy { Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888) }
+        /** Pictures and texts come a bit after the page has loaded. */
+        private const val KEEP_MS = 2_500L
+        /** For a page that never finishes loading. */
+        private const val KEEP_SLOW_MS = 8_000L
+        private const val KEEP_AGAIN_MS = 5 * 60_000L
+        private const val ERROR_COMES_MS = 700L
         private const val IN_A_ROW_MS = 1_500L
         private const val YANDEX_STEP_MS = 400L
         /** In steps: the picture is on its way for 6–8 seconds; after so many it is given again. */

@@ -34,9 +34,9 @@ fun ClearDataDialog(onClose: () -> Unit) {
     // Only of the open profile.
     ConfirmDialog(if (AppData.profiles.items.size > 1) "Что удалить из «${AppData.profile.name}»?" else "Что удалить?", onDismiss = onClose) {
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
-            CheckRow("Историю", "Все открытые страницы. Закладки и загрузки останутся", history) { history = it }
+            CheckRow("Историю", "Все открытые страницы и их копии для чтения без интернета. Закладки и загрузки останутся", history) { history = it }
             CheckRow("Данные сайтов", "Cookie и всё, что сайты хранят на телефоне. На всех сайтах придётся войти заново", sites) { sites = it }
-            CheckRow("Кеш", "Сохранённые картинки и файлы страниц. Сайты скачают их снова", cache) { cache = it }
+            CheckRow("Кеш", "Картинки, файлы и копии страниц для чтения без интернета. Сайты скачают их снова", cache) { cache = it }
             Text("Вернуть удалённое нельзя.", Modifier.padding(top = 6.dp), style = Lk.sansStyle(13.sp, color = Lk.muted))
         }
         Spacer(Modifier.height(14.dp))

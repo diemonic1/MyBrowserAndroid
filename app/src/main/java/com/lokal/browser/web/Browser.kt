@@ -15,6 +15,8 @@ import com.lokal.browser.BrowserApp
 import com.lokal.browser.data.AppData
 import com.lokal.browser.data.History
 import com.lokal.browser.data.HistoryEntry
+import com.lokal.browser.data.SavedPage
+import com.lokal.browser.data.SavedPages
 import com.lokal.browser.data.TabState
 import com.lokal.browser.downloads.DataUrl
 import com.lokal.browser.downloads.Downloads
@@ -42,6 +44,8 @@ object Browser : Page.Events {
     /** The current tab was closed by its page; the argument — the tab to show instead (its opener) or null. */
     var onClosedByPage: (String?) -> Unit = {}
     var onPress: (Page.PressTarget) -> Unit = {}
+    /** The video of the page on the screen has started, stopped or changed, or another page is there. */
+    var onVideo: () -> Unit = {}
     /** Something to tell the user in passing. */
     var onMessage: (String) -> Unit = {}
 
@@ -75,6 +79,47 @@ object Browser : Page.Events {
         AppData.changeTabs { it.plus(TabState(page.tabId, url, "")) }
         makeCurrent(page)
         page.load(url)
+    }
+
+    /** In the tab where it is already open, or in a new one. */
+    fun openSaved(saved: SavedPage) {
+        AppData.tabs.items.firstOrNull { it.saved == saved.id && SavedPages.isSame(it.url, saved.url) }?.let { return showTab(it.id) }
+        val page = newPage(null)
+        AppData.changeTabs { it.plus(TabState(page.tabId, saved.url, saved.title, saved = saved.id)) }
+        makeCurrent(page)
+        page.openCopy(saved)
+    }
+
+    private fun restore(page: Page, tab: TabState) {
+        val saved = AppData.saved.of(tab.saved)
+        if (saved != null && SavedPages.isSame(saved.url, tab.url)) page.openCopy(saved) else page.restore(AppData.tabState(tab.id), tab.url, tab.title)
+    }
+
+    override fun onCopy(page: Page, saved: SavedPage?) = AppData.changeTabs { it.saved(page.tabId, saved?.id) }
+
+    override fun onUnreachable(page: Page, address: String): Boolean {
+        if (page.isCopy) return false
+        val saved = AppData.saved.find(address) ?: return false
+        page.openCopy(saved)
+        onMessage(page, "Сайт недоступен — открыта сохранённая страница")
+        return true
+    }
+
+    override fun onVideo(page: Page) { if (current === page) onVideo() }
+
+    /** The page whose video may go on in a small window when the user leaves the app. */
+    val withVideo: Page? get() = current?.takeIf { onScreen && started && it.video.now?.going == true }
+
+    /** The app is a small window with a video over other apps. */
+    var small by mutableStateOf(false)
+        private set
+    private var smallPage: Page? = null
+
+    fun shrink(on: Boolean) {
+        small = on
+        smallPage?.video?.setSmall(false)
+        smallPage = if (on) current else null
+        smallPage?.video?.setSmall(true)
     }
 
     fun openPhotoSearch(search: PhotoSearch) {
@@ -116,6 +161,7 @@ object Browser : Page.Events {
     fun forgetProfile() {
         Snapshots.reset()
         SiteIcons.reset()
+        BookmarkIcons.reset()
         Certificates.reset()
     }
 
@@ -130,7 +176,7 @@ object Browser : Page.Events {
     fun showTab(id: String) {
         val tab = AppData.tabs.items.firstOrNull { it.id == id } ?: return
         AppData.changeTabs { it.select(id) }
-        makeCurrent(pages[id] ?: newPage(null, id, tab.desktop).also { it.restore(AppData.tabState(id), tab.url, tab.title) })
+        makeCurrent(pages[id] ?: newPage(null, id, tab.desktop).also { restore(it, tab) })
     }
 
     /** Tabs that can still be brought back, the last closed is the last. */
@@ -254,8 +300,9 @@ object Browser : Page.Events {
     }
 
     private fun updateActive() {
-        val web = current?.web ?: return
-        if (started && onScreen) web.onResume() else web.onPause()
+        val web = current?.web
+        if (started && onScreen) web?.onResume() else web?.onPause()
+        onVideo()
     }
 
     private fun saveState(page: Page) {
@@ -358,7 +405,7 @@ object Browser : Page.Events {
         if (crashed) {
             fresh.showCrash(tab.url, tab.title)
             ErrorReports.report(IllegalStateException("Render process crashed"), kind = "RenderProcessCrash")
-        } else fresh.restore(AppData.tabState(tab.id), tab.url, tab.title)
+        } else restore(fresh, tab)
         makeCurrent(fresh)
     }
 }

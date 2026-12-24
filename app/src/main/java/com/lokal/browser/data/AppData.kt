@@ -62,6 +62,9 @@ object AppData {
     /** What sites were allowed and refused. */
     var siteAnswers by mutableStateOf(SiteAnswers())
         private set
+    /** Pages that open without the internet. */
+    var saved by mutableStateOf(SavedPages())
+        private set
     /** Newest first. How far the running ones are — `downloads/Downloads`. */
     var downloads by mutableStateOf(emptyList<Download>())
         private set
@@ -135,10 +138,15 @@ object AppData {
         siteAnswers = start.answers
         downloads = start.downloads
         otherTabs = start.otherTabs
+        saved = start.saved
         val known = tabs.items.map { it.id }.toSet()
         val files = next.files
         // Closed just before the app was.
         writer.execute { for (folder in listOf(TAB_STATES, TAB_SHOTS)) files.list(folder.trimEnd('/')).filter { it.removePrefix(folder) !in known }.forEach(files::delete) }
+        // The same with a page whose saving broke off.
+        val kept = saved.items.map { it.id }.toSet()
+        val pages = File(root, SAVED + next.id)
+        writer.execute { pages.listFiles()?.filter { it.name !in kept }?.forEach { it.deleteRecursively() } }
         return old
     }
 
@@ -163,6 +171,7 @@ object AppData {
     fun deleteFolder(id: String) {
         require(id != ProfileInfo.DEFAULT_ID && profiles.of(id) == null) { "The profile is in use" }
         filesOf(id).root.deleteRecursively()
+        File(root, SAVED + id).deleteRecursively()
     }
 
     fun change(update: (Settings) -> Settings) {
@@ -311,6 +320,23 @@ object AppData {
         open.answersSave.put(new::toJson)
     }
 
+    /** What is no longer in the list is deleted from the disk. */
+    fun changeSaved(update: (SavedPages) -> SavedPages) {
+        val new = update(saved)
+        if (new == saved) return
+        val gone = saved.items.map { it.id } - new.items.map { it.id }.toSet()
+        saved = new
+        open.savedSave.put(new::toJson)
+        val folders = gone.map(::savedFolder)
+        writer.execute { folders.forEach { it.deleteRecursively() } }
+    }
+
+    /** Files of a saved page: not among the profile's, they are too big for a vault; encrypted by themselves. */
+    fun savedFolder(id: String): File {
+        require(ProfileInfo.isValidId(id)) { "Bad id" }
+        return File(root, "$SAVED${open.id}/$id")
+    }
+
     fun changeDownloads(update: (List<Download>) -> List<Download>) {
         val new = update(downloads)
         if (new == downloads) return
@@ -350,6 +376,7 @@ object AppData {
 
     private const val TAB_STATES = "tab-state/"
     private const val TAB_SHOTS = "tab-shots/"
+    private const val SAVED = "saved/"
 
     /** Settings this version doesn't know (a newer build was here) stay in the file. */
     private fun JSONObject.keepingUnknown(store: JsonStore): JSONObject {

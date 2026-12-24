@@ -32,6 +32,9 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.lokal.browser.data.AppData
+import com.lokal.browser.data.SavedPage
+import com.lokal.browser.data.SavedPages
 import com.lokal.browser.data.SearchEngine
 import com.lokal.browser.data.SiteAccess
 import com.lokal.browser.ext.Extensions
@@ -39,6 +42,12 @@ import com.lokal.browser.ext.PageExtensions
 import com.lokal.browser.profiles.WebProfiles
 import com.lokal.browser.web.Question.Kind
 import com.lokal.browser.web.Question.ScriptType
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.IOException
 
 /** A tab's page that is in memory: its WebView and what the screen shows about it. Main thread only. */
 class Page(context: Context, val tabId: String, val openerId: String?, desktop: Boolean, private val events: Events) {
@@ -74,6 +83,11 @@ class Page(context: Context, val tabId: String, val openerId: String?, desktop: 
         fun onIconAddress(page: Page, address: String)
         fun onEngineGone(page: Page, crashed: Boolean)
         fun onMessage(page: Page, text: String)
+        /** The page is shown from a saved copy ([saved]) or from the internet again (null). */
+        fun onCopy(page: Page, saved: SavedPage?)
+        /** The site didn't answer. True — the saved copy opens instead. */
+        fun onUnreachable(page: Page, address: String): Boolean
+        fun onVideo(page: Page)
     }
 
     var url by mutableStateOf("")
@@ -109,6 +123,18 @@ class Page(context: Context, val tabId: String, val openerId: String?, desktop: 
     val extensions = PageExtensions(web, tabId).also(Extensions::addPage)
     private var closed = false
     val translation = PageTranslation(web) { events.onMessage(this, it) }
+    val saver = PageSaver(web, object : PageSaver.Events {
+        override val url get() = this@Page.url
+        override val title get() = this@Page.title
+        override fun onMessage(text: String) = events.onMessage(this@Page, text)
+    })
+    val video = PageVideo(web) { events.onVideo(this) }
+    /** The saved page this tab was opened with; its files answer for their addresses until another address is asked for. */
+    @Volatile
+    private var copy: SavedCopy? = null
+    var isCopy by mutableStateOf(false)
+        private set
+    private val scope = MainScope()
     private val desktopView = DesktopView(web)
     /** The "version for PC" was asked for. */
     var desktop by mutableStateOf(desktop)
@@ -272,12 +298,71 @@ class Page(context: Context, val tabId: String, val openerId: String?, desktop: 
     }
 
     fun load(given: String) {
+        reading = null
+        setCopy(null)
         val address = Detours.past(given) ?: given
         photo = null
         startLoading(address)
         error = null
         opening = address
         whenReady { if (opening == address) web.loadUrl(address) }
+    }
+
+    /** The saved page being read from the disk; another address asked for meanwhile wins. */
+    private var reading: SavedPage? = null
+
+    private fun setCopy(new: SavedCopy?) {
+        val old = copy
+        if (old === new) return
+        copy = new
+        isCopy = new != null
+        old?.let(SavedCopy.shown::remove)
+        new?.let(SavedCopy.shown::add)
+        events.onCopy(this, new?.page)
+    }
+
+    /** Opens a saved page: all it needs is on the phone. */
+    fun openCopy(saved: SavedPage) {
+        photo = null
+        url = saved.url
+        title = saved.title
+        startLoading(saved.url)
+        error = null
+        opening = saved.url
+        reading = saved
+        val folder = AppData.savedFolder(saved.id)
+        scope.launch {
+            val (found, html) = try {
+                withContext(Dispatchers.IO) { SavedCopy.load(saved, folder).let { it to if (saved.app) null else it.html() } }
+            } catch (_: IOException) {
+                if (reading === saved) fail(PageError(saved.url, "Сохранённая страница не открылась", "Её файлы повреждены. Откройте страницу с интернетом и сохраните ещё раз."))
+                return@launch
+            }
+            whenReady {
+                if (reading !== saved) return@whenReady
+                reading = null
+                // Opened in place of a site that didn't answer, its error could have come meanwhile.
+                startLoading(saved.url)
+                error = null
+                opening = saved.url
+                restoredUrl = saved.url
+                setCopy(found)
+                if (html == null) web.loadUrl(saved.url)
+                // Not by its address: a service worker of the site would answer with the live page.
+                else web.loadDataWithBaseURL(saved.url, html, "text/html", "utf-8", saved.url)
+            }
+        }
+    }
+
+    /** The saved page again, but from its site. */
+    fun openLive() {
+        val address = url
+        val same = copy?.page?.app == true && error == null
+        setCopy(null)
+        if (!same) return load(address)
+        // Loading the same address with `#…` would only move inside the page.
+        startLoading(address)
+        web.reload()
     }
 
     /** Scripts of extensions must be there before the page; right after the profile is opened they are still being read. */
@@ -322,6 +407,7 @@ class Page(context: Context, val tabId: String, val openerId: String?, desktop: 
         val failed = error
         showPanel()
         photo?.let { return searchPhoto(it) }
+        copy?.page?.let { if (!it.app && SavedPages.isSame(it.url, url)) return openCopy(it) }
         if (failed != null && web.url != failed.url) load(failed.url) else {
             startLoading(address)
             web.reload()
@@ -329,6 +415,7 @@ class Page(context: Context, val tabId: String, val openerId: String?, desktop: 
     }
 
     fun stop() {
+        reading = null
         photo = null
         web.stopLoading()
         finishLoading()
@@ -434,6 +521,9 @@ class Page(context: Context, val tabId: String, val openerId: String?, desktop: 
         Questions.drop(this)
         files.close()
         translation.close()
+        saver.close()
+        scope.cancel()
+        copy?.let(SavedCopy.shown::remove)
     }
 
     /** The page learns that it is on the whole screen a bit later than we do. */
@@ -498,6 +588,7 @@ class Page(context: Context, val tabId: String, val openerId: String?, desktop: 
         /** On the engine's thread. */
         override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
             if (request.isForMainFrame) pending = request.url.toString()
+            copy?.answer(request)?.let { return it }
             return Extensions.intercept(request, shownUrl, pending, extensions.tab)
         }
 
@@ -544,6 +635,7 @@ class Page(context: Context, val tabId: String, val openerId: String?, desktop: 
             if (!request.isForMainFrame || error?.kind == PageError.Kind.Certificate) return
             // A tab restored on a counter.
             Detours.past(request.url.toString())?.let { return load(it) }
+            if (why.errorCode != ERROR_UNSAFE_RESOURCE && events.onUnreachable(this@Page, request.url.toString())) return
             fail(PageError.network(request.url.toString(), why.errorCode, why.description?.toString().orEmpty()))
         }
 

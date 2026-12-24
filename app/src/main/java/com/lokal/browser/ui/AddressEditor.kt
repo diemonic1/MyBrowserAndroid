@@ -17,7 +17,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import com.lokal.browser.web.ServiceIcons
 import com.lokal.browser.web.Services
-import com.lokal.browser.web.SiteIcons
+import com.lokal.browser.web.BookmarkIcons
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -178,11 +178,11 @@ private fun SuggestionRow(s: Suggestion, onClick: () -> Unit) {
         LaunchedEffect(s) {
             if (s.kind == Suggestion.Kind.Service) ServiceIcons.request(s)
             // Only the saved one: the site has not been opened yet.
-            else if (s.kind == Suggestion.Kind.Bookmark) SiteIcons.request(s.url!!, fetch = false)
+            else if (s.kind == Suggestion.Kind.Bookmark) BookmarkIcons.request(s.url!!, fetch = false)
         }
         val picture = when (s.kind) {
             Suggestion.Kind.Service -> ServiceIcons.of(s)
-            Suggestion.Kind.Bookmark -> SiteIcons.of(s.url!!)
+            Suggestion.Kind.Bookmark -> BookmarkIcons.of(s.url!!)
             else -> null
         }
         Box(Modifier.size(22.dp), contentAlignment = Alignment.Center) {

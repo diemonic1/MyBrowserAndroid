@@ -1,6 +1,7 @@
 package com.lokal.browser
 
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
@@ -16,6 +17,7 @@ import com.lokal.browser.sync.SyncHub
 import com.lokal.browser.ui.App
 import com.lokal.browser.ui.Screen
 import com.lokal.browser.ui.Ui
+import com.lokal.browser.ui.VideoWindow
 import com.lokal.browser.ui.connectBrowser
 import com.lokal.browser.ui.openFromOutside
 import com.lokal.browser.web.Browser
@@ -23,6 +25,8 @@ import com.lokal.browser.web.SystemAsk
 import com.lokal.browser.web.isWebUrl
 
 class MainActivity : ComponentActivity() {
+    private val video by lazy { VideoWindow(this) }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Light icons in the system bars: the app is always dark.
@@ -31,6 +35,7 @@ class MainActivity : ComponentActivity() {
         Browser.attach(this)
         Extensions.context = this
         connectBrowser()
+        video.attach()
         // Not when the same activity comes back or is opened from the list of recent apps: that link was already opened.
         if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) open(intent)
         setContent { App() }
@@ -72,6 +77,16 @@ class MainActivity : ComponentActivity() {
         if (Build.VERSION.SDK_INT < 33 && Ui.isPrivate) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
     }
 
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        video.onLeave()
+    }
+
+    override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        video.onChanged(isInPictureInPictureMode)
+    }
+
     override fun onStop() {
         super.onStop()
         // The previous activity stops later than the new one starts: its word must not put out the new one's page.
@@ -86,6 +101,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
+        video.detach()
         // The app is closed, though its process may live on for a download.
         if (isFinishing && Browser.isIn(this)) ProfileManager.lock()
         Browser.detach(this)

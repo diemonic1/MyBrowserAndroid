@@ -4,7 +4,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /** An open tab. [id] stays while it is open, also after a restart; other devices see it with the address and the title (SYNC.md, 5.4). */
-data class TabState(val id: String, val url: String, val title: String, val desktop: Boolean = false)
+data class TabState(val id: String, val url: String, val title: String, val desktop: Boolean = false,
+    /** The saved page it shows, without the internet. */ val saved: String? = null)
 
 /** Open tabs of a profile, oldest first. [activeId] — the tab last looked at. */
 data class Tabs(val items: List<TabState> = emptyList(), val activeId: String? = null) {
@@ -28,8 +29,10 @@ data class Tabs(val items: List<TabState> = emptyList(), val activeId: String? =
 
     fun desktop(id: String, value: Boolean) = copy(items = items.map { if (it.id == id) it.copy(desktop = value) else it })
 
+    fun saved(id: String, page: String?) = copy(items = items.map { if (it.id == id) it.copy(saved = page) else it })
+
     fun toJson(): JSONObject = JSONObject()
-        .put("Items", JSONArray(items.map { JSONObject().put("Id", it.id).put("Url", it.url).put("Title", it.title).putOpt("Desktop", true.takeIf { _ -> it.desktop }) }))
+        .put("Items", JSONArray(items.map { JSONObject().put("Id", it.id).put("Url", it.url).put("Title", it.title).putOpt("Desktop", true.takeIf { _ -> it.desktop }).putOpt("Saved", it.saved) }))
         .putOpt("Active", activeId)
 
     companion object {
@@ -38,7 +41,7 @@ data class Tabs(val items: List<TabState> = emptyList(), val activeId: String? =
         fun fromJson(o: JSONObject): Tabs {
             val items = o.optJSONArray("Items").objects()
                 .filter { it.optString("Id").isNotEmpty() }
-                .map { TabState(it.getString("Id"), it.optString("Url"), it.optString("Title"), it.optBoolean("Desktop")) }
+                .map { TabState(it.getString("Id"), it.optString("Url"), it.optString("Title"), it.optBoolean("Desktop"), it.stringOrNull("Saved")) }
                 .distinctBy { it.id }
             return Tabs(items, o.stringOrNull("Active")?.takeIf { a -> items.any { it.id == a } })
         }

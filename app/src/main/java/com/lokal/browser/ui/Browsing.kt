@@ -1,6 +1,7 @@
 package com.lokal.browser.ui
 
 import com.lokal.browser.data.HomeButton
+import com.lokal.browser.data.SavedPage
 import com.lokal.browser.data.SiteAccess
 import com.lokal.browser.data.AppData
 import com.lokal.browser.ext.Extensions
@@ -27,6 +28,11 @@ fun openSaved(url: String) {
     if (!isWebUrl(url)) return toast("Такой адрес на телефоне не открывается")
     val page = Browser.current.takeIf { Screen.Page in Ui.nav.screens }
     if (page != null) page.load(url) else Browser.openTab(url)
+    Ui.open(Screen.Page)
+}
+
+fun openSavedPage(page: SavedPage) {
+    Browser.openSaved(page)
     Ui.open(Screen.Page)
 }
 

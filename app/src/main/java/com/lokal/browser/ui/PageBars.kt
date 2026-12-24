@@ -44,7 +44,9 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.lokal.browser.downloads.sizeText
 import com.lokal.browser.web.Page
+import com.lokal.browser.web.PageSaver
 import com.lokal.browser.web.PageTranslation.State
 
 /** "Find on the page": in place of the panel, over the keyboard. */
@@ -114,6 +116,43 @@ fun TranslationStrip(page: Page) {
             }
             StripButton(if (state == State.Failed) "Повторить" else "Показать оригинал") { if (translation.state == State.Failed) translation.start() else translation.showOriginal() }
             IconBtn(Lucide.X, translation::closeStrip, Modifier.label("Скрыть полоску"), tint = Lk.muted, size = 18.dp)
+        }
+    }
+}
+
+/** How the saving of the page goes. */
+@Composable
+fun SavingStrip(page: Page) {
+    val saver = page.saver
+    AnimatedVisibility(
+        saver.state != PageSaver.State.None,
+        enter = fadeIn(Motion.show()) + slideInVertically(Motion.show()) { it / 2 }, exit = fadeOut(Motion.hide()) + slideOutVertically(Motion.hide()) { it / 2 },
+    ) {
+        var state by remember { mutableStateOf(saver.state) }
+        if (saver.state != PageSaver.State.None) state = saver.state
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp).clip(RoundedCornerShape(14.dp)).background(Lk.card).blockTouches().padding(start = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Lucide.Save, null, Modifier.size(18.dp), tint = Lk.muted)
+            // The numbers run in place, only another state changes softly.
+            Crossfade(state::class, Modifier.weight(1f).padding(horizontal = 12.dp), Motion.show(), label = "saving") { kind ->
+                val now = state.takeIf { it::class == kind }
+                Text(
+                    when (now) {
+                        is PageSaver.State.Working -> if (now.files == 0) "Сохраняем страницу…" else "Сохраняем… ${sizeText(now.size)}"
+                        is PageSaver.State.Failed -> now.why
+                        else -> "Страница сохранена"
+                    },
+                    style = Lk.sansStyle(14.sp), maxLines = 2, overflow = TextOverflow.Ellipsis,
+                )
+            }
+            when (state) {
+                is PageSaver.State.Working -> StripButton("Отменить", saver::cancel)
+                is PageSaver.State.Failed -> StripButton("Повторить", saver::start)
+                else -> StripButton("Показать") { saver.cancel(); Ui.open(Screen.SetSaved) }
+            }
+            if (state !is PageSaver.State.Working) IconBtn(Lucide.X, saver::cancel, Modifier.label("Скрыть полоску"), tint = Lk.muted, size = 18.dp)
         }
     }
 }

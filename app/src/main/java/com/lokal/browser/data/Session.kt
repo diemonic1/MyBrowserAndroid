@@ -22,6 +22,7 @@ class Session internal constructor(
     private val bookmarksStore = bookmarksStore(files)
     private val homeStore = JsonStore(files, Home.FILE)
     private val answersStore = JsonStore(files, SiteAnswers.FILE)
+    private val savedStore = JsonStore(files, SavedPages.FILE)
     private val otherTabsStore = JsonStore(files, OtherTabs.FILE)
     private val downloadsStore = JsonStore(files, Download.FILE)
 
@@ -29,12 +30,12 @@ class Session internal constructor(
     internal var start: Start? = Start(
         Tabs.fromJson(tabsStore.read()), History.fromJson(historyStore.read()), Bookmarks.fromJson(bookmarksStore.read()),
         Home.fromJson(homeStore.read()), SiteAnswers.fromJson(answersStore.read()), Download.listFromJson(downloadsStore.read()),
-        OtherTabs.fromJson(otherTabsStore.read()),
+        OtherTabs.fromJson(otherTabsStore.read()), SavedPages.fromJson(savedStore.read()),
     )
 
     internal class Start(
         val tabs: Tabs, val history: List<HistoryEntry>, val bookmarks: Bookmarks, val home: List<HomeButton>,
-        val answers: SiteAnswers, val downloads: List<Download>, val otherTabs: OtherTabs,
+        val answers: SiteAnswers, val downloads: List<Download>, val otherTabs: OtherTabs, val saved: SavedPages,
     )
 
     internal val tabsSave = DelayedSave(tabsStore, 1_000, writer)
@@ -42,6 +43,7 @@ class Session internal constructor(
     internal val bookmarksSave = DelayedSave(bookmarksStore, 500, writer)
     internal val homeSave = DelayedSave(homeStore, 1_000, writer)
     internal val answersSave = DelayedSave(answersStore, 100, writer)
+    internal val savedSave = DelayedSave(savedStore, 100, writer)
     internal val downloadsSave = DelayedSave(downloadsStore, 100, writer)
 
     internal val otherTabsSave = DelayedSave(otherTabsStore, 300, writer)
@@ -63,7 +65,7 @@ class Session internal constructor(
     internal val tabStates = ConcurrentHashMap<String, ByteArray>()
 
     internal fun flush() {
-        for (write in listOf<() -> Unit>(tabsSave::flush, historySave::flush, bookmarksSave::flush, homeSave::flush, answersSave::flush, downloadsSave::flush, otherTabsSave::flush) + extensionSaves.values.map { it::flush } + listOf(files::flush)) {
+        for (write in listOf<() -> Unit>(tabsSave::flush, historySave::flush, bookmarksSave::flush, homeSave::flush, answersSave::flush, savedSave::flush, downloadsSave::flush, otherTabsSave::flush) + extensionSaves.values.map { it::flush } + listOf(files::flush)) {
             try {
                 write()
             } catch (e: IOException) {

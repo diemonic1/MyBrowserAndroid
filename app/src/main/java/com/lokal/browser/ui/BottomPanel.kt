@@ -133,6 +133,9 @@ private fun openMainMenu() {
                 add(MenuAction(Lucide.TextSearch, "Найти на странице") { page.find("") })
             }
             add(MenuAction(if (page.desktop) Lucide.Smartphone else Lucide.Monitor, if (page.desktop) "Мобильная версия" else "Версия для ПК") { Browser.switchDesktop() })
+            // A page of an error isn't worth keeping, a saved one is already kept.
+            if (page.isCopy) add(MenuAction(Lucide.Globe, "Открыть из интернета") { page.openLive() })
+            else if (page.error == null) add(MenuAction(Lucide.Save, "Сохранить страницу") { page.saver.start() })
             val saved = AppData.bookmarks.find(page.url)
             add(
                 if (saved == null) MenuAction(Lucide.BookmarkPlus, "Добавить в закладки") { Ui.bookmark = Bookmark(Bookmark.newId(), page.title.ifBlank { shortAddress(page.url) }, page.url) }

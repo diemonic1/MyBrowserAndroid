@@ -14,6 +14,7 @@ import com.lokal.browser.ext.Extensions
 import com.lokal.browser.profiles.ProfileSealing
 import com.lokal.browser.ui.Avatars
 import com.lokal.browser.web.Browser
+import com.lokal.browser.web.BookmarkIcons
 import com.lokal.browser.web.SiteIcons
 import java.util.concurrent.CancellationException
 import java.util.concurrent.ExecutionException
@@ -127,7 +128,7 @@ class AppSyncHost(
     }
 
     override fun filesChanged(profile: ProfileInfo, paths: List<String>) {
-        main.post { if (session(profile.id) != null) SiteIcons.changed(paths.toSet()) }
+        main.post { if (session(profile.id) != null) paths.toSet().let { SiteIcons.changed(it); BookmarkIcons.changed(it) } }
     }
 
     override fun flush() = AppData.save()

@@ -19,6 +19,7 @@ import com.lokal.browser.data.Session
 import com.lokal.browser.errors.ErrorReports
 import com.lokal.browser.profiles.WebProfiles
 import com.lokal.browser.sync.SyncHub
+import com.lokal.browser.web.SavedCopy
 import com.lokal.browser.web.Browser
 import com.lokal.browser.web.IconFetch
 import com.lokal.browser.web.PageFiles
@@ -562,7 +563,7 @@ object Extensions {
     /** What sites load in their service workers belongs to no tab. */
     private val workers = object : android.webkit.ServiceWorkerClient() {
         override fun shouldInterceptRequest(request: WebResourceRequest): WebResourceResponse? =
-            if (ExtFiles.isOurs(request.url)) ExtFiles.refused() else intercept(request, "", null, -1)
+            if (ExtFiles.isOurs(request.url)) ExtFiles.refused() else SavedCopy.shown.firstNotNullOfOrNull { it.answer(request) } ?: intercept(request, "", null, -1)
     }
 
     // ───────────────────────────── time ─────────────────────────────

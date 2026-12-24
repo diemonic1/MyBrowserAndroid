@@ -40,6 +40,7 @@ import com.lokal.browser.BrowserApp
 import com.lokal.browser.data.AppData
 import com.lokal.browser.data.SearchEngine
 import com.lokal.browser.data.SiteAccess
+import com.lokal.browser.downloads.sizeText
 import com.lokal.browser.errors.ErrorConsentText
 import com.lokal.browser.ext.Extensions
 import com.lokal.browser.sync.SyncHub
@@ -57,6 +58,7 @@ fun SettingsScreen() = SettingsPage("Настройки") {
     Section(Lucide.House, "Главный экран", "Столбиков: ${settings.homeColumns}, фон — ${if (settings.homeBackground == null) "стандартный" else "свой"}", Screen.SetHome)
     Section(Lucide.Puzzle, "Расширения", Extensions.installed.size.let { if (it == 0) "Не установлены" else "Установлено: $it" }, Screen.Extensions)
     Section(Lucide.ShieldCheck, "Сайты и разрешения", AppData.siteAnswers.items.size.let { if (it == 0) "Камера, микрофон, местоположение" else "Сайтов с ответами: $it" }, Screen.SetSites)
+    Section(Lucide.Save, "Сохранённые страницы", AppData.saved.run { if (items.isEmpty()) "Открываются без интернета" else "Страниц: ${items.size}, занимают ${sizeText(size)}" }, Screen.SetSaved)
     Section(Lucide.Eraser, "Данные и очистка", "История, данные сайтов и кеш", Screen.SetData)
     Section(Lucide.Globe, "Браузер по умолчанию", if (ours) "MyBrowser" else "Другой браузер", Screen.SetDefault)
     Section(Lucide.Bug, "Отчёты об ошибках", if (settings.errorReports == true) "Отправляются" else "Не отправляются", Screen.SetReports)

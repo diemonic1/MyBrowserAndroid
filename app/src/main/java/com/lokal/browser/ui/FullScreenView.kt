@@ -40,7 +40,7 @@ fun FullScreenView() {
     key(shown) {
         Box(Modifier.fillMaxSize().zIndex(4f).appear().background(Color.Black).blockTouches()) {
             AndroidView(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().asVideoWindow(page),
                 factory = { context ->
                     FrameLayout(context).apply {
                         keepScreenOn = true

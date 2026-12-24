@@ -54,7 +54,7 @@ import com.lokal.browser.data.AppData
 import com.lokal.browser.data.Bookmark
 import com.lokal.browser.data.Bookmarks
 import com.lokal.browser.data.moved
-import com.lokal.browser.web.SiteIcons
+import com.lokal.browser.web.BookmarkIcons
 import com.lokal.browser.web.shortAddress
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -211,9 +211,9 @@ private fun FolderList(all: Bookmarks, folder: String, list: LazyListState, onFo
 
 @Composable
 private fun BookmarkRow(b: Bookmark, subtitle: String, modifier: Modifier) {
-    LaunchedEffect(b.url) { b.url?.let { SiteIcons.request(it, fetch = true) } }
+    LaunchedEffect(b.url) { b.url?.let { BookmarkIcons.request(it, fetch = true) } }
     Row(modifier.fillMaxWidth().height(RowHeight.forText()).padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (b.isFolder) Icon(Lucide.Folder, null, Modifier.size(28.dp).padding(2.dp), tint = Lk.accent) else SiteIcon(b.url!!, b.title, 28.dp)
+        if (b.isFolder) Icon(Lucide.Folder, null, Modifier.size(28.dp).padding(2.dp), tint = Lk.accent) else SiteIcon(b.url!!, b.title, 28.dp, BookmarkIcons.of(b.url))
         Column(Modifier.weight(1f).padding(horizontal = 14.dp), Arrangement.Center) {
             Text(nameOf(b), style = Lk.sansStyle(15.sp, FontWeight.Medium), maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(subtitle, style = Lk.sansStyle(13.sp, color = Lk.muted), maxLines = 1, overflow = TextOverflow.Ellipsis)

@@ -49,7 +49,6 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -109,8 +108,9 @@ fun PageScreen(page: Page, visible: Boolean, drawn: Boolean) {
     }
 
     Box(
-        Modifier.fillMaxSize().background(Lk.bg)
-            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)).clipToBounds(),
+        // In the small window there is only the video.
+        Modifier.fillMaxSize().background(if (Browser.small) Color.Black else Lk.bg)
+            .then(if (Browser.small) Modifier else Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))).clipToBounds(),
     ) {
         val away = if (page.panelShown && !keyboard && page.finding == null) 0f else 1f
         // Leaving, the panel goes a bit later than the page grows: the engine draws the new part with a delay, and it would be seen empty.
@@ -118,12 +118,11 @@ fun PageScreen(page: Page, visible: Boolean, drawn: Boolean) {
         val room = animateFloatAsState(away, Motion.move(), label = "room")
         Box(Modifier.fillMaxSize()) {
             AndroidView(
-                modifier = Modifier.fillMaxSize().graphicsLayer { translationX = arrive.value * size.width / 3 }.layout { it, all ->
+                modifier = Modifier.fillMaxSize().graphicsLayer { translationX = arrive.value * size.width / 3 }.asVideoWindow(page) { all ->
                     page.fullHeight = all.maxHeight
                     // Read here and not above: only the layout is done again while the panel moves.
                     val height = (all.maxHeight - (1f - room.value) * panelHeight).roundToInt().coerceAtLeast(0)
-                    val web = it.measure(all.copy(minHeight = height, maxHeight = height))
-                    layout(web.width, all.maxHeight) { web.place(0, 0) }
+                    all.copy(minHeight = height, maxHeight = height)
                 },
                 factory = { FrameLayout(it) },
                 update = { frame ->
@@ -139,12 +138,13 @@ fun PageScreen(page: Page, visible: Boolean, drawn: Boolean) {
                 onRelease = { it.removeAllViews() },
             )
         }
-        if (!drawn) return@Box
+        if (!drawn || Browser.small) return@Box
         page.error?.let { ErrorPage(page, it, with(density) { panelHeight.toDp() }) }
         PullIcon(page)
 
         ProgressLine(page) { -(1f - hidden.value) * panelHeight }
         Column(Modifier.align(Alignment.BottomCenter).graphicsLayer { translationY = hidden.value * size.height }) {
+            SavingStrip(page)
             TranslationStrip(page)
             BottomPanel(
                 address = page.address.takeIf { it.isNotEmpty() && it != "about:blank" }?.let(::shortAddress),

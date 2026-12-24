@@ -65,6 +65,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
@@ -396,9 +397,8 @@ internal fun Capsule(name: String, url: String?, modifier: Modifier, look: IconC
 
 /** A site's icon; until there is one — the first letter of its name. */
 @Composable
-fun SiteIcon(url: String, name: String, size: Dp) {
+fun SiteIcon(url: String, name: String, size: Dp, icon: ImageBitmap? = SiteIcons.of(url)) {
     val shape = RoundedCornerShape(size * 0.24f)
-    val icon = SiteIcons.of(url)
     if (icon != null) {
         Image(icon, null, Modifier.size(size).appear(0.9f).clip(shape), contentScale = ContentScale.Fit, filterQuality = FilterQuality.High)
     } else {

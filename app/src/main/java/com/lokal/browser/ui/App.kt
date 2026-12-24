@@ -88,6 +88,7 @@ private fun Shell() {
                 Screen.SetSearch -> SearchSettings()
                 Screen.SetHome -> HomeSettings()
                 Screen.SetSites -> SitesSettings()
+                Screen.SetSaved -> SavedPagesSettings()
                 Screen.SetData -> DataSettings()
                 Screen.SetDefault -> DefaultBrowserSettings()
                 Screen.SetReports -> ReportsSettings()

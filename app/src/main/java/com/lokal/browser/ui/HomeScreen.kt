@@ -94,6 +94,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import com.lokal.browser.web.WeatherNow
+import com.lokal.browser.web.weatherPage
+import androidx.compose.ui.geometry.Rect
 
 private val Haze = Color(0xFF9C9A9F)
 private const val HAZE = 0.15f
@@ -156,6 +158,9 @@ private class HomeState(private val scope: CoroutineScope, start: HomeGrid) {
         private set
     private var moving: Job? = null
     private val furthest get() = grid.last - grid.closed
+
+    /** Where the weather is on the screen: the layer with the buttons lies above it and gets its taps. */
+    var weather: Rect? = null
 
     /** 0 — usual, 1 — all buttons are seen. */
     val openness: Float get() = if (grid.canOpen) (shift / (grid.open - grid.closed)).coerceIn(0f, 1f) else 0f
@@ -267,12 +272,13 @@ private fun Clock(state: HomeState, size: Dp, top: Dp, status: Float) {
     // Goes a little after the finger: the screen answers to the way up.
     BoxWithConstraints(Modifier.fillMaxSize().graphicsLayer { translationY = -state.pull * 0.25f }) {
         val from = with(density) { top.toPx() }
-        val to = from + with(density) { (size * if (weather == null) 1.4f else 1.8f).toPx() }
+        val to = from + with(density) { (size * if (weather == null) 1.4f else 1.5f + 0.3f * AppData.settings.weatherSize / 100).toPx() }
         val dark = remember(picture, constraints, from, to) {
             val haze = HAZE * (1 - (from + to) / 2 / (status + with(density) { HAZE_HEIGHT.toPx() })).coerceIn(0f, 1f)
             ClockFace.isDark(picture.lightAt(constraints.maxWidth, constraints.maxHeight, from, to), Blur.light(intArrayOf(Haze.toArgb()), 1), haze)
         }
-        HomeClock(dark, size, top, weather) { (1f - state.openness * 2.5f).coerceAtLeast(0f) }
+        if (weather == null) state.weather = null
+        HomeClock(dark, size, top, weather, { state.weather = it }) { (1f - state.openness * 2.5f).coerceAtLeast(0f) }
     }
 }
 
@@ -307,7 +313,15 @@ private fun Buttons(state: HomeState, buttons: List<HomeButton>, tile: Dp, capsu
 
     Box(
         Modifier.fillMaxSize()
-            .pointerInput(Unit) { detectTapGestures(onLongPress = { hold.value() }) }
+            .pointerInput(Unit) { 
+                detectTapGestures(
+                    onLongPress = { hold.value() },
+                    onTap = { at ->
+                        // Half a finger around it counts too.
+                        if (state.openness < 0.1f && state.weather?.inflate(12.dp.toPx())?.contains(at) == true) AppData.settings.run { openInNewTab(weatherPage(weatherSite, weatherSiteUrl, weatherCity)) }
+                    },
+                )
+            }
             .pulls(state)
             // The rows go up into the haze.
             .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }

@@ -4,6 +4,9 @@ import org.json.JSONObject
 
 enum class SearchEngine { Google, Yandex }
 
+/** What a tap on the weather opens; Other — the user's own address. */
+enum class WeatherSite { Yandex, Gismeteo, Other }
+
 /** A city whose weather is shown; [region] tells it from others of the same name. */
 data class City(val name: String, val region: String, val latitude: Double, val longitude: Double) {
     fun toJson(): JSONObject = JSONObject().put("Name", name).put("Region", region).put("Latitude", latitude).put("Longitude", longitude)
@@ -38,16 +41,23 @@ data class Settings(
     val weatherCity: City? = null,
     val weatherFahrenheit: Boolean = false,
     val weatherColored: Boolean = true,
+    /** Its size on the main screen, percent. */
+    val weatherSize: Int = 100,
+    val weatherSite: WeatherSite = WeatherSite.Yandex,
+    /** As typed, for [WeatherSite.Other]. */
+    val weatherSiteUrl: String = "",
 ) {
     fun toJson(): JSONObject = JSONObject()
         .put("SearchEngine", searchEngine.name).put("ImageSearchEngine", imageSearchEngine.name).put("SuggestBookmarks", suggestBookmarks).putOpt("ErrorReports", errorReports)
         .put("HomeColumns", homeColumns).putOpt("HomeBackground", homeBackground)
         .put("DefaultBrowserOffered", defaultBrowserOffered)
-        .put("WeatherOn", weatherOn).putOpt("WeatherCity", weatherCity?.toJson()).put("WeatherFahrenheit", weatherFahrenheit).put("WeatherColored", weatherColored)
+        .put("WeatherOn", weatherOn).putOpt("WeatherCity", weatherCity?.toJson()).put("WeatherFahrenheit", weatherFahrenheit).put("WeatherColored", weatherColored).put("WeatherSize", weatherSize)
+        .put("WeatherSite", weatherSite.name).put("WeatherSiteUrl", weatherSiteUrl)
 
     companion object {
         const val FILE = "settings.json"
         val COLUMNS = 2..4
+        val WEATHER_SIZES = 50..150
         /** Written only when there is a value, so their absence is a value too. */
         val OPTIONAL = setOf("ErrorReports", "HomeBackground", "WeatherCity")
 
@@ -65,6 +75,9 @@ data class Settings(
                 o.optJSONObject("WeatherCity")?.let(City::fromJson),
                 o.optBoolean("WeatherFahrenheit"),
                 o.optBoolean("WeatherColored", d.weatherColored),
+                o.optInt("WeatherSize", d.weatherSize).coerceIn(WEATHER_SIZES),
+                WeatherSite.entries.firstOrNull { it.name == o.stringOrNull("WeatherSite") } ?: d.weatherSite,
+                o.optString("WeatherSiteUrl"),
             )
         }
 

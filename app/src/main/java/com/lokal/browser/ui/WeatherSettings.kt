@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -25,6 +27,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -34,8 +37,12 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.lokal.browser.data.AppData
 import com.lokal.browser.data.City
+import com.lokal.browser.data.Settings
+import com.lokal.browser.data.WeatherSite
 import com.lokal.browser.web.OpenMeteo
 import com.lokal.browser.web.WeatherNow
+import com.lokal.browser.web.isWebUrl
+import com.lokal.browser.web.siteAddress
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -43,6 +50,7 @@ import java.io.IOException
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import kotlin.math.roundToInt
 
 /** The weather of [city] is asked while this is on the screen; [again] — another value asks at once. */
 @Composable
@@ -64,7 +72,9 @@ fun WeatherSettings() = SettingsPage("Погода") {
 
     SectionLabel("Город", Modifier.padding(top = 12.dp))
     CitySearch { chosen -> AppData.change { it.copy(weatherCity = chosen) } }
-    if (city == null) Hint("Введите название и выберите свой город из списка") else CityWeather(city)
+    // Written down only when the finger lets go.
+    var size by remember(settings.weatherSize) { mutableIntStateOf(settings.weatherSize) }
+    if (city == null) Hint("Введите название и выберите свой город из списка") else CityWeather(city, size)
 
     SectionLabel("Температура", Modifier.padding(top = 12.dp))
     ChoiceRow("Градусы Цельсия, °C", !settings.weatherFahrenheit) { AppData.change { it.copy(weatherFahrenheit = false) } }
@@ -72,6 +82,27 @@ fun WeatherSettings() = SettingsPage("Погода") {
     SectionLabel("Значок", Modifier.padding(top = 12.dp))
     ChoiceRow("Цветной", settings.weatherColored) { AppData.change { it.copy(weatherColored = true) } }
     ChoiceRow("Одноцветный", !settings.weatherColored) { AppData.change { it.copy(weatherColored = false) } }
+
+    SectionLabel("Размер на главном экране: $size %", Modifier.padding(top = 12.dp))
+    Slider(
+        size.toFloat(), { size = (it / 5).roundToInt() * 5 }, Modifier.padding(horizontal = 16.dp).label("Размер погоды"),
+        valueRange = Settings.WEATHER_SIZES.first.toFloat()..Settings.WEATHER_SIZES.last.toFloat(),
+        onValueChangeFinished = { AppData.change { it.copy(weatherSize = size) } },
+        colors = SliderDefaults.colors(thumbColor = Lk.accent, activeTrackColor = Lk.accent, inactiveTrackColor = Lk.border2),
+    )
+
+    SectionLabel("По нажатию на погоду открывать", Modifier.padding(top = 12.dp))
+    for ((site, name) in listOf(WeatherSite.Yandex to "Яндекс Погода", WeatherSite.Gismeteo to "Gismeteo, Санкт-Петербург", WeatherSite.Other to "Другой сайт"))
+        ChoiceRow(name, settings.weatherSite == site) { AppData.change { it.copy(weatherSite = site) } }
+    if (settings.weatherSite == WeatherSite.Other) {
+        var typed by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue(settings.weatherSiteUrl)) }
+        val focus = LocalFocusManager.current
+        LkTextField(
+            typed, { new -> typed = new; if (new.text != settings.weatherSiteUrl) AppData.change { it.copy(weatherSiteUrl = new.text) } },
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), "Адрес сайта", KeyboardType.Uri,
+        ) { focus.clearFocus() }
+        if (siteAddress(typed.text)?.let(::isWebUrl) != true) Hint("Пока адреса нет, открывается Яндекс Погода")
+    }
 
     SectionLabel("Источник", Modifier.padding(top = 12.dp))
     SourceLink("Данные о погоде: Open-Meteo.com", OpenMeteo.SITE)
@@ -124,7 +155,7 @@ private val TIME = DateTimeFormatter.ofPattern("HH:mm")
 
 /** The chosen city and what the weather is there: is it the right one. */
 @Composable
-private fun CityWeather(city: City) {
+private fun CityWeather(city: City, size: Int) {
     var again by remember { mutableIntStateOf(0) }
     KeepWeather(city, again)
     val settings = AppData.settings
@@ -135,8 +166,8 @@ private fun CityWeather(city: City) {
         when {
             weather != null -> {
                 Row(Modifier.padding(top = 10.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-                    Text(weather.degrees(settings.weatherFahrenheit), style = Lk.sansStyle(28.sp, color = Lk.white))
-                    WeatherIcon(weather.sky, weather.isDay, settings.weatherColored, Lk.white, 38.dp)
+                    Text(weather.degrees(settings.weatherFahrenheit), style = Lk.sansStyle(28.sp * (size / 100f), color = Lk.white))
+                    WeatherIcon(weather.sky, weather.isDay, settings.weatherColored, Lk.white, 38.dp * (size / 100f))
                 }
                 Text(weather.text, style = Lk.sansStyle(15.sp), modifier = Modifier.padding(top = 6.dp))
                 Text("Получено в " + TIME.format(Instant.ofEpochMilli(weather.at).atZone(ZoneId.systemDefault())), style = Lk.sansStyle(13.sp, color = Lk.muted))

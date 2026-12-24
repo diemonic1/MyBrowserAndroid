@@ -70,11 +70,12 @@ class ModelsTest {
     }
 
     @Test fun settings() {
-        val s = Settings(SearchEngine.Yandex, SearchEngine.Google, false, false, 3, "background-1.webp", weatherOn = true, weatherCity = City("Казань", "Россия", 55.79, 49.12), weatherFahrenheit = true, weatherColored = false)
+        val s = Settings(SearchEngine.Yandex, SearchEngine.Google, false, false, 3, "background-1.webp", weatherOn = true, weatherCity = City("Казань", "Россия", 55.79, 49.12), weatherFahrenheit = true, weatherColored = false, weatherSize = 85, weatherSite = WeatherSite.Other, weatherSiteUrl = "a.ru")
         assertEquals(s, Settings.fromJson(again(s.toJson())))
         assertEquals(Settings(), Settings.fromJson(JSONObject("""{"SearchEngine":"Bing"}""")))
         assertNull(Settings.fromJson(JSONObject()).errorReports)
         assertEquals(false, Settings().weatherOn)
+        assertEquals(150, Settings.fromJson(JSONObject("""{"WeatherSize":900}""")).weatherSize)
         assertNull(Settings.fromJson(JSONObject("""{"WeatherCity":{"Name":"x","Latitude":99}}""")).weatherCity)
     }
 

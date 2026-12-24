@@ -1,6 +1,7 @@
 package com.lokal.browser.web
 
 import com.lokal.browser.data.City
+import com.lokal.browser.data.WeatherSite
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -44,6 +45,15 @@ class OpenMeteoTest {
         assertEquals(listOf("Россия, Татарстан", "Россия"), list.map { it.region })
         assertEquals(emptyList<City>(), OpenMeteo.parseCities("""{"generationtime_ms":0.08}"""))
         assertTrue(OpenMeteo.weatherUrl(list[0]).contains("latitude=55.79&longitude=49.12&"))
+    }
+
+    @Test fun whatATapOpens() {
+        val city = City("Казань", "Россия", 55.78874, 49.12214)
+        assertEquals("https://yandex.ru/pogoda/?lat=55.79&lon=49.12", weatherPage(WeatherSite.Yandex, "a.ru", city))
+        assertEquals("https://www.gismeteo.ru/weather-sankt-peterburg-4079/", weatherPage(WeatherSite.Gismeteo, "", city))
+        assertTrue(weatherPage(WeatherSite.Other, "https://rp5.ru/x?a=1", city) == "https://rp5.ru/x?a=1")
+        assertTrue(weatherPage(WeatherSite.Other, " rp5.ru ", city).startsWith("https://rp5.ru"))
+        for (bad in listOf("", "погода", "javascript:alert(1)", "file:///a")) assertEquals("https://yandex.ru/pogoda/", weatherPage(WeatherSite.Other, bad, null))
     }
 
     @Test fun rhythm() {

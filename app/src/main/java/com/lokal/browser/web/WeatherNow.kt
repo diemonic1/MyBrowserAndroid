@@ -6,11 +6,13 @@ import androidx.compose.runtime.setValue
 import com.lokal.browser.data.AppData
 import com.lokal.browser.data.City
 import com.lokal.browser.data.JsonStore
+import com.lokal.browser.data.WeatherSite
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.io.IOException
+import java.util.Locale
 
 /** The weather in the chosen city (docs/agents/WEATHER.md): asked only while somebody looks at it. Main thread. */
 object WeatherNow {
@@ -53,6 +55,19 @@ object WeatherNow {
                 delay(WeatherRhythm.RETRY)
             }
         }
+    }
+}
+
+/** The page with the forecast that a tap on the weather opens. Pure. */
+fun weatherPage(site: WeatherSite, own: String, city: City?): String {
+    val typed = if (site == WeatherSite.Other) siteAddress(own)?.takeIf(::isWebUrl) else null
+    return when {
+        typed != null -> typed
+        // The user's own link; the site has no way to open a city by its coordinates.
+        site == WeatherSite.Gismeteo -> "https://www.gismeteo.ru/weather-sankt-peterburg-4079/"
+        // Also when nothing sensible is typed.
+        city == null -> "https://yandex.ru/pogoda/"
+        else -> String.format(Locale.ROOT, "https://yandex.ru/pogoda/?lat=%.2f&lon=%.2f", city.latitude, city.longitude)
     }
 }
 

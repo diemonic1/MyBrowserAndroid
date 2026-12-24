@@ -58,7 +58,8 @@ object BrowserIdentity {
 
     /**
      * WebView 159 no longer has REQUESTED_WITH_HEADER_ALLOW_LIST and sends the package name with every request.
-     * An empty header set on the profile replaces it (checked on the phone); older versions have the allow list.
+     * A header set on the profile replaces it (checked on the phone); older versions have the allow list.
+     * Not an empty one: the protection of id.sber.ru blocks the browser for it.
      */
     @Suppress("DEPRECATION")
     private fun hidePackageName(web: WebView) {
@@ -66,7 +67,7 @@ object BrowserIdentity {
             WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)
         ) {
             val profile = WebViewCompat.getProfile(web)
-            if (!profile.hasCustomHeader(REQUESTED_WITH)) profile.addCustomHeader(CustomHeader(REQUESTED_WITH, "", setOf("*")))
+            if (!profile.hasCustomHeader(REQUESTED_WITH)) profile.addCustomHeader(CustomHeader(REQUESTED_WITH, BRAND, setOf("*")))
         } else if (WebViewFeature.isFeatureSupported(WebViewFeature.REQUESTED_WITH_HEADER_ALLOW_LIST)) {
             WebSettingsCompat.setRequestedWithHeaderOriginAllowList(web.settings, emptySet())
         }

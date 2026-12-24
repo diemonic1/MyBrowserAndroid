@@ -7,8 +7,8 @@ Samsung SM-S9210, Android 17 (API 37), WebView 159.0.8154.107, `androidx.webkit`
 ## Как браузер представляется (`web/BrowserIdentity.kt`)
 - Строка `User-Agent` и марки Client Hints меняются, `navigator.userAgentData` тоже.
 - `REQUESTED_WITH_HEADER_ALLOW_LIST` в WebView 159 **не поддерживается**, и имя пакета уходит с каждым запросом. Обход:
-  `Profile.addCustomHeader(CustomHeader("X-Requested-With", "", setOf("*")))` — заголовок уходит пустым у страниц, фреймов,
-  fetch и service worker. Заголовок свой у каждого профиля: ставить каждому до первой загрузки.
+  `Profile.addCustomHeader(CustomHeader("X-Requested-With", "MyBrowser", setOf("*")))` — заголовок уходит с нашим именем у страниц, фреймов,
+  fetch и service worker. **Пустым его слать нельзя:** защита `id.sber.ru` отвечает заглушкой «не установлены сертификаты» (в коде `waf`, `user_blocked`), сертификаты ни при чём. Заголовок свой у каждого профиля: ставить каждому до первой загрузки.
 - **Не лечится:** запросы, которые делает сам service worker, идут со стандартной строкой WebView (`wv`, модель телефона).
   `CustomHeader("User-Agent", …)` принимается, но на них не действует.
 

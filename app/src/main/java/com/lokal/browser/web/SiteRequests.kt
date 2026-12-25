@@ -9,8 +9,8 @@ import com.lokal.browser.data.AppData
 import com.lokal.browser.data.SiteAccess
 
 /**
- * Camera, microphone and location for sites: first our question (once for a site, the answer is kept), then Android's
- * own permission for the whole browser. A frame of another site is asked about every time and never remembered.
+ * Camera, microphone, location and protected video (DRM) for sites: first our question (once for a site, the answer is kept), then Android's
+ * own permission for the whole browser (protected video has none). A frame of another site is asked about every time and never remembered.
  */
 object SiteRequests {
     var onBlockedByAndroid: (SiteAccess) -> Unit = {}
@@ -22,7 +22,8 @@ object SiteRequests {
             when (it) {
                 PermissionRequest.RESOURCE_VIDEO_CAPTURE -> SiteAccess.Camera
                 PermissionRequest.RESOURCE_AUDIO_CAPTURE -> SiteAccess.Microphone
-                else -> null // protected video, MIDI
+                PermissionRequest.RESOURCE_PROTECTED_MEDIA_ID -> SiteAccess.ProtectedVideo
+                else -> null // MIDI
             }
         }.filterValues { it != null }
         if (wanted.isEmpty()) return request.deny()
@@ -54,6 +55,7 @@ object SiteRequests {
         val names = when (first) {
             SiteAccess.Camera -> arrayOf(Manifest.permission.CAMERA)
             SiteAccess.Microphone -> arrayOf(Manifest.permission.RECORD_AUDIO)
+            SiteAccess.ProtectedVideo -> return askAndroid(wanted.drop(1), done) // Android has no permission for it
             SiteAccess.Location -> arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
         }
         SystemAsk.permission(*names) { given ->

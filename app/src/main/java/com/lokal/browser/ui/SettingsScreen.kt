@@ -161,7 +161,7 @@ fun AboutSettings() = SettingsPage("О программе") { Hint("MyBrowser ${
 @Composable
 private fun SiteAnswersList() {
     val sites = AppData.siteAnswers.items
-    if (sites.isEmpty()) Hint("Здесь появятся сайты, которые просили камеру, микрофон или местоположение")
+    if (sites.isEmpty()) Hint("Здесь появятся сайты, которые просили камеру, микрофон, местоположение или защищённое видео")
     Column(Modifier.animateContentSize(Motion.move())) {
         for ((site, answers) in sites) key(site) {
             Row(Modifier.fillMaxWidth().appear(1f).padding(start = 16.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -172,6 +172,7 @@ private fun SiteAnswersList() {
                             SiteAccess.Camera -> "камера"
                             SiteAccess.Microphone -> "микрофон"
                             SiteAccess.Location -> "местоположение"
+                            SiteAccess.ProtectedVideo -> "защищённое видео"
                         }
                     }
                     val text = listOf("Можно: " to names(true), "Нельзя: " to names(false)).filter { it.second.isNotEmpty() }.joinToString(". ") { it.first + it.second }

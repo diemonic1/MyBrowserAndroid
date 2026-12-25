@@ -4,7 +4,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /** What a site may ask for; the names are kept in the file. */
-enum class SiteAccess { Camera, Microphone, Location }
+enum class SiteAccess { Camera, Microphone, Location, ProtectedVideo }
 
 /** The user's answers to sites, `https://site` → what is allowed (true) and refused (false). Only this phone's. */
 data class SiteAnswers(val items: Map<String, Map<SiteAccess, Boolean>> = emptyMap()) {

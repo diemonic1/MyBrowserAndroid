@@ -57,7 +57,7 @@ fun PageQuestions() {
                 PillButton("Покинуть", filled = true) { answer(Answer()) }
             }
             is Kind.Login -> LoginQuestion(kind, ::answer)
-            is Kind.Access -> Ask(accessTitle(kind), if (kind.inside != null) "Он открыт внутри страницы ${kind.inside}." else "Ответ запомнится для этого сайта, изменить его можно в настройках.", ::answer) {
+            is Kind.Access -> Ask(accessTitle(kind), accessText(kind), ::answer) {
                 PillButton("Запретить") { answer(Answer(other = true)) }
                 PillButton("Разрешить", filled = true) { answer(Answer()) }
             }
@@ -71,10 +71,18 @@ fun PageQuestions() {
 
 private fun accessTitle(q: Kind.Access): String = "Разрешить ${q.site} " + when {
     SiteAccess.Location in q.wanted -> "узнать, где вы находитесь?"
-    q.wanted.size > 1 -> "камеру и микрофон?"
-    SiteAccess.Camera in q.wanted -> "камеру?"
-    else -> "микрофон?"
+    q.wanted == setOf(SiteAccess.ProtectedVideo) -> "показывать защищённое видео?"
+    else -> listOfNotNull(
+        "камеру".takeIf { SiteAccess.Camera in q.wanted },
+        "микрофон".takeIf { SiteAccess.Microphone in q.wanted },
+        "защищённое видео".takeIf { SiteAccess.ProtectedVideo in q.wanted },
+    ).joinToString(" и ") + "?"
 }
+
+private fun accessText(q: Kind.Access): String = listOfNotNull(
+    "Для этого сайт сможет узнать идентификатор телефона.".takeIf { SiteAccess.ProtectedVideo in q.wanted },
+    if (q.inside != null) "Он открыт внутри страницы ${q.inside}." else "Ответ запомнится для этого сайта, изменить его можно в настройках.",
+).joinToString(" ")
 
 @Composable
 private fun Ask(title: String, text: String, answer: (Answer?) -> Unit, buttons: @Composable () -> Unit) = ConfirmDialog(title, { answer(null) }) {

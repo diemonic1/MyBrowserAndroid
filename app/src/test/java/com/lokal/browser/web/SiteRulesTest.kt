@@ -33,6 +33,10 @@ class SiteRulesTest {
         assertEquals(false, answers.with("https://a.ru", setOf(SiteAccess.Microphone), false).answer("https://a.ru", both))
         assertEquals(answers, SiteAnswers.fromJson(answers.toJson()))
         assertEquals(SiteAnswers(), answers.without("https://a.ru"))
+        val video = setOf(SiteAccess.ProtectedVideo)
+        assertNull(answers.answer("https://a.ru", video))
+        val withVideo = answers.with("https://a.ru", video, true)
+        assertEquals(true, SiteAnswers.fromJson(withVideo.toJson()).answer("https://a.ru", video))
     }
 
     @Test fun sites() {

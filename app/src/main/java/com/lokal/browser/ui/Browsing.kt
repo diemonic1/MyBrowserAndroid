@@ -82,12 +82,13 @@ fun connectBrowser() {
     Extensions.onCloseTab = ::closeTab
     FileChooser.onChoose = ::openFileSourceMenu
     SiteRequests.onLocationOff = { toast("На телефоне выключена геолокация") }
-    SiteRequests.onBlockedByAndroid = {
+    SiteRequests.onBlockedByAndroid = onBlocked@{
         toast(
             when (it) {
                 SiteAccess.Camera -> "Камера для MyBrowser запрещена в настройках телефона"
                 SiteAccess.Microphone -> "Микрофон для MyBrowser запрещён в настройках телефона"
                 SiteAccess.Location -> "Местоположение для MyBrowser запрещено в настройках телефона"
+                SiteAccess.ProtectedVideo -> return@onBlocked // Android never asks about it
             },
         )
     }

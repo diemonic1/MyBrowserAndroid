@@ -97,7 +97,7 @@ import com.lokal.browser.data.TabState
 import com.lokal.browser.data.matching
 import com.lokal.browser.sync.SharedTab
 import com.lokal.browser.web.Browser
-import com.lokal.browser.web.SiteIcons
+import com.lokal.browser.web.BookmarkIcons
 import com.lokal.browser.web.Snapshots
 import com.lokal.browser.web.shortAddress
 import kotlinx.coroutines.Job
@@ -225,7 +225,7 @@ private fun Card(tab: TabState, active: Boolean, shift: MutableFloatState) {
     var leaving by remember { mutableStateOf(false) }
     val gone by rememberUpdatedState(leaving)
     DisposableEffect(tab.id) { onDispose { if (gone && AppData.tabs.items.any { it.id == tab.id }) closeTab(tab.id) } }
-    LaunchedEffect(tab.url) { SiteIcons.request(tab.url, fetch = true) }
+    LaunchedEffect(tab.url) { BookmarkIcons.request(tab.url, fetch = true) }
 
     Column(
         Modifier.onSizeChanged { width = it.width.coerceAtLeast(1) }.graphicsLayer {

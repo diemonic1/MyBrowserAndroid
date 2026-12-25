@@ -87,9 +87,7 @@ object SiteIcons {
         val host = hostOf(url)
         if (host.isEmpty() || icon.width < 8) return
         val files = AppData.files
-        // The engine may recycle its own.
-        val copy = icon.copy(Bitmap.Config.ARGB_8888, false) ?: return
-        scope.launch { keep(files, host, IconFetch.shrink(copy)) }
+        scope.launch { keep(files, host, IconFetch.shrink(icon)) }
     }
 
     /** An open page named a big icon. */

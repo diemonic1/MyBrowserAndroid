@@ -396,7 +396,10 @@ object Browser : Page.Events {
 
     override fun onNoApp() = onMessage("На телефоне нет программы для такой ссылки")
 
-    override fun onIcon(page: Page, icon: Bitmap) = SiteIcons.fromPage(page.url, icon)
+    override fun onIcon(page: Page, url: String, icon: Bitmap) {
+        SiteIcons.fromPage(url, icon)
+        BookmarkIcons.fromPage(url, icon)
+    }
 
     override fun onIconAddress(page: Page, address: String) = SiteIcons.fromPage(page.url, address)
 

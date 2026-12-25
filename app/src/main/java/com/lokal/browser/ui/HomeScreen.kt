@@ -88,7 +88,7 @@ import com.lokal.browser.data.AppData
 import com.lokal.browser.data.HomeButton
 import com.lokal.browser.data.Settings
 import com.lokal.browser.data.moved
-import com.lokal.browser.web.SiteIcons
+import com.lokal.browser.web.BookmarkIcons
 import com.lokal.browser.web.shortAddress
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -289,7 +289,7 @@ private fun Buttons(state: HomeState, buttons: List<HomeButton>, tile: Dp, capsu
     val haptic = LocalHapticFeedback.current
     // A deleted button melts at its place while the others already move.
     var ghost by remember { mutableStateOf<Pair<HomeButton, Offset>?>(null) }
-    LaunchedEffect(buttons) { for (b in buttons) SiteIcons.request(b.url, fetch = true) }
+    LaunchedEffect(buttons) { for (b in buttons) BookmarkIcons.request(b.url, fetch = true) }
 
     // Held near an edge, the button pulls the rows along.
     LaunchedEffect(state.dragged) {
@@ -437,7 +437,7 @@ private fun Tile(
 
 /** The icon on a light circle and the name, on the icon's own colour made calm. */
 @Composable
-internal fun Capsule(name: String, url: String?, modifier: Modifier, look: IconColors.Look = IconColors.of(url?.let(SiteIcons::of)), icon: @Composable (Dp) -> Unit) {
+internal fun Capsule(name: String, url: String?, modifier: Modifier, look: IconColors.Look = IconColors.of(url?.let(BookmarkIcons::of)), icon: @Composable (Dp) -> Unit) {
     val color by animateColorAsState(look.capsule, Motion.show(), label = "capsule")
     Row(modifier.clip(CircleShape).background(color).padding(start = 8.dp, end = 16.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
         Box(Modifier.size(42.dp).clip(CircleShape).background(look.circle), contentAlignment = Alignment.Center) { icon(27.dp) }
@@ -447,7 +447,7 @@ internal fun Capsule(name: String, url: String?, modifier: Modifier, look: IconC
 
 /** A site's icon; until there is one — the first letter of its name. */
 @Composable
-fun SiteIcon(url: String, name: String, size: Dp, icon: ImageBitmap? = SiteIcons.of(url)) {
+fun SiteIcon(url: String, name: String, size: Dp, icon: ImageBitmap? = BookmarkIcons.of(url)) {
     val shape = RoundedCornerShape(size * 0.24f)
     if (icon != null) {
         Image(icon, null, Modifier.size(size).appear(0.9f).clip(shape), contentScale = ContentScale.Fit, filterQuality = FilterQuality.High)

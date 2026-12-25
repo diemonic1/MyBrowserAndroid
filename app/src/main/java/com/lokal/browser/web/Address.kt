@@ -1,5 +1,6 @@
 package com.lokal.browser.web
 
+import com.lokal.browser.data.Bookmarks
 import com.lokal.browser.data.SearchEngine
 import java.net.IDN
 import java.net.URI
@@ -22,6 +23,28 @@ fun isWebUrl(url: String?): Boolean = url != null && (url.startsWith("https://",
 /** The host without www.; "" — not a web address. */
 fun hostOf(url: String): String =
     Regex("^https?://(?:[^/?#@]*@)?(\\[[^]]*]|[^/?#:]*)", RegexOption.IGNORE_CASE).find(url)?.groupValues?.get(1)?.lowercase()?.removePrefix("www.").orEmpty()
+
+/** The main domain of a site, `mail.site.co.uk` → `site.co.uk` (PC `MainWindow.SiteKey`); null — not a site. */
+fun siteKey(url: String): String? {
+    val host = Regex("^https?://(?:[^/?#@]*@)?([^/?#:\\[]+)", RegexOption.IGNORE_CASE).find(url)?.groupValues?.get(1)?.lowercase() ?: return null
+    val parts = host.split('.')
+    if (parts.size <= 2 || parts.last().all(Char::isDigit)) return host
+    val three = parts.last().length == 2 && parts[parts.size - 2] in setOf("co", "com", "org", "net", "gov", "edu", "ac", "msk", "spb")
+    return parts.takeLast(if (three) 3 else 2).joinToString(".")
+}
+
+/** The number of a Notion page: its addresses differ, the page is the same (PC `UrlUtil.NotionPageId`); null — not one. */
+fun notionPageId(url: String): String? {
+    val host = hostOf(url)
+    if (listOf("notion.so", "notion.com", "notion.site").none { host == it || host.endsWith(".$it") }) return null
+    // ?p=… — another page is open over this one.
+    if ("?p=" in url || "&p=" in url) return null
+    val last = url.substringBefore('#').substringBefore('?').trimEnd('/').substringAfterLast('/').replace("-", "")
+    return last.takeLast(32).lowercase().takeIf { id -> id.length == 32 && id.all { it in '0'..'9' || it in 'a'..'f' } }
+}
+
+/** Both addresses lead to one page (PC `BookmarkStore.SamePage`). */
+fun isSamePage(a: String, b: String): Boolean = Bookmarks.key(a) == Bookmarks.key(b) || notionPageId(a)?.let { it == notionPageId(b) } == true
 
 /** Until a page has a title, WebView gives its address without `http://` instead. */
 fun isRealTitle(title: String, url: String): Boolean = title.isNotBlank() && title != url && title != url.substringAfter("://")

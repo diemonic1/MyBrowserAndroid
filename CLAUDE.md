@@ -46,7 +46,7 @@ app/src/main/java/com/lokal/browser/
              Address («адрес или поиск», короткий адрес), Suggest (подсказки), Services (популярные сервисы), BrowserIdentity (как представляемся сайтам, план 1.14)
              SiteIcons, IconFetch, LocalNetwork (значки сайтов) — docs/agents/HOME.md
              Questions, SystemAsk, SiteRequests, FileChooser, AppLinks, DefaultBrowser (что просит сайт) — docs/agents/SITES.md
-             PageSaver, SavedCopy (сохранённые страницы и копии открытых для чтения без сети), PageVideo (видео для маленького окна) — docs/agents/SAVED_PAGES.md; BookmarkIcons (значки закладок)
+             PageSaver, SavedCopy (сохранённые страницы и копии открытых для чтения без сети), PageVideo (видео для маленького окна) — docs/agents/SAVED_PAGES.md; BookmarkIcons (свои значки страниц: закладки, кнопки, вкладки)
              OpenMeteo, WeatherNow (погода) — docs/agents/WEATHER.md
              PageTranslation, Translator, PageLanguage, DesktopView, PhotoSearch, SiteData, PageShot (скриншот всей страницы), PngWriter (меню «☰», «+», очистка) — docs/agents/PAGE_MENU.md
   profiles/  ProfileManager (действия с профилями, автозакрытие), ProfileVault, ProfileSealing, VaultFiles (шифрование), WebProfiles (cookies) — docs/agents/PROFILES.md
@@ -66,9 +66,10 @@ app/src/main/java/com/lokal/browser/
              SyncMenu (цвет, меню и журнал), SyncScreen (настройки синхронизации и её вопросы) — docs/agents/SYNC.md;
              SavedPagesScreen, VideoWindow (картинка в картинке) — docs/agents/SAVED_PAGES.md;
              Browsing (действия с вкладками), AddressEditor (ввод адреса), BottomPanel, Menu (нижний лист), ErrorConsent, Components (кнопки, окно-вопрос, toast), Theme (Lk), Lucide
-app/src/debug/                     проверки по adb: TestErrorActivity (пробная ошибка, пропажа движка), TestPhotoActivity (поиск по своей картинке), TestSiteDataActivity (очистка на отдельном профиле), TestProfilesActivity (шифрование и аватарка), TestSyncActivity (ядро синхронизации и его скорость), TestRulesActivity (скорость правил блокировки), TestLookActivity (окно на боку и крупный шрифт без настроек телефона), TestViewsActivity (виды с выдуманными данными: чужие вкладки, капсулы, журнал, скриншот), TestShotActivity (скриншот всей страницы)
+app/src/debug/                     проверки по adb: TestErrorActivity (пробная ошибка, пропажа движка), TestPhotoActivity (поиск по своей картинке), TestSiteDataActivity (очистка на отдельном профиле), TestProfilesActivity (шифрование и аватарка), TestSyncActivity (ядро синхронизации и его скорость), TestRulesActivity (скорость правил блокировки), TestLookActivity (окно на боку и крупный шрифт без настроек телефона), TestViewsActivity (виды с выдуманными данными: чужие вкладки, капсулы, журнал, скриншот), TestShotActivity (скриншот всей страницы), TestIconsActivity (значки страниц одного сайта)
 app/src/main/assets/page-translate.js  скрипт перевода, копия с ПК
 app/src/main/assets/page-save.js  скрипт сохранения страницы
+app/src/main/assets/site-icon.js  значок для сайта без своего, копия с ПК (`DomainIcon.cs`)
 app/src/main/assets/ext/chrome.js  `chrome.*` для расширений
 app/src/test/                      тесты на JVM: data, downloads, errors, ext, profiles, sync, ui, web; `resources/sync-vectors.json` — копия с ПК
 docs/agents/WEBVIEW.md             что умеет WebView, числа и обходы — читать перед работой со страницами

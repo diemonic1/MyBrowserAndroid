@@ -27,7 +27,7 @@ import com.lokal.browser.data.AppData
 import com.lokal.browser.data.SavedPage
 import com.lokal.browser.data.SavedPages
 import com.lokal.browser.downloads.sizeText
-import com.lokal.browser.web.SiteIcons
+import com.lokal.browser.web.BookmarkIcons
 import com.lokal.browser.web.shortAddress
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -67,7 +67,7 @@ internal fun SavedPagesList(saved: SavedPages, onOpen: (SavedPage) -> Unit, onDe
     Hint("Вы сохранили страниц: ${saved.items.size}, занимают на телефоне ${sizeText(saved.size)}. На другие устройства они не попадают.")
     Column(Modifier.animateContentSize(Motion.move())) {
         for (page in saved.items) key(page.id) {
-            LaunchedEffect(Unit) { SiteIcons.request(page.url, fetch = false) }
+            LaunchedEffect(Unit) { BookmarkIcons.request(page.url, fetch = false) }
             Row(
                 Modifier.fillMaxWidth().appear(1f).clickable { onOpen(page) }.padding(start = 16.dp, end = 4.dp).height(64.dp.forText()),
                 verticalAlignment = Alignment.CenterVertically,

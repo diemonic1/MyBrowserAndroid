@@ -33,6 +33,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
+import com.lokal.browser.BrowserApp
 import com.lokal.browser.data.AppData
 import com.lokal.browser.data.SavedPage
 import com.lokal.browser.data.SavedPages
@@ -83,8 +84,9 @@ class Page(context: Context, val tabId: String, val openerId: String?, desktop: 
         fun onPress(page: Page, target: PressTarget)
         /** There is no app for a link. */
         fun onNoApp()
-        /** The site's own icon came with the page, or the page named a bigger one. */
-        fun onIcon(page: Page, icon: Bitmap)
+        /** The icon of the page [url]; may come several times, the last is the right one. */
+        fun onIcon(page: Page, url: String, icon: Bitmap)
+        /** The page named a big one. */
         fun onIconAddress(page: Page, address: String)
         fun onEngineGone(page: Page, crashed: Boolean)
         fun onMessage(page: Page, text: String)
@@ -653,6 +655,31 @@ class Page(context: Context, val tabId: String, val openerId: String?, desktop: 
         copy?.let(SavedCopy.shown::remove)
     }
 
+    /** What icons the page named when the best one came, and its width. */
+    private var iconCame: Pair<String, Int>? = null
+
+    /** The engine gives all the icons a page names, in any order: the largest is taken. Names others (Notion, a counter) — starts over. */
+    private fun iconCame(icon: Bitmap) {
+        val asked = url
+        web.evaluateJavascript(NAMED_ICONS) { named ->
+            // Another page is there already: it would get a foreign icon.
+            if (closed || url != asked || iconCame?.let { it.first == named && it.second > icon.width } == true) return@evaluateJavascript
+            iconCame = named to icon.width
+            events.onIcon(this, asked, icon)
+        }
+    }
+
+    /** A page without an icon gets one from its main domain or a logo on it, and that comes as an ordinary one (assets/site-icon.js, PC DomainIcon.cs). */
+    private fun findIcon() {
+        val asked = url
+        val key = siteKey(asked) ?: return
+        if (error != null || isCopy || offline != null) return
+        scope.launch {
+            val script = withContext(Dispatchers.IO) { BrowserApp.instance.assets.open("site-icon.js").use { it.readBytes() }.toString(Charsets.UTF_8).trim() }
+            if (!closed && url == asked) web.evaluateJavascript("$script('${key.replace("'", "")}')", null)
+        }
+    }
+
     /** The page learns that it is on the whole screen a bit later than we do. */
     private fun findOutWide(shown: FullScreen, tries: Int = 8) {
         if (fullScreen !== shown) return
@@ -732,6 +759,7 @@ class Page(context: Context, val tabId: String, val openerId: String?, desktop: 
         override fun onPageStarted(view: WebView, newUrl: String, favicon: Bitmap?) {
             loading = true
             shownUrl = newUrl
+            iconCame = null
             moved = false
             Extensions.tabLoading(tabId, newUrl, true)
             if (error?.url != newUrl) error = null
@@ -775,6 +803,7 @@ class Page(context: Context, val tabId: String, val openerId: String?, desktop: 
             finishLoading()
             if (recoveryLoads) endRecovery()
             keepSoon(KEEP_MS)
+            findIcon()
             Extensions.tabLoading(tabId, newUrl, false)
             extensions.loaded()
         }
@@ -844,7 +873,9 @@ class Page(context: Context, val tabId: String, val openerId: String?, desktop: 
         }
 
         override fun onReceivedIcon(view: WebView, icon: Bitmap?) {
-            if (error == null && icon != null) events.onIcon(this@Page, icon)
+            // The engine may recycle its own.
+            val copy = icon?.copy(Bitmap.Config.ARGB_8888, false)
+            if (error == null && copy != null) iconCame(copy)
         }
 
         override fun onReceivedTouchIconUrl(view: WebView, address: String?, precomposed: Boolean) {
@@ -919,6 +950,7 @@ class Page(context: Context, val tabId: String, val openerId: String?, desktop: 
         private const val PANEL_MOVES_MS = 500L
 
         /** Inside a frame of another site nothing is seen: players there are nearly always wide. */
+        private const val NAMED_ICONS = "[...document.querySelectorAll('link[rel*=\"icon\" i]')].map(e=>e.href.slice(0,500)).join(' ')"
         private const val IS_WIDE = "(()=>{let e=document.fullscreenElement;while(e&&e.shadowRoot&&e.shadowRoot.fullscreenElement)e=e.shadowRoot.fullscreenElement;" +
             "if(!e)return null;if(e.tagName==='IFRAME')return true;const v=e.tagName==='VIDEO'?e:e.querySelector('video');return v?(v.videoWidth?v.videoWidth>v.videoHeight:null):false})()"
         private val EMPTY by lazy { Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888) }

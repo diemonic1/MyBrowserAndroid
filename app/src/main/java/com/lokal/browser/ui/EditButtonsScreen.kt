@@ -52,7 +52,7 @@ import androidx.compose.ui.zIndex
 import com.lokal.browser.data.AppData
 import com.lokal.browser.data.HomeButton
 import com.lokal.browser.data.moved
-import com.lokal.browser.web.SiteIcons
+import com.lokal.browser.web.BookmarkIcons
 import com.lokal.browser.web.shortAddress
 import com.lokal.browser.web.siteAddress
 import kotlinx.coroutines.launch
@@ -71,7 +71,7 @@ fun EditButtonsScreen() {
     var top by remember { mutableFloatStateOf(0f) }
     var order by remember { mutableStateOf<List<String>?>(null) }
     var viewport by remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(buttons) { for (b in buttons) SiteIcons.request(b.url, fetch = true) }
+    LaunchedEffect(buttons) { for (b in buttons) BookmarkIcons.request(b.url, fetch = true) }
 
     fun reorder() {
         val now = order ?: return

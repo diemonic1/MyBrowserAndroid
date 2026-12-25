@@ -39,7 +39,7 @@ import com.lokal.browser.data.AppData
 import com.lokal.browser.sync.DeviceTabs
 import com.lokal.browser.sync.SharedTab
 import com.lokal.browser.sync.SyncHub
-import com.lokal.browser.web.SiteIcons
+import com.lokal.browser.web.BookmarkIcons
 import com.lokal.browser.web.Snapshots
 import com.lokal.browser.web.shortAddress
 
@@ -77,7 +77,7 @@ internal fun openDeviceMenu(devices: Map<String, DeviceTabs>, chosen: String?, o
 @Composable
 internal fun OtherCard(tab: SharedTab, onOpen: () -> Unit, onClose: () -> Unit) {
     val touch = remember { MutableInteractionSource() }
-    LaunchedEffect(tab.url) { SiteIcons.request(tab.url, fetch = false) }
+    LaunchedEffect(tab.url) { BookmarkIcons.request(tab.url, fetch = false) }
     val name = tab.title.ifEmpty { shortAddress(tab.url) }
     Column(Modifier.clickable(touch, null, onClick = onOpen)) {
         Box(Modifier.pressScale(touch, 0.96f).padding(7.5.dp)) {

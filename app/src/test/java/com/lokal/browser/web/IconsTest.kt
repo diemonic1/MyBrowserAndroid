@@ -20,6 +20,30 @@ class IconsTest {
         assertTrue(LocalNetwork.isLocal(InetAddress.getByAddress(byteArrayOf(172.toByte(), 16, 0, 1))))
     }
 
+    @Test fun pagesOfOneSiteHaveTheirOwnFiles() {
+        assertEquals(BookmarkIcons.path("https://a.github.io/Calc.html"), BookmarkIcons.path("https://a.github.io/calc.html#graphs"))
+        assertFalse(BookmarkIcons.path("https://a.github.io/Calc.html") == BookmarkIcons.path("https://a.github.io/Status.html"))
+        assertTrue(BookmarkIcons.isRoot("https://chatgpt.com/"))
+        assertFalse(BookmarkIcons.isRoot("https://a.github.io/Calc.html"))
+        assertFalse(BookmarkIcons.isRoot("https://a.ru?page=1"))
+    }
+
+    @Test fun samePages() {
+        val id = "0123456789abcdef0123456789abcdef"
+        assertTrue(isSamePage("https://www.notion.so/team/Page-$id", "https://app.notion.com/p/$id?pvs=4"))
+        assertFalse(isSamePage("https://www.notion.so/$id", "https://www.notion.so/$id?p=1"))
+        assertFalse(isSamePage("https://notion.so/a", "https://notion.so/b"))
+        assertTrue(isSamePage("https://a.ru/x/", "https://A.ru/x#1"))
+        assertFalse(isSamePage("https://a.ru/x", "https://a.ru/y"))
+    }
+
+    @Test fun mainDomain() {
+        assertEquals("epicgames.com", siteKey("https://store.epicgames.com/ru/"))
+        assertEquals("site.co.uk", siteKey("https://mail.site.co.uk"))
+        assertEquals("192.168.1.5", siteKey("http://192.168.1.5:80/x"))
+        assertEquals(null, siteKey("about:blank"))
+    }
+
     @Test fun rootAndFile() {
         assertEquals("https://a.ru:8080/", SiteIcons.rootOf("https://u:p@a.ru:8080/secret?token=1"))
         assertEquals("tab-icons/a-b.ru.png", SiteIcons.path("a-b.ru"))

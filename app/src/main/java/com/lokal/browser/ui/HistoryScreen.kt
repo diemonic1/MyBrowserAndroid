@@ -36,7 +36,7 @@ import androidx.compose.ui.unit.sp
 import com.lokal.browser.data.AppData
 import com.lokal.browser.data.History
 import com.lokal.browser.data.HistoryEntry
-import com.lokal.browser.web.SiteIcons
+import com.lokal.browser.web.BookmarkIcons
 import com.lokal.browser.web.shortAddress
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -98,7 +98,7 @@ fun HistoryScreen() {
 private fun VisitRow(e: HistoryEntry, time: DateTimeFormatter) {
     val site = remember(e.url) { shortAddress(e.url) }
     // Its icon came when the page was open: the network isn't asked for it.
-    LaunchedEffect(site) { SiteIcons.request(e.url, fetch = false) }
+    LaunchedEffect(e.url) { BookmarkIcons.request(e.url, fetch = false) }
     Row(
         Modifier.fillMaxWidth().height(60.dp.forText()).clickable { openSaved(e.url) }.padding(start = 16.dp, end = 6.dp),
         verticalAlignment = Alignment.CenterVertically,

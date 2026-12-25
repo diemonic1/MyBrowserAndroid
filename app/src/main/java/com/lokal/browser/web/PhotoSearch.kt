@@ -23,7 +23,7 @@ class PhotoSearch(val engine: SearchEngine, private val jpeg: ByteArray, private
 
     /** The page that sends the picture to Google; its address is [GOOGLE]. */
     fun googlePage(now: Long): String = """<!doctype html><meta charset=utf-8><body style="background:#161616">
-<form method=post enctype=multipart/form-data action="https://lens.google.com/v3/upload?ep=ccm&amp;re=dcsp&amp;s=4&amp;hl=ru&amp;st=$now">
+<form method=post enctype=multipart/form-data action="$GOOGLE_FORM$now">
 <input type=file name=encoded_image hidden><input type=hidden name=processed_image_dimensions value="$width,$height"></form>
 <script>$FILE
 document.querySelector('input').files=data.files;document.querySelector('form').submit()</script>""".replace(PICTURE, base64)
@@ -35,6 +35,8 @@ document.querySelector('input').files=data.files;document.querySelector('form').
     companion object {
         const val GOOGLE = "https://lens.google.com/"
         const val YANDEX = "https://yandex.ru/images/"
+        /** As it stands in the page: with `&amp;`. */
+        internal const val GOOGLE_FORM = "https://lens.google.com/v3/upload?ep=ccm&amp;re=dcsp&amp;s=4&amp;hl=ru&amp;st="
         /** The engines look at a smaller one anyway, and it is sent faster. */
         private const val MAX_SIDE = 1600
         private const val PICTURE = "%picture%"

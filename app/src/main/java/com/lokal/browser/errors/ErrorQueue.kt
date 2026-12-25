@@ -10,7 +10,7 @@ import java.util.UUID
  * Reports waiting to be sent (Core/ErrorReports.cs): each is first put into [folder] and deleted once the server has answered,
  * so an error just before closing or without a network leaves at the next start. No more than 20 a run, the same one once.
  */
-class ErrorQueue(private val folder: File, private val apiKey: String, private val endpoint: String = "https://notify.bugsnag.com/") {
+class ErrorQueue(private val folder: File, private val apiKey: String, private val endpoint: String = ENDPOINT) {
     private val seen = HashSet<String>()
     private val sending = Any()
 
@@ -96,7 +96,8 @@ class ErrorQueue(private val folder: File, private val apiKey: String, private v
             if (isOpen) checkedMark.writeText(value.toString())
         }
 
-    private companion object {
-        const val MAX = 20
+    companion object {
+        internal const val ENDPOINT = "https://notify.bugsnag.com/"
+        private const val MAX = 20
     }
 }

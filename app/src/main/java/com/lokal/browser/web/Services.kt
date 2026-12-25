@@ -24,8 +24,8 @@ import java.net.URI
 object Services {
     private const val MAX = 4
     private const val TIMEOUT_MS = 1500
-    private const val GOOGLE = "https://suggestqueries.google.com/complete/search?client=chrome&hl=ru&ie=utf-8&oe=utf-8&q="
-    private const val YANDEX = "https://suggest.yandex.ru/suggest-browser?uil=ru&part="
+    internal const val GOOGLE = "https://suggestqueries.google.com/complete/search?client=chrome&hl=ru&ie=utf-8&oe=utf-8&q="
+    internal const val YANDEX = "https://suggest.yandex.ru/suggest-browser?uil=ru&part="
     private val ENDS = listOf(" | ", ": ", " – ", " — ", " - ")
 
     /** [names] — how it is typed, in lower case. The order is the importance. */
@@ -170,7 +170,7 @@ object Services {
  * has only been suggested. Kept in memory only.
  */
 object ServiceIcons {
-    private const val SOURCE = "https://favicon.yandex.net/favicon/v2/"
+    internal const val SOURCE = "https://favicon.yandex.net/favicon/v2/"
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val icons = mutableStateMapOf<String, ImageBitmap>()
     private val recent = Recent<String>(100)

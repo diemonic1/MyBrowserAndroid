@@ -60,6 +60,18 @@ androidComponents {
     }
 }
 
+// `check-services.ps1` — are the outside services alive (LiveServicesTest): real requests, so not a part of the ordinary tests.
+// The result goes to a file: the script shows it, Gradle's own output spoils Russian letters.
+val isServiceCheck = gradle.startParameter.taskNames.any { it.substringAfterLast(':') == "checkServices" }
+tasks.withType<Test>().configureEach {
+    if (isServiceCheck) {
+        filter.includeTestsMatching("*.LiveServicesTest")
+        outputs.upToDateWhen { false }
+        systemProperty("services.report", layout.buildDirectory.file("reports/services.txt").get().asFile.path)
+    } else exclude("**/LiveServicesTest*")
+}
+tasks.register("checkServices") { dependsOn("testDebugUnitTest") }
+
 dependencies {
     implementation(platform("androidx.compose:compose-bom:2025.05.01"))
     implementation("androidx.compose.foundation:foundation")

@@ -37,6 +37,17 @@ class BrowserWebView(context: Context) : WebView(context) {
 
     val contentRange: Int get() = computeVerticalScrollRange()
 
+    private var stretched = 0
+
+    /** As high as this whatever the place gives (a picture of the whole page, [PageShooter]); 0 — as usual. */
+    fun stretch(height: Int) {
+        stretched = height
+        requestLayout()
+    }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) =
+        super.onMeasure(widthMeasureSpec, if (stretched > 0) MeasureSpec.makeMeasureSpec(stretched, MeasureSpec.EXACTLY) else heightMeasureSpec)
+
     override fun onScrollChanged(l: Int, t: Int, oldl: Int, oldt: Int) {
         super.onScrollChanged(l, t, oldl, oldt)
         if (t > 0) endPull(false)

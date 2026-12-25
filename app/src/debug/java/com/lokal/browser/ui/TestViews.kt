@@ -63,6 +63,10 @@ fun TestViews(view: String) {
                 for ((sky, day) in all) Row(Modifier.padding(9.dp), Arrangement.spacedBy(12.dp)) { for (colored in listOf(true, false)) WeatherIcon(sky, day, colored, ink, 46.dp) }
             }
         }
+        "shot" -> PageShotView(remember {
+            val bands = List(6) { n -> android.graphics.Bitmap.createBitmap(1080, 1024, android.graphics.Bitmap.Config.ARGB_8888).also { it.eraseColor(COLOURS[n % COLOURS.size].toInt()) } }
+            com.lokal.browser.web.PageShot(bands, 1080, 1024 * bands.size, cut = true)
+        }) { }
         "address" -> AddressEditor("https://site.example/page?a=1", active = true)
         "stats" -> Column(Modifier.fillMaxSize().background(Lk.card).statusBarsPadding()) {
             fun of(vararg counts: Pair<String, Long>) = com.lokal.browser.sync.RequestCounts("2026-12", counts.toMap())

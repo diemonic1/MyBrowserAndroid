@@ -139,6 +139,7 @@ fun PageScreen(page: Page, visible: Boolean, drawn: Boolean) {
             )
         }
         if (!drawn || Browser.small) return@Box
+        page.cover?.let { PageShotCover(it) }
         page.error?.let { ErrorPage(page, it, with(density) { panelHeight.toDp() }) }
         if (page.recovering) Box(Modifier.fillMaxSize().background(Lk.bg))
         PullIcon(page)

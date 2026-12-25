@@ -133,6 +133,7 @@ private fun openMainMenu() {
                 add(MenuAction(Lucide.TextSearch, "Найти на странице") { page.find("") })
             }
             add(MenuAction(if (page.desktop) Lucide.Smartphone else Lucide.Monitor, if (page.desktop) "Мобильная версия" else "Версия для ПК") { Browser.switchDesktop() })
+            if (page.error == null) add(MenuAction(Lucide.Image, "Сделать скриншот с прокруткой") { Browser.activity?.let { takePageShot(page, it) } })
             // A page of an error isn't worth keeping, a saved one is already kept.
             if (page.isCopy) add(MenuAction(Lucide.Globe, "Открыть из интернета") { page.openLive() })
             else if (page.error == null) add(MenuAction(Lucide.Save, "Сохранить страницу") { page.saver.start() })

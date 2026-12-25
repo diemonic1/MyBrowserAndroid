@@ -24,6 +24,7 @@ import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
 import com.lokal.browser.data.AppData
 import com.lokal.browser.web.Browser
+import com.lokal.browser.web.PageShot
 
 /** The whole of it starts over with another profile: nothing the screens remember goes from one to the other. */
 @Composable
@@ -51,8 +52,14 @@ private fun Shell() {
     var editing by remember { mutableStateOf("") }
     Ui.menu?.let { menu = it }
     Ui.editing?.let { editing = it }
+    var shot by remember { mutableStateOf<PageShot?>(null) }
+    LaunchedEffect(Ui.shot) {
+        // It takes a lot of memory: gone as soon as its screen is.
+        if (Ui.shot == null) delay(Motion.MOVE + 50L)
+        shot = Ui.shot
+    }
 
-    val over = Ui.menu != null || Ui.editing != null || Browser.current?.fullScreen != null
+    val over = Ui.menu != null || Ui.editing != null || Ui.shot != null || Browser.current?.fullScreen != null
     LaunchedEffect(over) {
         // Until what lay over the page has gone.
         if (!over) delay(Motion.MOVE + 50L)
@@ -100,6 +107,7 @@ private fun Shell() {
         AnimatedVisibility(Ui.menu != null, enter = fadeIn(Motion.show()), exit = fadeOut(Motion.hide())) {
             menu?.let { ContextSheet(it, Modifier.animateEnterExit(Motion.sheetIn, Motion.sheetOut)) }
         }
+        AnimatedVisibility(Ui.shot != null, enter = Motion.riseIn, exit = Motion.riseOut) { (Ui.shot ?: shot)?.let { PageShotView(it) { Ui.shot = null } } }
         BackHandler(enabled = Ui.menu != null) { Ui.menu = null }
         Ui.button?.let { ButtonDialog(it) }
         Ui.bookmark?.let { BookmarkDialog(it) }

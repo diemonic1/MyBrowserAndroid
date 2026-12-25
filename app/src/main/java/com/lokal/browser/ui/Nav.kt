@@ -4,6 +4,7 @@ import com.lokal.browser.data.AppData
 import com.lokal.browser.data.Bookmark
 import com.lokal.browser.data.HomeButton
 import com.lokal.browser.ext.Extensions
+import com.lokal.browser.web.PageShot
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -73,6 +74,9 @@ object Ui {
     /** The window where a link to an extension is pasted. */
     var addingExtension by mutableStateOf(false)
 
+    /** The picture of a whole page that has just been taken. */
+    var shot by mutableStateOf<PageShot?>(null)
+
     /** Closes everything that lies over the screens. */
     fun closeWindows() {
         deletingExtension = null
@@ -82,6 +86,7 @@ object Ui {
         button = null
         bookmark = null
         moving = null
+        shot = null
         deleting = null
         (profile as? ProfileQuestion.NewPassword)?.key?.fill(0)
         profile = null

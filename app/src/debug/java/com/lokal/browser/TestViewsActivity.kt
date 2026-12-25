@@ -9,7 +9,8 @@ import com.lokal.browser.ui.TestViews
 /**
  * `adb shell am start -n com.lokal.browser/.TestViewsActivity --es view tabs`: what the phone may have nothing to show for, with invented
  * data; nothing of the user's is touched. `tabs` — tabs of another device, `home` — two columns of capsules under the glass, `journal`,
- * `address` — the address of a page being edited, `weather` — all the weather icons.
+ * `address` — the address of a page being edited, `weather` — all the weather icons,
+ * `shot` — the picture of a whole page.
  */
 class TestViewsActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {

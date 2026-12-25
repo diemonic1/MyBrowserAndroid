@@ -32,6 +32,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.ImageBitmap
 import com.lokal.browser.data.AppData
 import com.lokal.browser.data.SavedPage
 import com.lokal.browser.data.SavedPages
@@ -168,6 +169,9 @@ class Page(context: Context, val tabId: String, val openerId: String?, desktop: 
     /** The "version for PC" was asked for. */
     var desktop by mutableStateOf(desktop)
         private set
+    /** A picture of the whole page is being taken: the page is stretched and scrolls by itself, [cover] is seen instead of it. */
+    var shooting = false
+    var cover by mutableStateOf<ImageBitmap?>(null)
     /** A picture on its way to a search engine; null — its results are here, or it was never there. */
     private var photo: PhotoSearch? = null
     private val panelWay = (24 * context.resources.displayMetrics.density).toInt()
@@ -198,7 +202,7 @@ class Page(context: Context, val tabId: String, val openerId: String?, desktop: 
         web.webChromeClient = Chrome()
         web.onScrolled = { dy, y ->
             // While a picture is on its way, the page scrolls by itself.
-            if (photo == null && (y <= 0 || SystemClock.uptimeMillis() >= panelMovesTill)) {
+            if (photo == null && !shooting && (y <= 0 || SystemClock.uptimeMillis() >= panelMovesTill)) {
                 val content = web.contentRange
                 panel.onScroll(dy, y, y + web.height >= content, !touched || PanelRules.mustStay(content, fullHeight, panelWay))
                 if (panelShown != panel.shown) panelMovesTill = SystemClock.uptimeMillis() + PANEL_MOVES_MS

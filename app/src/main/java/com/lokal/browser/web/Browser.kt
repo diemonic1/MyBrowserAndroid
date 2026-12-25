@@ -36,6 +36,8 @@ object Browser : Page.Events {
     private val pages = LinkedHashMap<String, Page>(16, 0.75f, true)
     /** WebView needs an activity for its lists and dialogs, but lives longer than one. */
     private val context by lazy { MutableContextWrapper(BrowserApp.instance) }
+    /** The one the pages are in now. */
+    val activity: Activity? get() = context.baseContext as? Activity
 
     /** The page of the current tab; null — no tab is open on the screen. */
     var current by mutableStateOf<Page?>(null)

@@ -588,7 +588,7 @@ class SyncDevicesTest {
         assertNotNull(b.profile("p1"))
         assertTrue("p-p1" !in a.ownFiles())
         // "Keep": it comes back to everyone, with the data.
-        b.engine.restore("profile/p1")
+        b.engine.restoreProfile("p1")
         settle(b, a)
         assertTrue(b.engine.deletedElsewhere("profile/").isEmpty())
         assertEquals(setOf("x"), a.bookmarks("p1").items.keys)
@@ -768,7 +768,7 @@ class SyncDevicesTest {
         b.sync(true)
         assertEquals(1, b.content("p-p1")[0].toInt())
         assertTrue(b.engine.skipped.getValue("p1").contains("удалён"))
-        for (key in listOf("profile/p1", "pcrypto/p1")) b.engine.restore(key)
+        b.engine.restoreProfile("p1")
         settle(b)
         assertEquals(1, b.content("p-p1")[0].toInt())
         assertTrue(b.engine.skipped.isEmpty())

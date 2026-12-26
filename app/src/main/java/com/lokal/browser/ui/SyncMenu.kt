@@ -99,7 +99,11 @@ internal fun SyncState() {
         SyncHub.error?.let { Text(it, Modifier.padding(horizontal = 20.dp, vertical = 4.dp).appear(1f), style = Lk.sansStyle(14.sp, color = Lk.red)) }
         SyncHub.lastAt?.let { Note("Последняя проверка: ${Instant.ofEpochMilli(it).text(clock)}") }
         for (q in SyncHub.questions) key(q.key) {
-            Note(if (q is SyncQuestion.MassDelete) "В профиле «${q.profile.name}» пропало много закладок. Он не синхронизируется, пока вы не ответите." else "Профиль «${q.profile.name}» удалён на другом устройстве. Он не синхронизируется, пока вы не ответите.")
+            Note(when (q) {
+                is SyncQuestion.MassDelete -> "В профиле «${q.profile.name}» пропало много закладок."
+                is SyncQuestion.DeletedElsewhere -> "Профиль «${q.profile.name}» удалён на другом устройстве."
+                is SyncQuestion.LostPassword -> "У профиля «${q.profile.name}» пароль есть только на этом телефоне."
+            } + " Он не синхронизируется, пока вы не ответите.")
             SyncButtons { PillButton("Ответить", filled = true) { SyncHub.askNow(q) } }
         }
         for ((id, why) in SyncHub.skipped) if (SyncHub.questions.none { it.profile.id == id }) key(id) {

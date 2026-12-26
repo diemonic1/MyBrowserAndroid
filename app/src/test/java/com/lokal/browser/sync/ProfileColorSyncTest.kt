@@ -137,7 +137,7 @@ class ProfileColorSyncTest {
         assertEquals(listOf("profile/p1"), b.engine.deletedElsewhere("profile/"))
         assertEquals(RED, b.color)
         // "Оставить", as SyncHub.answer does.
-        for (key in CommonRecords.OF_PROFILE) b.engine.restore(key + "p1")
+        b.engine.restoreProfile("p1")
         sync(b, a)
         assertEquals(RED to RED, b.color to a.color)
         // "Удалить".
@@ -158,7 +158,7 @@ class ProfileColorSyncTest {
         sync(a, b)
         b.color = BLUE
         sync(b)
-        for (key in CommonRecords.OF_PROFILE) b.engine.restore(key + "p1")
+        b.engine.restoreProfile("p1")
         sync(b, a)
         assertEquals(BLUE to BLUE, b.color to a.color)
     }

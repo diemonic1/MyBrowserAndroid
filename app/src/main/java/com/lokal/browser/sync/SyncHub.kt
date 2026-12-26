@@ -52,6 +52,8 @@ sealed interface SyncQuestion {
     val key: String get() = "${javaClass.simpleName} ${profile.id}"
     data class MassDelete(override val profile: ProfileInfo, val count: Int) : SyncQuestion
     data class DeletedElsewhere(override val profile: ProfileInfo) : SyncQuestion
+    /** The profile has a password only here ([SyncEngine.lostKeys]): the user brings it back, or takes it off here too. */
+    data class LostPassword(override val profile: ProfileInfo) : SyncQuestion
 }
 
 /**
@@ -418,7 +420,7 @@ object SyncHub {
             sentEdits = seen
             error = null
             note(e.report())
-            showQuestions(questions.filter { it is SyncQuestion.MassDelete && it.profile.id in asked } + deletedElsewhere(e))
+            showQuestions(questions.filter { it is SyncQuestion.MassDelete && it.profile.id in asked } + deletedElsewhere(e) + lostPasswords(e))
         } catch (_: CancellationException) {
             edited = true
         } catch (x: Exception) {
@@ -560,6 +562,8 @@ object SyncHub {
     private fun deletedElsewhere(e: SyncEngine) = e.deletedElsewhere("profile/").mapNotNull { AppData.profiles.of(it.removePrefix("profile/")) }
         .filterNot { it.isDefault }.map { SyncQuestion.DeletedElsewhere(it) }
 
+    private fun lostPasswords(e: SyncEngine) = e.lostKeys().mapNotNull(AppData.profiles::of).filter { it.hasPassword }.map { SyncQuestion.LostPassword(it) }
+
     private fun showQuestions(new: List<SyncQuestion>) {
         questions = new
         putOff = putOff.filter { (key, at) -> new.any { it.key == key && (it !is SyncQuestion.MassDelete || now() - at < ASK_AGAIN_MS) } }
@@ -574,9 +578,12 @@ object SyncHub {
         when (q) {
             is SyncQuestion.MassDelete -> { answers[q.profile.id] = delete; syncNow() }
             is SyncQuestion.DeletedElsewhere -> if (delete) ProfileManager.delete(q.profile.id) else {
-                // With all that belongs to it: without its keys the profile would go to the cloud unlocked.
-                for (key in CommonRecords.OF_PROFILE) engine?.restore(key + q.profile.id)
-                engine?.recheck(q.profile.id)
+                engine?.restoreProfile(q.profile.id)
+                syncNow()
+            }
+            // Only "Вернуть пароль" gets here; it may have been taken off meanwhile.
+            is SyncQuestion.LostPassword -> {
+                if (AppData.profiles.of(q.profile.id)?.hasPassword == true) engine?.restoreProfile(q.profile.id)
                 syncNow()
             }
         }

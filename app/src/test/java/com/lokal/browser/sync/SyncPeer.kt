@@ -73,7 +73,7 @@ object SyncPeer {
             "remove" -> pc.removeProfile(a[1])
             "password" -> ProfileVault.create(a[2]).let { pc.setPassword(a[1], it.crypto, it.privateKey) }
             "unlock" -> pc.keys[a[1]] = ProfileVault.unlock(pc.profile(a[1])!!.crypto!!, a[2]) ?: return "wrong password"
-            "restore" -> for (kind in CommonRecords.OF_PROFILE) pc.engine.restore(kind + a[1])
+            "restore" -> pc.engine.restoreProfile(a[1])
             "avatar" -> pc.avatars[a[1]] = File(a[2]).readBytes()
             "icon" -> pc.files.getValue(profile).write("tab-icons/${a[1]}.png", File(a[2]).readBytes())
             "answer" -> pc.answer = a[1] == "delete"

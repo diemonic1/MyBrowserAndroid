@@ -28,7 +28,7 @@ object CommonRecords {
 
     /** Records of all sections this phone shows and applies. */
     fun supports(key: String): Boolean = key in SETTINGS || KNOWN.any(key::startsWith)
-    /** All that belongs to a profile. Deleted with it, and comes back with it if the user keeps it here (`SyncHub.answer`). */
+    /** All that belongs to a profile. Deleted with it, and comes back with it if the user keeps it here ([restore]). */
     val OF_PROFILE = listOf("profile/", "pcrypto/", "pcolor/", "avatar/")
     private val KNOWN = OF_PROFILE + listOf("bm/", "bmo/", "h/", "ext/", "f/tab-icons/", "f/bookmark-icons/")
 
@@ -91,7 +91,7 @@ object CommonRecords {
 
     /**
      * The record is deleted together with its whole profile, which lives here until the user decides: what is here stays, and the state of
-     * the sync remembers it for "Оставить" ([SyncEngine.restore]). [shared] — what the cloud says of another record.
+     * the sync remembers it for "Оставить" ([restore]). [shared] — what the cloud says of another record.
      */
     fun keeps(key: String, value: String?, shared: (key: String) -> String?): Boolean =
         value == null && OF_PROFILE.any(key::startsWith) && shared("profile/" + key.substringAfter('/')) == null
@@ -112,6 +112,54 @@ object CommonRecords {
         val id = key.substringAfter('/')
         return OF_PROFILE.any(key::startsWith) && id in profiles.deleted && profiles.of(id) == null
     }
+
+    // ───────────────────────────── a profile deleted on another device (PC Core/Sync/ProfileRecords.cs) ─────────────────────────────
+
+    private fun isAlive(state: SyncState, id: String) = state.items["profile/$id"]?.deleted == false
+    /** Deleted on another device, but still here. */
+    private fun isGoneElsewhere(it: SyncItem) = it.deleted && it.hasLocal && it.local != null
+
+    /** "Оставить": the profile and all that belongs to it are alive again, for everyone. Returns the keys of the records brought back. */
+    fun restore(state: SyncState, id: String, now: Long, device: String): List<String> = OF_PROFILE.map { it + id }.filter { key ->
+        state.items[key]?.takeIf(::isGoneElsewhere)?.let { it.change(it.local, now, device) } != null
+    }
+
+    /** Records deleted together with their profile, of which the user hasn't been asked yet: key → when it was deleted. */
+    fun deletedWithProfile(state: SyncState): Map<String, Long> {
+        val found = HashMap<String, Long>()
+        for ((profile, it) in state.items) if (profile.startsWith("profile/") && isGoneElsewhere(it))
+            for (key in belongings(profile)) state.items[key]?.takeIf(::isGoneElsewhere)?.let { own -> found[key] = own.time }
+        return found
+    }
+
+    /**
+     * After the merge. The profile is alive again without an answer — renamed here, or kept on another device: what was deleted with it
+     * ([before] — [deletedWithProfile] before the merge) comes back too. Or it was renamed here later than deleted there, and the name has won:
+     * in the file of that device ([documents]) the profile is deleted in the same moment as the keys, so nobody took the password off
+     * separately. Returns the keys of the records brought back.
+     */
+    fun restoreRevived(state: SyncState, before: Map<String, Long>, documents: List<Map<String, SyncItem>>, now: Long, device: String): List<String> {
+        val back = ArrayList<String>()
+        fun bring(key: String, deletedAt: Long) {
+            val it = state.items[key] ?: return
+            if (!isGoneElsewhere(it) || it.time != deletedAt || !isAlive(state, key.substringAfter('/'))) return
+            it.change(it.local, now, device)
+            back += key
+        }
+        for ((key, at) in before) bring(key, at)
+        for (items in documents) for ((key, profile) in items) if (profile.deleted && key.startsWith("profile/"))
+            for (own in belongings(key)) items[own]?.let { if (it.deleted && it.time == profile.time && it.device == profile.device) bring(own, it.time) }
+        return back
+    }
+
+    /**
+     * Profiles that have a password here, while their keys are deleted from the shared data and the profile itself is alive: the password was
+     * taken off on another device, or an old version brought the profile back without its keys. The records can't tell which — the user decides.
+     */
+    fun lostKeys(state: SyncState): List<String> =
+        state.items.filter { (key, it) -> key.startsWith("pcrypto/") && isGoneElsewhere(it) && isAlive(state, key.substringAfter('/')) }.map { it.key.substringAfter('/') }
+
+    private fun belongings(profile: String) = OF_PROFILE.drop(1).map { it + profile.substringAfter('/') }
 
     private fun parsed(value: String): JSONObject? = try { JSONObject(value) } catch (_: JSONException) { null }
 }

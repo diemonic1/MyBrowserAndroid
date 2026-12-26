@@ -303,12 +303,20 @@ fun SyncQuestions() {
             "В профиле «$name» с прошлой синхронизации пропало закладок: ${q.count}. Если вы удалили их сами, они удалятся и на других устройствах. Если нет — вернутся из облака."
         is SyncQuestion.DeletedElsewhere -> "Профиль «$name» удалён на другом устройстве" to
             "Удалить его и здесь — со всеми вкладками, входами на сайты, закладками и историей? Вернуть их нельзя. Если оставить, профиль вернётся и на другие устройства."
+        is SyncQuestion.LostPassword -> "Пароль профиля «$name» есть только здесь" to
+            "На других устройствах этот профиль без пароля: его там сняли, или профиль удаляли, а потом вернули. Чтобы данные не ушли в облако без пароля профиля, здесь он не синхронизируется.\n\n" +
+            "Вернуть пароль на все устройства? Там попросят ввести его. Если пароль больше не нужен, снимите его и здесь: «Настройки» → «Профили»."
     }
     ConfirmDialog(title, onDismiss = { SyncHub.putOff(q) }) {
         Paragraph(text)
         Row(Modifier.fillMaxWidth().padding(top = 18.dp), Arrangement.spacedBy(10.dp, Alignment.End)) {
-            PillButton(if (q is SyncQuestion.MassDelete) "Удалить везде" else "Удалить") { SyncHub.answer(q, delete = true) }
-            PillButton(if (q is SyncQuestion.MassDelete) "Вернуть" else "Оставить", filled = true) { SyncHub.answer(q, delete = false) }
+            if (q is SyncQuestion.LostPassword) PillButton("Не сейчас") { SyncHub.putOff(q) }
+            else PillButton(if (q is SyncQuestion.MassDelete) "Удалить везде" else "Удалить") { SyncHub.answer(q, delete = true) }
+            PillButton(when (q) {
+                is SyncQuestion.MassDelete -> "Вернуть"
+                is SyncQuestion.DeletedElsewhere -> "Оставить"
+                is SyncQuestion.LostPassword -> "Вернуть пароль"
+            }, filled = true) { SyncHub.answer(q, delete = false) }
         }
     }
 }

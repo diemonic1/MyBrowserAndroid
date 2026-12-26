@@ -21,7 +21,7 @@ class ProfileDeletedSyncTest {
         set(value) { if (value == null) avatars.remove(P) else avatars[P] = value.toByteArray() }
     private fun TestDevice.delete() { removeProfile(P); avatar = null }
     /** "Оставить", as SyncHub.answer does. */
-    private fun TestDevice.keep() { for (key in CommonRecords.OF_PROFILE) engine.restore(key + P) }
+    private fun TestDevice.keep() { engine.restoreProfile(P) }
     private fun TestDevice.asks() = engine.deletedElsewhere("profile/") == listOf("profile/$P")
 
     /** Both have the profile with a picture and a colour; it is deleted on the first one, the second one knows of it. */
@@ -38,6 +38,7 @@ class ProfileDeletedSyncTest {
         a.delete()
         sync(a, b)
         assertTrue(b.asks())
+        assertEquals("the question about the profile itself comes first", emptyList<String>(), b.engine.lostKeys())
         return a to b
     }
 
@@ -133,6 +134,148 @@ class ProfileDeletedSyncTest {
         assertEquals(keys.crypto, a.profile(P)!!.crypto)
         assertEquals(RED to RED, a.profile(P)!!.color to b.profile(P)!!.color)
         assertEquals("лицо" to "лицо", a.avatar to b.avatar)
+    }
+
+    // ───────────────────────────── a password here, no keys in the shared data ─────────────────────────────
+
+    /** Both have the profile with a password, a picture and a colour. */
+    private fun locked(): Pair<TestDevice, TestDevice> {
+        val a = device("aaa", pc = true)
+        val b = device("bbb")
+        a.addProfile(ProfileInfo(P, "Работа", createdUtc = "2026-01-01T00:00:00Z", color = RED, crypto = keys.crypto))
+        a.keys[P] = keys.privateKey.copyOf()
+        a.avatar = "лицо"
+        sync(a, b)
+        b.keys[P] = keys.privateKey.copyOf()
+        b.link("mine", profile = P)
+        sync(b, a)
+        assertEquals(1 to 1, a.seal() to b.seal())
+        return a to b
+    }
+
+    /** The first byte of the profile's file: 1 — closed with its key, 0 — only with the password of the sync. */
+    private fun TestDevice.seal() = content("p-$P")[0].toInt()
+    private fun TestDevice.dropPassword() = setPassword(P, null, null)
+    private fun assertWhole(name: String, vararg devices: TestDevice) = devices.forEach {
+        assertEquals(listOf(name, keys.crypto, RED, "лицо"), listOf(it.profile(P)?.name, it.profile(P)?.crypto, it.profile(P)?.color, it.avatar))
+    }
+
+    /** The password was taken off on another device: here it is still set, and nothing goes out without its key until the user decides. */
+    @Test fun withoutItsKeysAProfileWithAPasswordSendsNothing() {
+        val (a, b) = locked()
+        a.dropPassword()
+        sync(a)
+        assertEquals("taken off on purpose", 0, a.seal())
+        sync(b)
+        b.link("secret", profile = P)
+        sync(b)
+        b.restart()
+        sync(b, b)
+        assertEquals(1, b.seal())
+        assertEquals(1, b.content("h-$P")[0].toInt())
+        assertTrue(b.engine.skipped.getValue(P), "только на этом телефоне" in b.engine.skipped.getValue(P))
+        assertFalse(b.asks())
+        assertFalse(b.published("c", "profile/$P")!!.deleted)
+        assertEquals(listOf(P), b.engine.lostKeys())
+    }
+
+    /** "Вернуть пароль": the same state of the records as after "Оставить" in the old versions of the PC, which lost the keys. */
+    @Test fun lostPasswordComesBackForEveryone() {
+        val (a, b) = locked()
+        a.dropPassword()
+        sync(a, b)
+        b.restart()
+        sync(b)
+        b.keep()
+        sync(b)
+        assertFalse(b.published("c", "pcrypto/$P")!!.deleted)
+        assertEquals(1, b.seal())
+        assertEquals(emptyList<String>() to false, b.engine.lostKeys() to (P in b.engine.skipped))
+        sync(a)
+        assertTrue("Задайте этот же пароль" in a.engine.skipped.getValue(P))
+    }
+
+    /** Also when nobody here has ever synced: the cloud says there is no password. */
+    @Test fun withoutItsKeysNothingGoesAfterAFreshStart() {
+        val (a, b) = locked()
+        a.dropPassword()
+        sync(a)
+        b.stateFiles.files.clear()
+        cloud.files.keys.removeAll { it.startsWith("mybrowser/devices/bbb/") }
+        b.restart()
+        sync(b, b)
+        assertFalse(b.ownFiles().toString(), b.ownFiles().any { it.endsWith("-$P") })
+        assertTrue(P in b.engine.skipped)
+    }
+
+    @Test fun passwordTakenOffHereTooSyncsAgain() {
+        val (a, b) = locked()
+        a.dropPassword()
+        sync(a, b)
+        b.dropPassword()
+        sync(b, a)
+        assertEquals(0, b.seal())
+        assertFalse(P in b.engine.skipped)
+        assertTrue("mine" in a.bookmarks(P).items)
+    }
+
+    @Test fun passwordJustSetGoesOutClosed() {
+        val a = device("aaa")
+        a.addProfile(ProfileInfo(P, "Работа", createdUtc = "2026-01-01T00:00:00Z"))
+        sync(a)
+        assertEquals(0, a.seal())
+        a.setPassword(P, keys.crypto, keys.privateKey.copyOf())
+        sync(a)
+        assertEquals(1, a.seal())
+        assertFalse(P in a.engine.skipped)
+    }
+
+    // ───────────────────────────── renamed here later than deleted there ─────────────────────────────
+
+    @Test fun renamedBeforeTheDeletionHasComeIsKeptAsAWhole() {
+        val (a, b) = locked()
+        a.delete()
+        sync(a)
+        b.changeProfile(P) { it.copy(name = "Другое") }
+        sync(b)
+        assertFalse(b.asks())
+        assertEquals(1, b.seal())
+        assertFalse(P in b.engine.skipped)
+        for (key in CommonRecords.OF_PROFILE) assertFalse(key, b.published("c", key + P)!!.deleted)
+        sync(a)
+        assertWhole("Другое", a, b)
+    }
+
+    /** The deletion comes through a third device: the one that deleted is gone. */
+    @Test fun renamedBeforeTheDeletionHasComeThroughAnother() {
+        val (a, b) = locked()
+        val c = device("ccc", pc = true)
+        sync(c)
+        a.delete()
+        sync(a, c)
+        c.delete()
+        sync(c)
+        cloud.files.keys.removeAll { it.startsWith("mybrowser/devices/aaa/") }
+        b.changeProfile(P) { it.copy(name = "Другое") }
+        sync(b)
+        assertEquals(1, b.seal())
+        sync(c)
+        assertWhole("Другое", b, c)
+    }
+
+    /** The password was taken off first, the profile was deleted later: that isn't one deletion, the keys don't come back by themselves. */
+    @Test fun passwordTakenOffBeforeTheDeletionIsAsked() {
+        val (a, b) = locked()
+        a.dropPassword()
+        sync(a)
+        a.delete()
+        sync(a)
+        b.changeProfile(P) { it.copy(name = "Другое") }
+        sync(b, b)
+        assertFalse(b.asks())
+        assertEquals(1, b.seal())
+        assertTrue(b.published("c", "pcrypto/$P")!!.deleted)
+        assertEquals(listOf(P), b.engine.lostKeys())
     }
 
     private companion object {

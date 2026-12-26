@@ -277,11 +277,18 @@ class SyncEngine(
     fun deletedElsewhere(prefix: String): List<String> =
         common?.let { c -> synchronized(c) { c.items.filter { (key, it) -> it.deleted && it.hasLocal && key.startsWith(prefix) }.keys.toList() } }.orEmpty()
 
-    /** To keep what was deleted on another device: the record is alive again, for everyone. */
-    fun restore(itemKey: String) {
+    /**
+     * To keep a profile deleted on another device, or to bring back its lost keys: it and all that belongs to it are alive again, for everyone.
+     * In one piece: a pass never finds the profile without its keys.
+     */
+    fun restoreProfile(id: String) {
         val c = common ?: return
-        synchronized(c) { c.items[itemKey]?.let { if (it.deleted && it.local != null) { it.change(it.local, now(), device); noteMine("c", listOf(itemKey)) } } }
+        synchronized(c) { noteMine("c", CommonRecords.restore(c, id, now(), device)) }
+        recheck(id)
     }
+
+    /** Profiles with a password whose keys are gone from the shared data: their files aren't sent ([CommonRecords.lostKeys]). */
+    fun lostKeys(): List<String> = common?.let { synchronized(it) { CommonRecords.lostKeys(it) } }.orEmpty()
 
     private fun syncCommon(output: MutableMap<String, Outgoing>) {
         val state = common ?: (stateOf(readState(host.stateFiles, COMMON, written))).also { common = it }
@@ -289,12 +296,10 @@ class SyncEngine(
         val blobs = HashMap<String, () -> ByteArray?>()
         val local = host.captureCommon(blobs)
         val pending = synchronized(state) {
-            val deleted = deletedElsewhere("profile/")
-            val edits = state.diff(local, now(), device, state.isNew && documents.isNotEmpty(), PhoneRecords::keepUnknown)
-            noteMine("c", edits)
-            // Renamed before the answer, the profile is alive again for everyone: with its keys, or its files would go to the cloud unlocked.
-            for (key in deleted) if (key in edits) for (kind in CommonRecords.OF_PROFILE) restore(kind + key.removePrefix("profile/"))
+            val gone = CommonRecords.deletedWithProfile(state)
+            noteMine("c", state.diff(local, now(), device, state.isNew && documents.isNotEmpty(), PhoneRecords::keepUnknown))
             for ((id, news) in mergeAll(state, documents)) noteGot(id, SyncKind.count(news))
+            noteMine("c", CommonRecords.restoreRevived(state, gone, documents.map { it.items }, now(), device))
             wanted(state)
         }
         if (pending.isNotEmpty() && !dry) {
@@ -330,6 +335,11 @@ class SyncEngine(
         val crypto = commonValue("pcrypto/${p.id}")?.let { ProfileCrypto.fromJson(JSONObject(it)) }
         if (crypto != null && p.crypto?.publicKey != crypto.publicKey) {
             skippedNow[p.id] = "Профилю «${p.name}» задали пароль на другом устройстве. Задайте этот же пароль здесь — и он снова будет синхронизироваться."
+            return
+        }
+        // A password here, but no keys in the shared data: the files would be closed only with the password of the sync.
+        if (crypto == null && p.hasPassword) {
+            skippedNow[p.id] = "У профиля «${p.name}» пароль есть только на этом телефоне, поэтому он не синхронизируется. Верните пароль на остальные устройства или снимите его и здесь."
             return
         }
         skippedNow.remove(p.id)

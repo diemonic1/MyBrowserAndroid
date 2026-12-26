@@ -25,6 +25,16 @@ class TabsHistoryTest {
         assertSame(t, t.update("gone", "x", ""))
     }
 
+    @Test fun backReturnsToTheTabWithTheLink() {
+        val t = Tabs().plus(TabState("a", "u", "")).plus(TabState("b", "u", "", opener = "a"))
+        assertEquals("a", t.openerOf("b"))
+        assertNull(t.openerOf("a"))
+        assertNull(t.without("a").openerOf("b"))
+        assertEquals("a", Tabs.fromJson(JSONObject(t.toJson().toString())).openerOf("b"))
+        val back = t.without("a").restore(TabState("a2", "u", ""), 0).renamedOpeners(mapOf("a" to "a2"))
+        assertEquals("a2", back.openerOf("b"))
+    }
+
     @Test fun closedTabsComeBackToTheirPlaces() {
         val all = Tabs(listOf("a", "b", "c", "d").map { TabState(it, it, "") }, "d")
         var t = all.without("b").without("d")

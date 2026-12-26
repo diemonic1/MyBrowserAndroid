@@ -7,7 +7,7 @@
 |---|---|---|
 | `settings.json` | настройки, общие для профилей; имена и значения — как в `UiSettings` ПК | `data/Settings.kt` |
 | `profiles.json` | список профилей; `default` есть всегда, первый, без пароля. `Last` — открыть при запуске, `Deleted` — удалить профили WebView | `data/Profiles.kt` |
-| `profiles/<id>/tabs.json` | открытые вкладки; `Desktop` — версия для ПК, `Saved` — открыта сохранённая страница; только этот телефон | `data/Tabs.kt` |
+| `profiles/<id>/tabs.json` | открытые вкладки; `Desktop` — версия для ПК, `Saved` — открыта сохранённая страница, `Opener` — вкладка, со ссылки которой открыта; только этот телефон | `data/Tabs.kt` |
 | `profiles/<id>/bookmarks.json` | закладки: записи `bm/` и порядок `bmo/` раздельно, как в `SYNC.md` | `data/Bookmarks.kt`, `BOOKMARKS.md` |
 | `profiles/<id>/history.json` | история, до 5000, новые первыми | `data/History.kt` |
 | `profiles/<id>/tab-state/<вкладка>` | история «Назад» вкладки (`web/PageState.kt`); удаляется вместе с вкладкой |

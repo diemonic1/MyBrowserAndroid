@@ -57,6 +57,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import com.lokal.browser.data.AppData
 import com.lokal.browser.web.Browser
 import com.lokal.browser.web.Page
 import com.lokal.browser.web.PageError
@@ -79,8 +80,9 @@ fun PageScreen(page: Page, visible: Boolean, drawn: Boolean) {
     var panelHeight by remember { mutableIntStateOf(0) }
     val keyboard = WindowInsets.ime.getBottom(density) > 0
 
-    // First through the page's history, then to the main screen; the tab stays.
-    BackHandler(enabled = visible && page.hasBack) { page.back() }
+    // First through the page's history, then to the tab whose link opened this one, then to the main screen; the tab stays.
+    val opener = AppData.tabs.openerOf(page.tabId)
+    BackHandler(enabled = visible && (page.hasBack || opener != null)) { if (page.hasBack) page.back() else opener?.let(::showTab) }
 
     DisposableEffect(visible) {
         if (Browser.isIn(activity)) Browser.setOnScreen(visible)
@@ -96,14 +98,16 @@ fun PageScreen(page: Page, visible: Boolean, drawn: Boolean) {
         }
     }
 
-    // Another tab in place of this one (a link opened a new tab): it comes from the right. Nothing else covers the change.
+    // Another tab in place of this one (a link opened a new tab): it comes from the right,
+    // and the one returned to — from the left. Nothing else covers the change.
     val arrive = remember { Animatable(0f) }
     var shownPage by remember { mutableStateOf(page) }
     LaunchedEffect(page) {
         if (shownPage === page) return@LaunchedEffect
+        val returned = AppData.tabs.openerOf(shownPage.tabId) == page.tabId
         shownPage = page
         if (!visible) return@LaunchedEffect
-        arrive.snapTo(1f)
+        arrive.snapTo(if (returned) -1f else 1f)
         arrive.animateTo(0f, Motion.move())
     }
 

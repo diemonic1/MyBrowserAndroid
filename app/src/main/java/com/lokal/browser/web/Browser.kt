@@ -76,9 +76,10 @@ object Browser : Page.Events {
 
     fun detach(activity: Activity) { if (context.baseContext === activity) context.baseContext = BrowserApp.instance }
 
-    fun openTab(url: String) {
+    /** [opener] — the tab with the link, "Back" returns to it. */
+    fun openTab(url: String, opener: String? = null) {
         val page = newPage(null)
-        AppData.changeTabs { it.plus(TabState(page.tabId, url, "")) }
+        AppData.changeTabs { it.plus(TabState(page.tabId, url, "", opener = opener)) }
         makeCurrent(page)
         page.load(url)
     }
@@ -205,11 +206,13 @@ object Browser : Page.Events {
 
     fun undoClosing() {
         // Backwards: each index was right after the closings before it.
+        val ids = closed.associate { it.tab.id to HistoryEntry.newId() }
         for (c in closed.asReversed()) {
-            val tab = c.tab.copy(id = HistoryEntry.newId())
+            val tab = c.tab.copy(id = ids.getValue(c.tab.id))
             Snapshots.rename(c.tab.id, tab.id)
             AppData.changeTabs { it.restore(tab, c.index) }
         }
+        AppData.changeTabs { it.renamedOpeners(ids) }
         closed = emptyList()
     }
 
@@ -342,7 +345,7 @@ object Browser : Page.Events {
 
     override fun onNewWindow(opener: Page): Page {
         val page = newPage(opener)
-        AppData.changeTabs { it.plus(TabState(page.tabId, "about:blank", "", page.desktop)) }
+        AppData.changeTabs { it.plus(TabState(page.tabId, "about:blank", "", page.desktop, opener = opener.tabId)) }
         makeCurrent(page)
         return page
     }

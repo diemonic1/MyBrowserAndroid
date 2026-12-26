@@ -23,7 +23,7 @@ fun openPressMenu(target: Page.PressTarget) {
     val from = Browser.current?.url.orEmpty()
     val actions = buildList {
         if (isWebUrl(link)) {
-            add(MenuAction(Lucide.SquarePlus, "Открыть в новой вкладке") { openInNewTab(link!!) })
+            add(MenuAction(Lucide.SquarePlus, "Открыть в новой вкладке") { openFromPage(link!!) })
             add(MenuAction(Lucide.Copy, "Скопировать ссылку") { copy(link!!) })
             add(MenuAction(Lucide.Share2, "Поделиться ссылкой") { share(link!!) })
             add(MenuAction(Lucide.Download, "Скачать по ссылке") { download(link!!, from) })
@@ -31,8 +31,8 @@ fun openPressMenu(target: Page.PressTarget) {
         if (image != null) {
             val line = isNotEmpty()
             if (isWebUrl(image)) {
-                add(MenuAction(Lucide.Image, "Открыть картинку", divider = line) { openInNewTab(image) })
-                add(MenuAction(Lucide.Search, "Найти картинку") { openInNewTab(imageSearchUrl(AppData.settings.imageSearchEngine, image)) })
+                add(MenuAction(Lucide.Image, "Открыть картинку", divider = line) { openFromPage(image) })
+                add(MenuAction(Lucide.Search, "Найти картинку") { openFromPage(imageSearchUrl(AppData.settings.imageSearchEngine, image)) })
                 add(MenuAction(Lucide.ImageDown, "Скачать картинку") { download(image, from) })
                 add(MenuAction(Lucide.Copy, "Скопировать адрес картинки") { copy(image) })
                 add(MenuAction(Lucide.Share2, "Поделиться картинкой") { share(image) })

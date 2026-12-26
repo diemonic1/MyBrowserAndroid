@@ -60,7 +60,7 @@ fun openInNewTab(url: String) {
     Ui.open(Screen.Page)
 }
 
-/** A link or a picture of the page on the screen: "Back" from the new tab returns to this one. */
+/** A link or a picture of the page on the screen: "Back" from the new tab closes it and returns to this one. */
 fun openFromPage(url: String) {
     Browser.openTab(url, Browser.current?.tabId)
     Ui.open(Screen.Page)

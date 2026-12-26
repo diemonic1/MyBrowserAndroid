@@ -80,9 +80,9 @@ fun PageScreen(page: Page, visible: Boolean, drawn: Boolean) {
     var panelHeight by remember { mutableIntStateOf(0) }
     val keyboard = WindowInsets.ime.getBottom(density) > 0
 
-    // First through the page's history, then to the tab whose link opened this one, then to the main screen; the tab stays.
+    // First through the page's history, then to the tab whose link opened this one (this one closes), then to the main screen (the tab stays).
     val opener = AppData.tabs.openerOf(page.tabId)
-    BackHandler(enabled = visible && (page.hasBack || opener != null)) { if (page.hasBack) page.back() else opener?.let(::showTab) }
+    BackHandler(enabled = visible && (page.hasBack || opener != null)) { if (page.hasBack) page.back() else Browser.returnToOpener() }
 
     DisposableEffect(visible) {
         if (Browser.isIn(activity)) Browser.setOnScreen(visible)
@@ -102,14 +102,18 @@ fun PageScreen(page: Page, visible: Boolean, drawn: Boolean) {
     // and the one returned to — from the left. Nothing else covers the change.
     val arrive = remember { Animatable(0f) }
     var shownPage by remember { mutableStateOf(page) }
+    // Remembered: the tab returned from is already closed.
+    var shownOpener by remember { mutableStateOf(opener) }
     LaunchedEffect(page) {
         if (shownPage === page) return@LaunchedEffect
-        val returned = AppData.tabs.openerOf(shownPage.tabId) == page.tabId
+        val returned = shownOpener == page.tabId
         shownPage = page
+        shownOpener = opener
         if (!visible) return@LaunchedEffect
         arrive.snapTo(if (returned) -1f else 1f)
         arrive.animateTo(0f, Motion.move())
     }
+    LaunchedEffect(opener) { if (shownPage === page) shownOpener = opener }
 
     Box(
         // In the small window there is only the video.

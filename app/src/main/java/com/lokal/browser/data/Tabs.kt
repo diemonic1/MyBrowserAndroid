@@ -6,7 +6,7 @@ import org.json.JSONObject
 /** An open tab. [id] stays while it is open, also after a restart; other devices see it with the address and the title (SYNC.md, 5.4). */
 data class TabState(val id: String, val url: String, val title: String, val desktop: Boolean = false,
     /** The saved page it shows, without the internet. */ val saved: String? = null,
-    /** The tab whose link opened it: "Back" returns there. */ val opener: String? = null)
+    /** The tab whose link opened it: "Back" closes this one and returns there. */ val opener: String? = null)
 
 /** Open tabs of a profile, oldest first. [activeId] — the tab last looked at. */
 data class Tabs(val items: List<TabState> = emptyList(), val activeId: String? = null) {

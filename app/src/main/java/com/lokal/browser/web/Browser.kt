@@ -76,7 +76,7 @@ object Browser : Page.Events {
 
     fun detach(activity: Activity) { if (context.baseContext === activity) context.baseContext = BrowserApp.instance }
 
-    /** [opener] — the tab with the link, "Back" returns to it. */
+    /** [opener] — the tab with the link, "Back" closes the new one and returns to it. */
     fun openTab(url: String, opener: String? = null) {
         val page = newPage(null)
         AppData.changeTabs { it.plus(TabState(page.tabId, url, "", opener = opener)) }
@@ -227,6 +227,15 @@ object Browser : Page.Events {
         remove(id)
         deleteFiles(id)
         if (shown) onClosedByPage(null)
+    }
+
+    /** "Back" from a tab opened by a link: it closes for good, the tab with the link is shown. */
+    fun returnToOpener() {
+        val id = current?.tabId ?: return
+        val opener = AppData.tabs.openerOf(id) ?: return
+        remove(id)
+        deleteFiles(id)
+        showTab(opener)
     }
 
     private fun deleteFiles(id: String) {

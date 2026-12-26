@@ -77,18 +77,24 @@ object CommonRecords {
     }
 
     /**
-     * Chosen colours, after [apply]: a new profile comes together with its own. Not a colour — nothing changes. [shared] — what the cloud
-     * says of another record: the colour of a profile deleted elsewhere is deleted too, but here the profile lives until the user decides.
+     * Chosen colours, after [apply]: a new profile comes together with its own. Not a colour — nothing changes. [shared] — as in [keeps].
      */
     fun applyColors(profiles: Profiles, changes: Map<String, String?>, shared: (key: String) -> String?): Profiles {
         var new = profiles
         for ((key, value) in changes) {
             val id = key.removePrefix("pcolor/")
-            if (id == key || (if (value == null) shared("profile/$id") == null else color(value) == null)) continue
+            if (id == key || keeps(key, value, shared) || (value != null && color(value) == null)) continue
             new = new.change(id) { it.copy(color = value?.let(::color)) }
         }
         return new
     }
+
+    /**
+     * The record is deleted together with its whole profile, which lives here until the user decides: what is here stays, and the state of
+     * the sync remembers it for "Оставить" ([SyncEngine.restore]). [shared] — what the cloud says of another record.
+     */
+    fun keeps(key: String, value: String?, shared: (key: String) -> String?): Boolean =
+        value == null && OF_PROFILE.any(key::startsWith) && shared("profile/" + key.substringAfter('/')) == null
 
     /** The value of `pcolor/<id>`; null — not a colour. */
     fun color(value: String): String? = ProfileColor.normal(JsonText.string(value))

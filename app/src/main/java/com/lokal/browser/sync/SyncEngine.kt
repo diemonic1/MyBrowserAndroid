@@ -289,7 +289,11 @@ class SyncEngine(
         val blobs = HashMap<String, () -> ByteArray?>()
         val local = host.captureCommon(blobs)
         val pending = synchronized(state) {
-            noteMine("c", state.diff(local, now(), device, state.isNew && documents.isNotEmpty(), PhoneRecords::keepUnknown))
+            val deleted = deletedElsewhere("profile/")
+            val edits = state.diff(local, now(), device, state.isNew && documents.isNotEmpty(), PhoneRecords::keepUnknown)
+            noteMine("c", edits)
+            // Renamed before the answer, the profile is alive again for everyone: with its keys, or its files would go to the cloud unlocked.
+            for (key in deleted) if (key in edits) for (kind in CommonRecords.OF_PROFILE) restore(kind + key.removePrefix("profile/"))
             for ((id, news) in mergeAll(state, documents)) noteGot(id, SyncKind.count(news))
             wanted(state)
         }

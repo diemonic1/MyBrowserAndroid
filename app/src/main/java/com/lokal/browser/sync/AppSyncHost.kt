@@ -73,7 +73,7 @@ class AppSyncHost(
         val done = changes.keys.filterTo(HashSet()) { CommonRecords.isDone(profiles, it, changes[it]) }
         for ((key, value) in changes) {
             val id = key.removePrefix("avatar/")
-            if (id == key || profiles.of(id) == null) continue
+            if (id == key || profiles.of(id) == null || CommonRecords.keeps(key, value, shared)) continue
             val png = value?.let { SyncEngine.hashOf(it)?.let(blob) }
             if (value != null && png == null) { done -= key; continue } // the next time
             AppData.inOrder {

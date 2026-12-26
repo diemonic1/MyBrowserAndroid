@@ -194,7 +194,7 @@ class TestDevice(val cloud: TestCloud, val id: String, val pc: Boolean = false, 
             check(supports(key)) { key }
             val id = key.substringAfter('/')
             when (key.substringBefore('/')) {
-                "avatar" -> blob(value?.let(SyncEngine::hashOf) ?: "").let { if (it == null) avatars.remove(id) else avatars[id] = it }
+                "avatar" -> if (!CommonRecords.keeps(key, value, shared)) blob(value?.let(SyncEngine::hashOf) ?: "").let { if (it == null) avatars.remove(id) else avatars[id] = it }
                 "ui", "ext" -> if (value == null) settings.remove(key) else settings[key] = value
                 "profile" -> if (value != null) JSONObject(value).let { v ->
                     val new = id !in profiles

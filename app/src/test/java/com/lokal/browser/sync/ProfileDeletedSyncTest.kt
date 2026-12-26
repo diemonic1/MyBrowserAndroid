@@ -278,7 +278,132 @@ class ProfileDeletedSyncTest {
         assertEquals(listOf(P), b.engine.lostKeys())
     }
 
+    // ───────────────────────────── a password set while the profile is closed ─────────────────────────────
+
+    /** A profile without a password, all its files are in the cloud, tabs and an icon too. */
+    private fun openInTheCloud(): TestDevice {
+        val a = device("aaa")
+        a.addProfile(ProfileInfo(P, "Работа", createdUtc = "2026-01-01T00:00:00Z"))
+        a.open = P
+        a.link("sent", profile = P)
+        a.files.getValue(P).write("tab-icons/ya.ru.png", ICON)
+        sync(a)
+        a.open = ProfileInfo.DEFAULT_ID
+        a.engine.forget(P)
+        sync(a)
+        for (name in listOf("p-$P", "h-$P", "t-$P", "b-$P")) assertEquals(name, 0, a.content(name)[0].toInt())
+        return a
+    }
+
+    /** What of the profile lies in the folder of the device without its key. */
+    private fun TestDevice.leftOpen() = ownFiles().filter { (it.endsWith("-$P") || it.startsWith("k-")) && content(it)[0].toInt() == 0 }
+
+    /** A new device that knows the password gets everything. */
+    private fun assertAllThere(why: String) {
+        val c = TestDevice(TestCloud().also { it.files.putAll(cloud.files) }, "ccc", clock = clock)
+        c.sync(true)
+        c.keys[P] = keys.privateKey.copyOf()
+        c.sync(true)
+        assertTrue(why, "sent" in c.bookmarks(P).items)
+        assertArrayEquals(why, ICON, c.files.getValue(P).files["tab-icons/ya.ru.png"])
+    }
+
+    @Test fun passwordSetOnAClosedProfileLeavesNothingOpenInTheCloud() {
+        val a = openInTheCloud()
+        a.link("unsent", profile = P)
+        a.setPassword(P, keys.crypto, null)
+        sync(a)
+        assertEquals(emptyList<String>(), a.leftOpen())
+        assertEquals("the old pack is gone, the new one is there", 1, a.ownFiles().count { it.startsWith("k-") })
+        for (name in listOf("p-$P", "h-$P", "t-$P", "b-$P")) assertTrue(name, name in a.manifest().files)
+        assertAllThere("closed")
+        // Once is enough.
+        cloud.written.clear()
+        cloud.read.clear()
+        a.sync()
+        a.restart()
+        a.sync()
+        assertEquals(emptyList<String>(), cloud.written)
+        assertEquals(emptyList<String>(), cloud.read.filter { it.startsWith("mybrowser/devices/aaa/") })
+        // Opened at last: what hadn't been sent goes too, the pictures don't go again.
+        a.keys[P] = keys.privateKey.copyOf()
+        a.open = P
+        sync(a)
+        assertTrue(cloud.written.toString(), cloud.written.none { "/k-" in it })
+        val b = device("bbb")
+        sync(b)
+        b.keys[P] = keys.privateKey.copyOf()
+        sync(b)
+        assertEquals(setOf("sent", "unsent"), b.bookmarks(P).items.keys)
+    }
+
+    /** Broken off at any file, with the app killed or not: nothing is lost for the others, and the next pass finishes the work. */
+    @Test fun closingTheFilesMayBreakOffAnywhere() {
+        for (killed in listOf(false, true)) {
+            var step = 0
+            while (true) {
+                cloud.files.clear()
+                val a = openInTheCloud()
+                a.setPassword(P, keys.crypto, null)
+                var left = step
+                cloud.failOn = { left-- == 0 }
+                val failed = try { sync(a); false } catch (_: S3Exception) { true }
+                cloud.failOn = { false }
+                val where = "step $step, killed $killed"
+                assertAllThere(where)
+                if (killed) a.restart()
+                a.sync()
+                assertEquals(where, emptyList<String>(), a.leftOpen().filterNot { it.startsWith("k-") })
+                assertAllThere(where)
+                sync(a)
+                assertEquals(where, emptyList<String>(), a.leftOpen())
+                assertEquals(where, 1, a.ownFiles().count { it.startsWith("k-") })
+                assertAllThere(where)
+                if (!failed) break
+                step++
+            }
+            assertTrue("$step", step >= 7)
+        }
+    }
+
+    /** The very first sending broke off at any file, and then the password was set: what had got there is closed too. */
+    @Test fun halfSentProfileIsClosedToo() {
+        for (step in 0..7) {
+            cloud.files.clear()
+            val a = device("aaa")
+            a.addProfile(ProfileInfo(P, "Работа", createdUtc = "2026-01-01T00:00:00Z"))
+            a.open = P
+            a.link("sent", profile = P)
+            a.files.getValue(P).write("tab-icons/ya.ru.png", ICON)
+            var left = step
+            cloud.failOn = { left-- == 0 }
+            try { sync(a) } catch (_: S3Exception) {}
+            cloud.failOn = { false }
+            a.open = ProfileInfo.DEFAULT_ID
+            a.setPassword(P, keys.crypto, null)
+            sync(a)
+            assertEquals("step $step", emptyList<String>(), a.leftOpen())
+            a.keys[P] = keys.privateKey.copyOf()
+            sync(a)
+            assertAllThere("step $step")
+        }
+    }
+
+    /** A profile that has come with its password and was never opened here: there is nothing to close, and nothing is looked for. */
+    @Test fun aProfileNeverOpenedHereAsksTheCloudForNothing() {
+        val a = device("aaa", pc = true)
+        val b = device("bbb")
+        a.addProfile(ProfileInfo(P, "Работа", createdUtc = "2026-01-01T00:00:00Z", crypto = keys.crypto))
+        a.keys[P] = keys.privateKey.copyOf()
+        sync(a, b)
+        cloud.read.clear()
+        sync(b)
+        assertEquals(emptyList<String>(), cloud.read.filter { it.startsWith("mybrowser/devices/bbb/") })
+        assertFalse(b.ownFiles().any { it.endsWith("-$P") })
+    }
+
     private companion object {
+        val ICON = "значок".toByteArray()
         const val P = "p1"
         const val RED = "#FF0000"
     }

@@ -178,7 +178,7 @@ class TestSyncActivity : Activity() {
         var records = PhoneRecords(files, Bookmarks(), emptyList())
         override fun supports(key: String) = key.startsWith("bm") || key.startsWith("h/") || key.startsWith("f/tab-icons/") || key.startsWith("profile/")
         override fun captureCommon(blobs: MutableMap<String, () -> ByteArray?>) = mapOf("profile/default" to """{"n":"Основной","b":false,"c":"2026-01-01T00:00:00Z"}""")
-        override fun applyCommon(changes: Map<String, String?>, blob: (String) -> ByteArray?) = changes.keys
+        override fun applyCommon(changes: Map<String, String?>, shared: (String) -> String?, blob: (String) -> ByteArray?) = changes.keys
         override fun profiles() = listOf(ProfileInfo(ProfileInfo.DEFAULT_ID, "Основной", createdUtc = "2026-01-01T00:00:00Z"))
         override fun read(profile: ProfileInfo) = records
         override fun commit(profile: ProfileInfo, old: ProfileRecords, new: ProfileRecords, history: Boolean): Boolean {

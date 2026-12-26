@@ -86,6 +86,9 @@ object ProfileManager {
 
     fun rename(id: String, name: String) = quick("Не получилось переименовать профиль") { AppData.changeProfiles { all -> all.change(id) { it.copy(name = name) } } }
 
+    /** Null — back to the one counted from the id. */
+    fun recolor(id: String, color: String?) = quick("Не получилось сохранить цвет") { AppData.changeProfiles { all -> all.change(id) { it.copy(color = color) } } }
+
     /** The private key, or null — the password is wrong. */
     suspend fun unlock(info: ProfileInfo, password: String): ByteArray? =
         withContext(Dispatchers.Default) { info.crypto?.let { ProfileVault.unlock(it, password) } }

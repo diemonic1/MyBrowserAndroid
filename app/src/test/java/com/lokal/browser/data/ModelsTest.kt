@@ -62,6 +62,10 @@ class ModelsTest {
         val crypto = ProfileCrypto("s", 600000, "w", "p")
         val list = listOf(ProfileInfo("default", "Основной"), ProfileInfo("abc", "Работа", true, "2026-01-01T00:00:00Z", crypto))
         assertEquals(list, Profiles.fromJson(again(Profiles(list).toJson())).items)
+        val coloured = list.map { it.copy(color = "#FF0000") }
+        assertEquals(coloured, Profiles.fromJson(again(Profiles(coloured).toJson())).items)
+        assertFalse("Color" in Profiles(list).toJson().toString())
+        assertEquals(list, Profiles.fromJson(Profiles(list.map { it.copy(color = "красный") }).toJson()).items)
         assertEquals("default", Profiles.fromJson(JSONObject()).items.single().id)
         // The default profile can't have a password, an id can't be a path.
         assertFalse(Profiles.fromJson(Profiles(listOf(list[0].copy(crypto = crypto))).toJson()).items.single().hasPassword)

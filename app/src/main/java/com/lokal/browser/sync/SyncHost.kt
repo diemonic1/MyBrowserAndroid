@@ -16,8 +16,11 @@ interface SyncHost {
 
     /** Settings, profiles, avatars. [blobs] — contents of the files the records refer to, by their hashes. */
     fun captureCommon(blobs: MutableMap<String, () -> ByteArray?>): Map<String, String>
-    /** Null — deleted. Returns what is applied, or deliberately isn't applied here; the rest will be offered again. */
-    fun applyCommon(changes: Map<String, String?>, blob: (hash: String) -> ByteArray?): Set<String>
+    /**
+     * Null — deleted. Returns what is applied, or deliberately isn't applied here; the rest will be offered again. [shared] — what the
+     * cloud says of a record, also one that hasn't changed now.
+     */
+    fun applyCommon(changes: Map<String, String?>, shared: (key: String) -> String?, blob: (hash: String) -> ByteArray?): Set<String>
 
     fun profiles(): List<ProfileInfo>
     /**

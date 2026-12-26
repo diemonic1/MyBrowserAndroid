@@ -1,5 +1,6 @@
 package com.lokal.browser.sync
 
+import com.lokal.browser.data.ProfileColor
 import com.lokal.browser.data.ProfileCrypto
 import com.lokal.browser.profiles.ProfileVault
 import org.json.JSONArray
@@ -115,8 +116,20 @@ class SyncVectorsTest {
         }
     }
 
+    @Test fun profileColor() {
+        val v = vectors.getJSONObject("profileColor")
+        val palette = v.getJSONArray("palette")
+        assertEquals(List(palette.length(), palette::getString), ProfileColor.PALETTE)
+        val ids = v.getJSONArray("defaults").objects()
+        assertTrue(ids.isNotEmpty())
+        for (x in ids) assertEquals(x.getString("hashHex") to x.getString("color"), x.getString("id").let { "%08x".format(ProfileColor.hashOf(it).toInt()) to ProfileColor.default(it) })
+        val records = JsonText.elements(JsonText.fields(JsonText.fields(text).getValue("profileColor")).getValue("records"))
+        assertTrue(records.isNotEmpty())
+        for (x in records.map(JsonText::fields)) assertEquals(x["value"], JsonText.string(x["color"]), CommonRecords.color(x.getValue("value")))
+    }
+
     @Test fun nothingIsForgotten() = assertEquals(
-        setOf("about", "deriveKey", "hash", "sealedFiles", "passwordProfile", "s3Requests", "legacyHistoryId", "diff", "merge"), vectors.keySetOf(),
+        setOf("about", "deriveKey", "hash", "sealedFiles", "passwordProfile", "s3Requests", "legacyHistoryId", "profileColor", "diff", "merge"), vectors.keySetOf(),
     ).also { assertTrue(text.isNotEmpty()) }
 
     private fun JSONObject.keySetOf() = keys().asSequence().toSet()

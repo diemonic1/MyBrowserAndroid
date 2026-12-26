@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.lokal.browser.data.AppData
+import com.lokal.browser.data.ProfileColor
 import com.lokal.browser.data.ProfileInfo
 import com.lokal.browser.profiles.ProfileManager
 import com.lokal.browser.profiles.ProfileVault
@@ -61,6 +62,7 @@ sealed interface ProfileQuestion {
     /** [key] — of the present password; null — there was none. */
     class NewPassword(val profile: ProfileInfo, val key: ByteArray?) : ProfileQuestion
     data class Delete(val profile: ProfileInfo) : ProfileQuestion
+    data class Color(val profile: ProfileInfo) : ProfileQuestion
 }
 
 /** The first button of the panel. */
@@ -74,19 +76,21 @@ fun openProfiles() {
 /** Settings → "Профили": the same list and a new one, which is made only here. */
 @Composable
 fun ProfilesSettings() = SettingsPage("Профили") {
-    Hint("У каждого профиля свои вкладки, закладки, история, кнопки и входы на сайты.")
-    for (p in AppData.profiles.items) key(p.id) { ProfileRow(p, onOpen = { openProfile(p) }, onMore = { openProfileMenu(p) }) }
+    Hint("У каждого профиля свои вкладки, закладки, история, кнопки и входы на сайты. Цвет можно поменять — он общий с компьютером.")
+    for (p in AppData.profiles.items) key(p.id) { ProfileRow(p, onOpen = { openProfile(p) }, onMore = { openProfileMenu(p) }, onColor = { Ui.profile = ProfileQuestion.Color(p) }) }
     Box(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) { PillButton("Новый профиль") { if (ProfileManager.canOpenOthers()) Ui.profile = ProfileQuestion.Name(null) } }
 }
 
+/** [onColor] — the cell of the colour, only in the settings. */
 @Composable
-private fun ProfileRow(p: ProfileInfo, onOpen: () -> Unit, onMore: () -> Unit) {
+internal fun ProfileRow(p: ProfileInfo, onOpen: () -> Unit, onMore: () -> Unit, onColor: (() -> Unit)? = null) {
     val current = p.id == AppData.profile.id
     Row(Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(start = 16.dp, end = 6.dp, top = 5.dp, bottom = 5.dp), verticalAlignment = Alignment.CenterVertically) {
         ProfileBadge(p, 34.dp)
         Text(p.name, Modifier.weight(1f).padding(horizontal = 14.dp), style = Lk.sansStyle(16.sp, if (current) FontWeight.SemiBold else FontWeight.Normal), maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (p.hasPassword) Icon(Lucide.Lock, null, Modifier.size(17.dp).label("С паролем"), tint = Lk.muted)
         if (current) Icon(Lucide.Check, null, Modifier.padding(start = 12.dp).size(19.dp).label("Открыт сейчас"), tint = Lk.accent)
+        if (onColor != null) ColorCell(ProfileColor.of(p), onColor, Modifier.padding(start = 4.dp).label("Цвет профиля ${p.name}"))
         IconBtn(Lucide.EllipsisVertical, onMore, Modifier.label("Действия с профилем ${p.name}"), tint = Lk.muted, size = 20.dp)
     }
 }
@@ -114,6 +118,7 @@ private fun openProfileMenu(p: ProfileInfo) {
         add(MenuAction(Lucide.Pencil, "Переименовать") { Ui.profile = ProfileQuestion.Name(p) })
         add(MenuAction(Lucide.Image, "Сменить аватарку") { FileChooser.picture { if (it != null) Avatars.choose(p.id, it) } })
         if (Avatars.of(p.id) != null) add(MenuAction(Lucide.ImageOff, "Убрать аватарку") { Avatars.remove(p.id) })
+        if (p.color != null) add(MenuAction(Lucide.RotateCcw, "Вернуть цвет по умолчанию") { ProfileManager.recolor(p.id, null) })
         if (p.isDefault) return@buildList
         if (!p.hasPassword) add(MenuAction(Lucide.Lock, "Задать пароль") { askNewPassword(p) }) else {
             add(MenuAction(Lucide.KeyRound, "Сменить пароль") {
@@ -138,6 +143,7 @@ fun ProfileDialogs() {
         is ProfileQuestion.Name -> NameDialog(q.profile)
         is ProfileQuestion.Unlock -> UnlockDialog(q)
         is ProfileQuestion.NewPassword -> NewPasswordDialog(q)
+        is ProfileQuestion.Color -> ColorDialog(q.profile, ::close) { close(); ProfileManager.recolor(q.profile.id, it) }
         is ProfileQuestion.Delete -> ConfirmDialog("Удалить профиль «${q.profile.name}»?", ::close) {
             Text("Удалятся все его вкладки, входы на сайты, закладки, история и кнопки. Вернуть их нельзя. Скачанные файлы останутся.", style = Lk.sansStyle(15.sp))
             DialogButtons("Удалить", onCancel = ::close) { close(); ProfileManager.delete(q.profile.id) }
@@ -227,7 +233,7 @@ private fun NewPasswordDialog(q: ProfileQuestion.NewPassword) {
                     style = Lk.sansStyle(14.sp),
                 )
                 Text(
-                    "Входы на сайты, кеш страниц и то, что сайты сами хранят на телефоне, не шифруются: они остаются в хранилище приложения. Скачанные файлы видны в общей папке «Загрузки», а имя и аватарка профиля — в списке.",
+                    "Входы на сайты, кеш страниц и то, что сайты сами хранят на телефоне, не шифруются: они остаются в хранилище приложения. Скачанные файлы видны в общей папке «Загрузки», а имя, цвет и аватарка профиля — в списке.",
                     Modifier.padding(top = 8.dp, bottom = 12.dp), style = Lk.sansStyle(14.sp, color = Lk.muted),
                 )
             }

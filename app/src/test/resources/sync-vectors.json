@@ -82,6 +82,44 @@
     "ticks": 639029198450000000,
     "id": "a78965561e6eae5d"
   },
+  "profileColor": {
+    "note": "цвет профиля по умолчанию: palette[FNV-1a 32 бита от UTF-8 id, без знака, по модулю 12]; records — значение записи pcolor/<id> и какой цвет из него берётся (null — запись пропускается)",
+    "palette": [
+      "#FF4060",
+      "#C43300",
+      "#EE7430",
+      "#946320",
+      "#C29200",
+      "#8AA80F",
+      "#0A8F35",
+      "#22AD96",
+      "#107C96",
+      "#1FA2FF",
+      "#2F5FD0",
+      "#CC1A73"
+    ],
+    "defaults": [
+      { "id": "default", "hashHex": "933b5bde", "color": "#0A8F35" },
+      { "id": "p1", "hashHex": "a04ed67a", "color": "#2F5FD0" },
+      { "id": "a", "hashHex": "e40c292c", "color": "#C29200" },
+      { "id": "b", "hashHex": "e70c2de5", "color": "#C43300" },
+      { "id": "work-2", "hashHex": "4680a4df", "color": "#946320" },
+      { "id": "A", "hashHex": "c40bf6cc", "color": "#FF4060" },
+      { "id": "a_b", "hashHex": "1ba46871", "color": "#1FA2FF" },
+      { "id": "0123456789abcdef0123456789abcdef", "hashHex": "86d04db5", "color": "#1FA2FF" },
+      { "id": "3f2b8c1d4e5a69780b1c2d3e4f5a6b7c", "hashHex": "a0edf189", "color": "#C43300" },
+      { "id": "ffffffffffffffffffffffffffffffff", "hashHex": "ed928645", "color": "#C43300" }
+    ],
+    "records": [
+      { "value": "#12ABEF", "color": "#12ABEF" },
+      { "value": "#12abef", "color": "#12ABEF" },
+      { "value": "12ABEF", "color": null },
+      { "value": "#FF12ABEF", "color": null },
+      { "value": "#12ABE", "color": null },
+      { "value": "red", "color": null },
+      { "value": 5, "color": null }
+    ]
+  },
   "diff": [
     {
       "name": "новая запись",

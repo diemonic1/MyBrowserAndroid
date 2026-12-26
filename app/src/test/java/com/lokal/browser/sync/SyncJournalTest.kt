@@ -13,8 +13,8 @@ class SyncJournalTest {
         assertEquals(mapOf(SyncKind.Bookmarks to 1), SyncKind.count(listOf("bm/a", "bmo/", "bmo/b")))
         assertEquals(mapOf(SyncKind.Bookmarks to 1), SyncKind.count(listOf("bmo/")))
         assertEquals(
-            mapOf(SyncKind.Settings to 1, SyncKind.Profiles to 2, SyncKind.Extensions to 1, SyncKind.Sites to 1, SyncKind.Icons to 1, SyncKind.StartPage to 1, SyncKind.History to 1, SyncKind.Other to 1),
-            SyncKind.count(listOf("ui/A", "profile/x", "avatar/x", "ext/x", "site/x", "sites", "f/tab-icons/x", "f/tablo/x", "h/1", "new/1")),
+            mapOf(SyncKind.Settings to 1, SyncKind.Profiles to 3, SyncKind.Extensions to 1, SyncKind.Sites to 1, SyncKind.Icons to 1, SyncKind.StartPage to 1, SyncKind.History to 1, SyncKind.Other to 1),
+            SyncKind.count(listOf("ui/A", "profile/x", "pcolor/x", "avatar/x", "ext/x", "site/x", "sites", "f/tab-icons/x", "f/tablo/x", "h/1", "new/1")),
         )
     }
 

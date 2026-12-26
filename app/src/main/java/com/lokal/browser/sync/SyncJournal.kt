@@ -23,7 +23,7 @@ enum class SyncKind(val title: String) {
         private fun of(key: String): SyncKind = when (key.substringBefore('/')) {
             "bm", "bmo" -> Bookmarks
             "ui" -> Settings
-            "profile", "pcrypto", "avatar" -> Profiles
+            "profile", "pcrypto", "pcolor", "avatar" -> Profiles
             "ext", "exh", "pins" -> Extensions
             "site", "sites" -> Sites
             "h" -> History

@@ -28,6 +28,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
+import com.lokal.browser.data.ProfileColor
+import com.lokal.browser.data.ProfileInfo
 import com.lokal.browser.sync.JournalEntry
 import com.lokal.browser.sync.SharedTab
 import com.lokal.browser.sync.SyncKind
@@ -67,6 +69,13 @@ fun TestViews(view: String) {
             val bands = List(6) { n -> android.graphics.Bitmap.createBitmap(1080, 1024, android.graphics.Bitmap.Config.ARGB_8888).also { it.eraseColor(COLOURS[n % COLOURS.size].toInt()) } }
             com.lokal.browser.web.PageShot(bands, 1080, 1024 * bands.size, cut = true)
         }) { }
+        "colors" -> Column(Modifier.fillMaxSize().background(Lk.bg).statusBarsPadding()) {
+            val given = ProfileColor.PALETTE.take(6) + listOf("#FFFFFF", "#FFFF00", "#C0C0C0", "#A93DE8", "#000000", null)
+            var all by remember { mutableStateOf(given.mapIndexed { i, c -> ProfileInfo("view-$i", SITES[i % SITES.size], color = c) }) }
+            var asked by remember { mutableStateOf<ProfileInfo?>(null) }
+            for (p in all) ProfileRow(p, onOpen = {}, onMore = { all = all.map { if (it.id == p.id) it.copy(color = null) else it } }, onColor = { asked = p })
+            asked?.let { p -> ColorDialog(p, { asked = null }) { c -> asked = null; all = all.map { if (it.id == p.id) it.copy(color = c) else it } } }
+        }
         "address" -> AddressEditor("https://site.example/page?a=1", active = true)
         "stats" -> Column(Modifier.fillMaxSize().background(Lk.card).statusBarsPadding()) {
             fun of(vararg counts: Pair<String, Long>) = com.lokal.browser.sync.RequestCounts("2026-12", counts.toMap())

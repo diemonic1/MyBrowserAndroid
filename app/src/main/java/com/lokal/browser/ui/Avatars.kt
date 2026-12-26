@@ -2,6 +2,7 @@ package com.lokal.browser.ui
 
 import android.graphics.Bitmap
 import android.net.Uri
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -10,6 +11,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -23,6 +26,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import com.lokal.browser.data.AppData
+import com.lokal.browser.data.ProfileColor
 import com.lokal.browser.data.ProfileInfo
 import com.lokal.browser.errors.ErrorReports
 import com.lokal.browser.profiles.ProfileSealing
@@ -32,7 +36,6 @@ import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.IOException
-import kotlin.math.abs
 
 /** Pictures of profiles: `avatar.png` in the folder of each, open even with a password; a square of 128, as on the PC. */
 object Avatars {
@@ -90,23 +93,32 @@ object Avatars {
     }
 }
 
-private val Brand = listOf(0xFF5B8DEF, 0xFFE06C75, 0xFF56B68B, 0xFFD19A66, 0xFFA07AE0, 0xFF4FB3C9).map(::Color)
+/** `#RRGGBB`, already checked. */
+internal fun colorOf(color: String) = Color(0xFF000000 or ProfileColor.rgb(color).toLong())
+private val DarkLetter = Color(0xFF1A1A1A)
+internal fun letterOn(color: String) = if (ProfileColor.needsDarkLetter(color)) DarkLetter else Color.White
 
-/** The colour goes with the name, the same one as on the PC (ColorText.cs `ForName`). */
-internal fun brandIndex(name: String): Int = abs(name.fold(0) { h, c -> h * 31 + c.code } % Brand.size)
-
-/** The picture of a profile, or its first letter. */
+/** The picture of a profile, or its first letter on its colour. */
 @Composable
 fun ProfileBadge(p: ProfileInfo, size: Dp, modifier: Modifier = Modifier) {
     LaunchedEffect(p.id) { Avatars.load(p.id) }
     val image = Avatars.of(p.id)
-    val name = p.name.trim()
-    Box(modifier.size(size).clip(CircleShape).background(if (image == null) Brand[brandIndex(name)] else Color.Transparent), contentAlignment = Alignment.Center) {
-        if (image != null) Image(image, null, Modifier.size(size), contentScale = ContentScale.Crop, filterQuality = FilterQuality.High)
-        else Text(
-            name.firstOrNull()?.uppercase() ?: "?",
-            // The circle doesn't grow with the text of the phone.
-            style = with(LocalDensity.current) { (size / 2).toSp() }.let { Lk.sansStyle(it, FontWeight.SemiBold, Color.White).copy(lineHeight = it) },
-        )
+    // A new colour comes softly; another profile in the same place is another badge.
+    key(p.id) {
+        val color = ProfileColor.of(p)
+        val back by animateColorAsState(colorOf(color), Motion.show(), label = "back")
+        val ink by animateColorAsState(letterOn(color), Motion.show(), label = "letter")
+        if (image != null) Image(image, null, modifier.size(size).clip(CircleShape), contentScale = ContentScale.Crop, filterQuality = FilterQuality.High)
+        else LetterBadge(p.name, size, back, ink, modifier)
     }
 }
+
+@Composable
+internal fun LetterBadge(name: String, size: Dp, back: Color, ink: Color, modifier: Modifier = Modifier) =
+    Box(modifier.size(size).clip(CircleShape).background(back), contentAlignment = Alignment.Center) {
+        Text(
+            name.trim().firstOrNull()?.uppercase() ?: "?",
+            // The circle doesn't grow with the text of the phone.
+            style = with(LocalDensity.current) { (size / 2).toSp() }.let { Lk.sansStyle(it, FontWeight.SemiBold, ink).copy(lineHeight = it) },
+        )
+    }

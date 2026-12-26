@@ -65,12 +65,12 @@ class AppSyncHost(
         return map + AppData.extensions.capture()
     }
 
-    override fun applyCommon(changes: Map<String, String?>, blob: (hash: String) -> ByteArray?): Set<String> {
-        if (changes.keys.any { it.startsWith("profile/") || it.startsWith("pcrypto/") }) AppData.syncProfiles { CommonRecords.apply(it, changes) }
+    override fun applyCommon(changes: Map<String, String?>, shared: (key: String) -> String?, blob: (hash: String) -> ByteArray?): Set<String> {
+        if (changes.keys.any { key -> CommonRecords.OF_PROFILE.any(key::startsWith) }) AppData.syncProfiles { CommonRecords.applyColors(CommonRecords.apply(it, changes), changes, shared) }
         if (changes.keys.any { it.startsWith("ui/") }) onMain { AppData.syncSettings { CommonRecords.apply(it, changes) } }
         if (changes.keys.any { it.startsWith(ExtensionLibrary.KEY) }) AppData.extensions.apply(changes).let { gone -> main.post { Extensions.sharedChanged(gone) } }
         val profiles = AppData.profiles
-        val done = changes.keys.filterNotTo(HashSet()) { CommonRecords.waits(profiles, it) }
+        val done = changes.keys.filterTo(HashSet()) { CommonRecords.isDone(profiles, it, changes[it]) }
         for ((key, value) in changes) {
             val id = key.removePrefix("avatar/")
             if (id == key || profiles.of(id) == null) continue

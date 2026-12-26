@@ -6,6 +6,8 @@ import com.lokal.browser.data.HistoryEntry
 import com.lokal.browser.data.ProfileCrypto
 import com.lokal.browser.data.ProfileFiles
 import com.lokal.browser.data.ProfileInfo
+import com.lokal.browser.data.Profiles
+import com.lokal.browser.data.Settings
 import org.json.JSONObject
 import java.io.IOException
 
@@ -79,6 +81,8 @@ class TestDevice(val cloud: TestCloud, val id: String, val pc: Boolean = false, 
     class Clock(var now: Long = 1_766_430_000_000)
 
     override val stateFiles = MemFiles()
+    /** False — a version without colours of profiles. */
+    var knowsColors = true
     private val profiles = linkedMapOf(ProfileInfo.DEFAULT_ID to ProfileInfo(ProfileInfo.DEFAULT_ID, "Основной", createdUtc = "2026-01-01T00:00:00Z"))
     private val live = HashMap<String, ProfileRecords>()
     /** What is on the disk: a crash returns to it. */
@@ -145,6 +149,7 @@ class TestDevice(val cloud: TestCloud, val id: String, val pc: Boolean = false, 
     fun removeProfile(id: String) { profiles.remove(id); live.remove(id); files.remove(id); engine.forget(id) }
     fun setPassword(id: String, crypto: ProfileCrypto?, key: ByteArray?) { profiles[id] = profiles.getValue(id).copy(crypto = crypto); if (key == null) keys.remove(id) else keys[id] = key }
     fun profile(id: String) = profiles[id]
+    fun changeProfile(id: String, change: (ProfileInfo) -> ProfileInfo) { profiles[id] = change(profiles.getValue(id)) }
 
     /** The tree as text: what the user sees. */
     fun tree(folder: String = ""): String = bookmarks().inFolder(folder).joinToString(" ") { if (it.isFolder) "${it.title}(${tree(it.id)})" else it.title }
@@ -166,6 +171,7 @@ class TestDevice(val cloud: TestCloud, val id: String, val pc: Boolean = false, 
     // SyncHost
     override fun supports(key: String): Boolean = when (key.substringBefore('/')) {
         "bm", "bmo", "h", "profile", "pcrypto", "avatar" -> true
+        "pcolor" -> knowsColors
         "f" -> pc || key.startsWith("f/tab-icons/") || key.startsWith("f/bookmark-icons/")
         "ui" -> key != "ui/Неизвестная" && (pc || key == "ui/SearchEngine")
         "ext", "site", "sites", "pins", "exh" -> pc
@@ -177,12 +183,13 @@ class TestDevice(val cloud: TestCloud, val id: String, val pc: Boolean = false, 
         for (p in profiles.values) {
             map["profile/${p.id}"] = p.toSync().toString()
             p.crypto?.let { map["pcrypto/${p.id}"] = it.toJson().toString() }
+            if (knowsColors) CommonRecords.capture(Settings(), Profiles(listOf(p))).filterKeys { it.startsWith("pcolor/") }.let(map::putAll)
             avatars[p.id]?.let { png -> SyncCrypto.hash(png).let { map["avatar/${p.id}"] = "\"b:$it\""; blobs[it] = { png } } }
         }
         return map
     }
 
-    override fun applyCommon(changes: Map<String, String?>, blob: (String) -> ByteArray?): Set<String> {
+    override fun applyCommon(changes: Map<String, String?>, shared: (String) -> String?, blob: (String) -> ByteArray?): Set<String> {
         for ((key, value) in changes) {
             check(supports(key)) { key }
             val id = key.substringAfter('/')
@@ -196,8 +203,10 @@ class TestDevice(val cloud: TestCloud, val id: String, val pc: Boolean = false, 
                 }
             }
         }
+        val all = CommonRecords.applyColors(Profiles(profiles.values.toList()), changes, shared)
+        for (p in all.items) profiles[p.id] = p
         dataWrites++
-        return changes.keys
+        return changes.keys.filterTo(HashSet()) { CommonRecords.isDone(all, it, changes[it]) }
     }
 
     override fun profiles() = profiles.values.toList()

@@ -294,7 +294,7 @@ class SyncEngine(
             wanted(state)
         }
         if (pending.isNotEmpty() && !dry) {
-            val done = host.applyCommon(pending) { blob("c", it, null) }
+            val done = host.applyCommon(pending, ::commonValue) { blob("c", it, null) }
             val after = host.captureCommon(blobs)
             synchronized(state) {
                 for (key in done) state.items[key]?.let {

@@ -42,7 +42,7 @@ gradlew.bat assembleRelease        # выпускная, без подписи: 
 ```
 app/src/main/java/com/lokal/browser/
   BrowserApp.kt, MainActivity.kt   запуск; единственная Activity
-  data/      данные: AppData (состояние для экранов), JsonStore, ProfileFiles, модели — docs/agents/APPDATA.md;
+  data/      данные: AppData (состояние для экранов), JsonStore, ProfileFiles, ProfileColor (цвет профиля), модели — docs/agents/APPDATA.md;
              Bookmarks, History, Find (поиск в списках) — docs/agents/BOOKMARKS.md; SavedPages, SealedFolder (большие зашифрованные файлы) — docs/agents/SAVED_PAGES.md
   errors/    отчёты об ошибках — docs/agents/ERRORS.md
   web/       Browser (вкладки и их страницы), Snapshots (снимки для карточек), Page, BrowserWebView, PageError, PanelRules, Detours (обход адресов, которые не открываются) — docs/agents/TABS.md;
@@ -65,11 +65,11 @@ app/src/main/java/com/lokal/browser/
              TabsScreen, OtherDeviceTabs (вкладки других устройств), SettingsScreen (список разделов и их страницы), DownloadsScreen, PageQuestions (вопросы сайтов), PressMenu (меню удержания), FullScreenView,
              PageBars (поиск на странице, полоска перевода), SearchInput (фото и голос), PageShotView (снимок страницы), ClearDataDialog — docs/agents/PAGE_MENU.md;
              ExtensionsScreen, ExtensionWindow — docs/agents/EXTENSIONS.md;
-             Profiles, Avatars (список профилей, окна, аватарки) — docs/agents/PROFILES.md;
+             Profiles, Avatars, ColorPicker (список профилей, окна, аватарки, палитра) — docs/agents/PROFILES.md;
              SyncMenu (цвет, меню и журнал), SyncScreen (настройки синхронизации и её вопросы) — docs/agents/SYNC.md;
              SavedPagesScreen, VideoWindow (картинка в картинке) — docs/agents/SAVED_PAGES.md;
              Browsing (действия с вкладками), AddressEditor (ввод адреса), BottomPanel, Menu (нижний лист), ErrorConsent, Components (кнопки, окно-вопрос, toast), Theme (Lk), Lucide
-app/src/debug/                     проверки по adb: TestErrorActivity (пробная ошибка, пропажа движка), TestPhotoActivity (поиск по своей картинке), TestSiteDataActivity (очистка на отдельном профиле), TestProfilesActivity (шифрование и аватарка), TestSyncActivity (ядро синхронизации и его скорость), TestRulesActivity (скорость правил блокировки), TestLookActivity (окно на боку и крупный шрифт без настроек телефона), TestViewsActivity (виды с выдуманными данными: чужие вкладки, капсулы, журнал, скриншот), TestShotActivity (скриншот всей страницы), TestIconsActivity (значки страниц одного сайта)
+app/src/debug/                     проверки по adb: TestErrorActivity (пробная ошибка, пропажа движка), TestPhotoActivity (поиск по своей картинке), TestSiteDataActivity (очистка на отдельном профиле), TestProfilesActivity (шифрование и аватарка), TestSyncActivity (ядро синхронизации и его скорость), TestRulesActivity (скорость правил блокировки), TestLookActivity (окно на боку и крупный шрифт без настроек телефона), TestViewsActivity (виды с выдуманными данными: чужие вкладки, капсулы, журнал, скриншот, цвета профилей), TestShotActivity (скриншот всей страницы), TestIconsActivity (значки страниц одного сайта)
 app/src/main/assets/page-translate.js  скрипт перевода, копия с ПК
 app/src/main/assets/page-save.js  скрипт сохранения страницы
 app/src/main/assets/site-icon.js  значок для сайта без своего, копия с ПК (`DomainIcon.cs`)

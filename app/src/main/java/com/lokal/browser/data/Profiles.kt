@@ -25,6 +25,8 @@ data class ProfileInfo(
     /** ISO 8601, UTC. */
     val createdUtc: String = Instant.now().toString(),
     val crypto: ProfileCrypto? = null,
+    /** `#RRGGBB` the user has chosen, the sync record `pcolor/<id>`; null — [ProfileColor.default]. */
+    val color: String? = null,
 ) {
     val isDefault: Boolean get() = id == DEFAULT_ID
     val hasPassword: Boolean get() = crypto != null
@@ -64,7 +66,7 @@ data class Profiles(
 
     fun toJson(): JSONObject = JSONObject().put("Items", JSONArray(items.map {
         JSONObject().put("Id", it.id).put("Name", it.name).put("NotifyInBackground", it.notifyInBackground)
-            .put("CreatedUtc", it.createdUtc).putOpt("Crypto", it.crypto?.toJson())
+            .put("CreatedUtc", it.createdUtc).putOpt("Color", it.color).putOpt("Crypto", it.crypto?.toJson())
     })).put("Last", last).put("Deleted", JSONArray(deleted))
 
     companion object {
@@ -75,6 +77,7 @@ data class Profiles(
                 ProfileInfo(
                     it.getString("Id"), it.optString("Name"), it.optBoolean("NotifyInBackground"),
                     it.stringOrNull("CreatedUtc") ?: Instant.EPOCH.toString(), it.optJSONObject("Crypto")?.let(ProfileCrypto::fromJson),
+                    ProfileColor.normal(it.stringOrNull("Color")),
                 )
             }.distinctBy { it.id }
             val default = read.firstOrNull { it.isDefault }?.copy(crypto = null) ?: ProfileInfo(ProfileInfo.DEFAULT_ID, "Основной")

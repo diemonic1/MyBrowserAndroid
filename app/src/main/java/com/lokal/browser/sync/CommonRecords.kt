@@ -1,5 +1,6 @@
 package com.lokal.browser.sync
 
+import com.lokal.browser.data.ProfileColor
 import com.lokal.browser.data.ProfileCrypto
 import com.lokal.browser.data.ProfileInfo
 import com.lokal.browser.data.Profiles
@@ -27,13 +28,17 @@ object CommonRecords {
 
     /** Records of all sections this phone shows and applies. */
     fun supports(key: String): Boolean = key in SETTINGS || KNOWN.any(key::startsWith)
-    private val KNOWN = listOf("profile/", "pcrypto/", "avatar/", "bm/", "bmo/", "h/", "ext/", "f/tab-icons/", "f/bookmark-icons/")
+    /** All that belongs to a profile. Deleted with it, and comes back with it if the user keeps it here (`SyncHub.answer`). */
+    val OF_PROFILE = listOf("profile/", "pcrypto/", "pcolor/", "avatar/")
+    private val KNOWN = OF_PROFILE + listOf("bm/", "bmo/", "h/", "ext/", "f/tab-icons/", "f/bookmark-icons/")
 
     fun capture(settings: Settings, profiles: Profiles): Map<String, String> = LinkedHashMap<String, String>().apply {
         for ((key, s) in SETTINGS) put(key, s.read(settings))
         for (p in profiles.items) {
             put("profile/${p.id}", p.toSync().toString())
             p.crypto?.let { put("pcrypto/${p.id}", it.toJson().toString()) }
+            // The counted one is never written: only what the user has chosen.
+            p.color?.let { put("pcolor/${p.id}", JsonText.quote(it)) }
         }
     }
 
@@ -71,12 +76,36 @@ object CommonRecords {
         return profiles.copy(items = items)
     }
 
+    /**
+     * Chosen colours, after [apply]: a new profile comes together with its own. Not a colour — nothing changes. [shared] — what the cloud
+     * says of another record: the colour of a profile deleted elsewhere is deleted too, but here the profile lives until the user decides.
+     */
+    fun applyColors(profiles: Profiles, changes: Map<String, String?>, shared: (key: String) -> String?): Profiles {
+        var new = profiles
+        for ((key, value) in changes) {
+            val id = key.removePrefix("pcolor/")
+            if (id == key || (if (value == null) shared("profile/$id") == null else color(value) == null)) continue
+            new = new.change(id) { it.copy(color = value?.let(::color)) }
+        }
+        return new
+    }
+
+    /** The value of `pcolor/<id>`; null — not a colour. */
+    fun color(value: String): String? = ProfileColor.normal(JsonText.string(value))
+
+    /** After [apply] and [applyColors]: nothing more is to be done with this change. False — it will be offered again. */
+    fun isDone(profiles: Profiles, key: String, value: String?): Boolean {
+        if (waits(profiles, key)) return false
+        val id = key.removePrefix("pcolor/")
+        // A colour whose profile hasn't come yet.
+        return id == key || value == null || color(value) == null || !ProfileInfo.isValidId(id) || profiles.of(id) != null
+    }
+
     /** The profile was deleted here and its cookies go only at the next start of the app: until then it can't come back. */
     fun waits(profiles: Profiles, key: String): Boolean {
         val id = key.substringAfter('/')
-        return key.substringBefore('/') in PROFILE_KEYS && id in profiles.deleted && profiles.of(id) == null
+        return OF_PROFILE.any(key::startsWith) && id in profiles.deleted && profiles.of(id) == null
     }
-    private val PROFILE_KEYS = setOf("profile", "pcrypto", "avatar")
 
     private fun parsed(value: String): JSONObject? = try { JSONObject(value) } catch (_: JSONException) { null }
 }

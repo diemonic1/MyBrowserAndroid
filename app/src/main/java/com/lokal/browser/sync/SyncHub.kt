@@ -575,7 +575,7 @@ object SyncHub {
             is SyncQuestion.MassDelete -> { answers[q.profile.id] = delete; syncNow() }
             is SyncQuestion.DeletedElsewhere -> if (delete) ProfileManager.delete(q.profile.id) else {
                 // With all that belongs to it: without its keys the profile would go to the cloud unlocked.
-                for (key in listOf("profile/", "pcrypto/", "avatar/")) engine?.restore(key + q.profile.id)
+                for (key in CommonRecords.OF_PROFILE) engine?.restore(key + q.profile.id)
                 engine?.recheck(q.profile.id)
                 syncNow()
             }

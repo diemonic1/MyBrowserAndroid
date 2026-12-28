@@ -2,7 +2,8 @@
 # Нажатия и снимки — только если на экране наш браузер (в системных окнах видны личные файлы). Снимки и записи — в .cache/phone (в git не попадают).
 export MSYS_NO_PATHCONV=1
 # Отдельное пробное приложение без данных пользователя (gradlew assembleDebug -Pprobe): PKG=com.lokal.browser.probe . tools/phone.sh; после проверок — unprobe.
-PKG=${PKG:-com.lokal.browser}
+# -g и export: иначе имя, заданное перед «.», забывается, как только файл прочитан, и нажатия уходят в приложение пользователя.
+declare -g PKG=${PKG:-com.lokal.browser}; export PKG
 MAIN=com.lokal.browser.MainActivity
 P=.cache/phone; mkdir -p $P
 # SDK: local.properties (его пишет Android Studio), иначе ANDROID_HOME.
@@ -13,7 +14,7 @@ devs(){ "$ADB" devices | tr -d '\r' | awk '$2=="device"{print $1}'; }
 [ -n "$ANDROID_SERIAL" ] || export ANDROID_SERIAL=$( { devs | grep :; devs; } | head -1)
 [ -n "$ANDROID_SERIAL" ] || echo "ТЕЛЕФОНА НЕТ" >&2
 adb(){ "$ADB" "$@"; }
-ours(){ adb shell dumpsys window | grep mCurrentFocus | grep -qF "$PKG/" || { echo "НЕ НАШЕ ОКНО: нажатие отменено" >&2; return 1; }; }
+ours(){ [ -n "$PKG" ] && adb shell dumpsys window | grep mCurrentFocus | grep -qF "$PKG/" || { echo "НЕ НАШЕ ОКНО: нажатие отменено" >&2; return 1; }; }
 inp(){ ours && adb shell input "$@"; }
 tap(){ inp tap $1 $2; sleep ${3:-0.8}; }                # tap x y [пауза]
 hold(){ inp swipe $1 $2 $1 $2 700; sleep 0.8; }

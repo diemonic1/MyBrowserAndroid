@@ -3,8 +3,10 @@ package com.lokal.browser.ui
 import com.lokal.browser.data.AppData
 import com.lokal.browser.data.Bookmark
 import com.lokal.browser.data.HomeButton
+import com.lokal.browser.downloads.Downloads
 import com.lokal.browser.ext.Extensions
 import com.lokal.browser.profiles.Incognito
+import com.lokal.browser.profiles.ProfileManager
 import com.lokal.browser.web.Browser
 import com.lokal.browser.web.Page
 import com.lokal.browser.web.PageShot
@@ -43,7 +45,25 @@ data class NavStack(val screens: List<Screen> = listOf(Screen.Home)) {
 
 /** What the screens share. */
 object Ui {
-    var nav by mutableStateOf(NavStack())
+    var nav: NavStack
+        get() = stack
+        set(value) {
+            // Back from a page, the main screen goes on as the page was: what is typed next must not get out of incognito by itself.
+            if (Screen.Page in stack.screens && Screen.Page !in value.screens) homeIncognito = incognito
+            stack = value
+        }
+    private var stack by mutableStateOf(NavStack())
+
+    /** The main screen opens everything in incognito. */
+    var homeIncognito by mutableStateOf(false)
+
+    /** Whatever is opened now opens in incognito: the page on the screen (or under the other screens) is of it, or the main screen is in that mode. */
+    val incognito: Boolean get() = if (Screen.Page in stack.screens) Browser.current?.incognito == true else homeIncognito
+
+    /** Something lies over the screens and takes "Back" first. The page's own handler asks for this: after a cold start the page
+     * comes into the composition later than those layers, and the last one registered would win. */
+    val covered: Boolean get() = menu != null || editing != null || shot != null || Extensions.window != null || ProfileManager.busy != null || Browser.current?.fullScreen != null
+
     /** The open bottom menu. */
     var menu: MenuSpec?
         get() = shownMenu
@@ -100,8 +120,8 @@ object Ui {
     }
 
     /** What is on the screen must not be seen in the list of recent apps. */
-    val isPrivate: Boolean get() = AppData.profile.hasPassword || nav.current == Screen.Sync ||
-        nav.current == Screen.Page && Browser.current?.incognito == true || nav.current == Screen.Tabs && Incognito.session != null
+    val isPrivate: Boolean get() = AppData.profile.hasPassword || nav.current == Screen.Sync || incognito ||
+        nav.current == Screen.Tabs && Incognito.session != null || nav.current == Screen.Downloads && Downloads.incognito.isNotEmpty()
 
     fun open(screen: Screen) { nav = nav.open(screen) }
     fun back() { nav.back()?.let { nav = it } }

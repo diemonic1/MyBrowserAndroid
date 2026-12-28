@@ -71,6 +71,7 @@ app/src/main/java/com/lokal/browser/
              HistoryScreen, BookmarksScreen, BookmarkDialogs, ListHeader (шапка списка с поиском) — docs/agents/BOOKMARKS.md;
              TabsScreen, OtherDeviceTabs (вкладки других устройств), SettingsScreen (список разделов и их страницы), DownloadsScreen, PageQuestions (вопросы сайтов), PressMenu (меню удержания), FullScreenView,
              PageBars (поиск на странице, полоска перевода), SearchInput (фото и голос), PageShotView (снимок страницы), ClearDataDialog — docs/agents/PAGE_MENU.md;
+             IncognitoLook (вид инкогнито: маска, цвета, тёмный главный экран) — docs/agents/INCOGNITO.md;
              ExtensionsScreen, ExtensionWindow — docs/agents/EXTENSIONS.md;
              Profiles, Avatars, ColorPicker (список профилей, окна, аватарки, палитра) — docs/agents/PROFILES.md;
              SyncMenu (цвет, меню и журнал), SyncScreen (настройки синхронизации и её вопросы) — docs/agents/SYNC.md;

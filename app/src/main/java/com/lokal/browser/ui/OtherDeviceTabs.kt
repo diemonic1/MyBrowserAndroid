@@ -30,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -103,9 +104,9 @@ internal fun CardCross(onClose: () -> Unit, modifier: Modifier = Modifier, enabl
 }
 
 @Composable
-internal fun CardName(url: String, name: String) {
+internal fun CardName(url: String, name: String, icon: ImageBitmap? = BookmarkIcons.of(url)) {
     Row(Modifier.fillMaxWidth().height(44.dp.forText()).padding(start = 6.dp, end = 6.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        SiteIcon(url, name, 22.dp)
+        SiteIcon(url, name, 22.dp, icon)
         Text(name, Modifier.padding(start = 10.dp), style = Lk.sansStyle(13.sp).copy(lineHeight = 16.sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }

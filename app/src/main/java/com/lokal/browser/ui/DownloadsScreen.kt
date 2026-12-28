@@ -48,7 +48,8 @@ import com.lokal.browser.web.shortAddress
 /** Downloaded files and those on their way (docs/PLAN.md, 1.7). */
 @Composable
 fun DownloadsScreen() {
-    val all = AppData.downloads
+    val own = Downloads.incognito
+    val all = own + AppData.downloads
     Column(Modifier.fillMaxSize().background(Lk.bg).blockTouches().statusBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconBtn(Lucide.ArrowLeft, Ui::back, Modifier.label(L.t("common.back")))
@@ -63,14 +64,14 @@ fun DownloadsScreen() {
                 Spacer(Modifier.height(10.dp))
                 Text(L.t("downloads.empty_hint"), style = Lk.sansStyle(15.sp, color = Lk.muted), textAlign = TextAlign.Center)
             } else LazyColumn(Modifier.fillMaxSize().navigationBarsPadding()) {
-                items(all, key = { it.id }) { Box(Modifier.animateItem(Motion.show(), Motion.move(), Motion.hide())) { DownloadRow(it) } }
+                items(all, key = { it.id }) { Box(Modifier.animateItem(Motion.show(), Motion.move(), Motion.hide())) { DownloadRow(it, it in own) } }
             }
         }
     }
 }
 
 @Composable
-private fun DownloadRow(d: Download) {
+private fun DownloadRow(d: Download, incognito: Boolean) {
     val progress = Downloads.progress[d.id]
     Row(
         Modifier.fillMaxWidth().clickable(enabled = d.state == State.Done) { openDownload(d) }.padding(start = 16.dp, end = 6.dp, top = 9.dp, bottom = 9.dp),
@@ -82,6 +83,10 @@ private fun DownloadRow(d: Download) {
             }
         }
         Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
+            if (incognito) Row(Modifier.padding(bottom = 3.dp), Arrangement.spacedBy(5.dp), Alignment.CenterVertically) {
+                Icon(Lucide.VenetianMask, null, Modifier.size(14.dp), tint = IncognitoLook.light)
+                Text(L.t("incognito.title"), style = Lk.sansStyle(12.sp, color = IncognitoLook.light), maxLines = 1)
+            }
             Text(d.name, style = Lk.sansStyle(15.sp, FontWeight.Medium), maxLines = 2, overflow = TextOverflow.Ellipsis)
             val state = when (d.state) {
                 State.Waiting -> L.t("downloads.waiting")

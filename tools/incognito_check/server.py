@@ -22,6 +22,12 @@ class H(http.server.BaseHTTPRequestHandler):
         path, cookie = self.path.split('?')[0], self.headers.get('Cookie')
         more, mime, slow = {}, 'text/html', 0
         if path in ('/page', '/next'): data = PAGE.replace(b'MARK', mark.encode())
+        # A dark page that is late: nothing white may be seen before it.
+        elif path == '/dark': time.sleep(1.5); data = b'<!doctype html><title>dark</title><meta name=viewport content="width=device-width"><style>body{background:#111;color:#eee}a{display:block;padding:20px;font-size:20px}</style><h1>dark</h1><a href=/next>link <b>text</b></a><a href=/next><img src=/pic.svg></a><a href="tel:+123">call</a><a href="mailto:a@b.c">mail</a>'
+        # For the small window: any clip with sound as .cache/site/v.mp4; it plays almost silently.
+        elif path == '/video': data = b'<!doctype html><title>video</title><meta name=viewport content="width=device-width"><video id=v src=/v.mp4 width=320 loop playsinline></video><br><button style="font-size:30px" onclick="v.volume=.01;v.play()">play</button><a href=/file download=note.txt style="display:block;margin:30px;font-size:24px">file</a>'
+        elif path == '/v.mp4': mime = 'video/mp4'; data = open('.cache/site/v.mp4', 'rb').read()
+        elif path == '/file': mime = 'application/octet-stream'; data = b'x' * 2000
         elif path == '/cached.js': data, mime, more = b'// cached ' + mark.encode() * 200, 'text/javascript', {'Cache-Control': 'max-age=99999'}
         elif path == '/sw.js': data, mime = b"self.addEventListener('fetch', () => {}) // " + mark.encode(), 'text/javascript'
         elif path == '/pic.svg': data, mime, more = b"<svg xmlns='http://www.w3.org/2000/svg' width='50' height='50'><circle r='25' cx='25' cy='25' fill='red'/></svg>", 'image/svg+xml', {'Cache-Control': 'max-age=99999'}

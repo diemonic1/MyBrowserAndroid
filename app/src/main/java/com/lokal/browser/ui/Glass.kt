@@ -32,7 +32,7 @@ class Glass internal constructor(private val scene: GraphicsLayer, private val s
     }
 
     /** The glass itself, at the bottom edge. [shade] — how dark it is, 0–1; [moves] reads what moves behind it. */
-    fun pane(shade: Float, moves: () -> Unit): Modifier = Modifier.drawBehind {
+    fun pane(shade: () -> Float, moves: () -> Unit): Modifier = Modifier.drawBehind {
         if (!BLURS) return@drawBehind drawRect(Tint.copy(alpha = 0.72f))
         moves()
         val up = scene.size.height - size.height
@@ -42,7 +42,7 @@ class Glass internal constructor(private val scene: GraphicsLayer, private val s
             scale(1f / SMALLER, Offset.Zero) { translate(top = -up) { drawLayer(scene) } }
         }
         clipRect { scale(SMALLER, Offset.Zero) { drawLayer(small) } }
-        drawRect(Tint.copy(alpha = shade))
+        drawRect(Tint.copy(alpha = shade()))
     }
 
     private companion object {

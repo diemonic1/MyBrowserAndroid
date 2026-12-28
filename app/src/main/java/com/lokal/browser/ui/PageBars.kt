@@ -55,7 +55,7 @@ import java.time.ZoneId
 /** "Find on the page": in place of the panel, over the keyboard. */
 @Composable
 fun FindBar(page: Page, visible: Boolean, modifier: Modifier = Modifier) {
-    BackHandler(enabled = visible && page.finding != null) { page.closeFind() }
+    BackHandler(enabled = visible && !Ui.covered && page.finding != null) { page.closeFind() }
     AnimatedVisibility(
         page.finding != null, modifier,
         enter = fadeIn(Motion.show()) + slideInVertically(Motion.show()) { it / 2 }, exit = fadeOut(Motion.hide()) + slideOutVertically(Motion.hide()) { it / 2 },

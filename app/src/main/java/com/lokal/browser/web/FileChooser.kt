@@ -65,7 +65,7 @@ object FileChooser {
     }
 
     /** A photo for the app itself; [forget] it afterwards. */
-    fun photo(done: (Uri?) -> Unit) = capture(false, incognito = false, done)
+    fun photo(incognito: Boolean, done: (Uri?) -> Unit) = capture(false, incognito, done)
 
     /** A picture from the gallery for the app itself. */
     fun picture(done: (Uri?) -> Unit) = pickMedia(Accept(listOf("image/*")), many = false) { done(it.firstOrNull(::isForeign)) }

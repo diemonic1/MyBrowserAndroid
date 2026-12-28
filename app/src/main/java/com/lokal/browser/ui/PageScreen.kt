@@ -1,5 +1,6 @@
 package com.lokal.browser.ui
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.Animatable
@@ -82,7 +83,7 @@ fun PageScreen(page: Page, visible: Boolean, drawn: Boolean) {
 
     // First through the page's history, then to the tab whose link opened this one (this one closes), then to the main screen (the tab stays).
     val opener = Browser.openerOf(page.tabId)
-    BackHandler(enabled = visible && (page.hasBack || opener != null)) { if (page.hasBack) page.back() else Browser.returnToOpener() }
+    BackHandler(enabled = visible && !Ui.covered && (page.hasBack || opener != null)) { if (page.hasBack) page.back() else Browser.returnToOpener() }
 
     DisposableEffect(visible) {
         if (Browser.isIn(activity)) Browser.setOnScreen(visible)
@@ -152,6 +153,7 @@ fun PageScreen(page: Page, visible: Boolean, drawn: Boolean) {
         if (page.recovering) Box(Modifier.fillMaxSize().background(Lk.bg))
         PullIcon(page)
 
+        val plate by animateColorAsState(if (page.incognito) IncognitoLook.panel else PagePanel, Motion.fade(), label = "plate")
         ProgressLine(page) { -(1f - hidden.value) * panelHeight }
         Column(Modifier.align(Alignment.BottomCenter).graphicsLayer { translationY = hidden.value * size.height }) {
             OfflineStrip(page)
@@ -162,17 +164,16 @@ fun PageScreen(page: Page, visible: Boolean, drawn: Boolean) {
                 leftIcon = if (page.loading) Lucide.X else Lucide.RefreshCw, leftLabel = if (page.loading) L.t("page.stop") else L.t("page.reload"),
                 onLeft = { if (page.loading) page.stop() else page.reload() },
                 onField = { Ui.editing = page.address.takeIf { it != "about:blank" }.orEmpty() },
-                modifier = Modifier.onSizeChanged { panelHeight = it.height }.background(PagePanel), field = PageField,
+                modifier = Modifier.onSizeChanged { panelHeight = it.height }.background(plate), colors = PanelColors.Page, incognito = page.incognito,
             )
         }
         key(page) { FindBar(page, visible, Modifier.align(Alignment.BottomCenter)) }
     }
 }
 
-// Yandex Browser's (docs/reference): the plate of its dark panels and the slightly grey white of its buttons.
+// Yandex Browser's (docs/reference): the plate of its dark panels.
 private val PagePanel = Color(0xFF3A3A3D)
 private const val PAGE_FIRST_MS = 150
-private val PageField = Color(0xFFEAEAEC)
 
 /** Right above the panel; [up] — how far from the bottom edge, changes while the panel hides. */
 @Composable

@@ -38,6 +38,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -129,22 +130,33 @@ fun HomeScreen() {
         state.grid = grid
         LaunchedEffect(grid) { state.fit() }
 
+        // Incognito comes over the picture and the clock.
+        val dark = animateFloatAsState(if (Ui.incognito) 1f else 0f, Motion.fade(), label = "incognito")
+        val hasDark by remember { derivedStateOf { dark.value > 0f } }
+
         val glass = rememberGlass()
         Box(Modifier.fillMaxSize().then(glass.behind())) {
             Picture(state, status)
-            Clock(state, clockSize, clockTop, status)
+            if (hasDark) Box(Modifier.fillMaxSize().graphicsLayer { alpha = dark.value }.background(IncognitoLook.home))
+            Clock(state, clockSize, clockTop, status) { 1f - dark.value }
+            if (hasDark) IncognitoIntro(
+                Modifier.fillMaxSize().statusBarsPadding().padding(bottom = with(density) { panel.toDp() })
+                    .graphicsLayer { alpha = dark.value * (1f - state.openness * 2.5f).coerceAtLeast(0f); translationY = -state.pull * 0.25f },
+            )
             Buttons(state, buttons, tile, capsule, status, onHold = {
                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                openHomeMenu { picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) }
+                openHomeMenu(if (Ui.incognito) null else ({ picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) }))
             })
         }
         // White icons are to be seen over a light picture too.
-        val shade = 0.2f + 0.35f * (Backgrounds.current?.bottomLight ?: 0f)
+        val light = 0.35f * (Backgrounds.current?.bottomLight ?: 0f)
         BottomPanel(
             address = null, leftIcon = Lucide.Plus, leftLabel = L.t("photo_search.title"), onLeft = ::openPhotoMenu, onField = { Ui.editing = "" },
-            modifier = Modifier.align(Alignment.BottomCenter).onSizeChanged { panel = it.height }.pulls(state).then(glass.pane(shade) { state.shift; state.finger }),
+            modifier = Modifier.align(Alignment.BottomCenter).onSizeChanged { panel = it.height }.pulls(state).then(glass.pane({ 0.2f + light * (1f - dark.value) }) { state.shift; state.finger; dark.value }),
+            incognito = Ui.incognito, onMask = ::switchIncognito,
         )
 
+        BackHandler(enabled = Ui.incognito && Ui.menu == null && Ui.editing == null && Ui.nav.current == Screen.Home) { switchIncognito() }
         val opened by remember { derivedStateOf { state.shift > 1f } }
         BackHandler(enabled = opened && Ui.menu == null && Ui.editing == null && Ui.nav.current == Screen.Home) { state.close() }
     }
@@ -264,7 +276,7 @@ private fun Picture(state: HomeState, status: Float) {
 
 /** Gives way to the buttons. */
 @Composable
-private fun Clock(state: HomeState, size: Dp, top: Dp, status: Float) {
+private fun Clock(state: HomeState, size: Dp, top: Dp, status: Float, seen: () -> Float) {
     val city = AppData.settings.run { if (weatherOn) weatherCity else null }
     KeepWeather(city)
     val weather = city?.let(WeatherNow::of)
@@ -279,7 +291,7 @@ private fun Clock(state: HomeState, size: Dp, top: Dp, status: Float) {
             ClockFace.isDark(picture.lightAt(constraints.maxWidth, constraints.maxHeight, from, to), Blur.light(intArrayOf(Haze.toArgb()), 1), haze)
         }
         if (weather == null) state.weather = null
-        HomeClock(dark, size, top, weather, { state.weather = it }) { (1f - state.openness * 2.5f).coerceAtLeast(0f) }
+        HomeClock(dark, size, top, weather, { state.weather = it }) { (1f - state.openness * 2.5f).coerceAtLeast(0f) * seen() }
     }
 }
 
@@ -319,7 +331,7 @@ private fun Buttons(state: HomeState, buttons: List<HomeButton>, tile: Dp, capsu
                     onLongPress = { hold.value() },
                     onTap = { at ->
                         // Half a finger around it counts too.
-                        if (state.openness < 0.1f && state.weather?.inflate(12.dp.toPx())?.contains(at) == true) AppData.settings.run { openInNewTab(weatherPage(weatherSite, weatherSiteUrl, weatherCity)) }
+                        if (!Ui.incognito && state.openness < 0.1f && state.weather?.inflate(12.dp.toPx())?.contains(at) == true) AppData.settings.run { openInNewTab(weatherPage(weatherSite, weatherSiteUrl, weatherCity)) }
                     },
                 )
             }
@@ -470,13 +482,13 @@ private fun openButtonMenu(b: HomeButton, onDelete: () -> Unit) {
     )
 }
 
-/** Holding the background. */
-private fun openHomeMenu(onPicture: () -> Unit) {
+/** Holding the background; [onPicture] — null where it isn't seen. */
+private fun openHomeMenu(onPicture: (() -> Unit)?) {
     Ui.menu = MenuSpec(
         L.t("home.title"), null,
         listOfNotNull(
-            MenuAction(Lucide.Image, L.t("home.change_background"), onClick = onPicture),
-            if (AppData.settings.homeBackground == null) null else MenuAction(Lucide.RotateCcw, L.t("home.reset_background")) { Backgrounds.reset() },
+            onPicture?.let { MenuAction(Lucide.Image, L.t("home.change_background"), onClick = it) },
+            if (onPicture == null || AppData.settings.homeBackground == null) null else MenuAction(Lucide.RotateCcw, L.t("home.reset_background")) { Backgrounds.reset() },
             MenuAction(Lucide.Pencil, L.t("home.edit_buttons")) { Ui.open(Screen.EditButtons) },
         ),
     ) { ColumnsRow() }

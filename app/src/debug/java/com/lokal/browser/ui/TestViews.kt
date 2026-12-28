@@ -57,7 +57,7 @@ fun TestViews(view: String) {
                     }
                 }
             }
-            Spacer(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(150.dp).then(glass.pane(0.2f + 0.35f * (Backgrounds.current?.bottomLight ?: 0f)) { scroll.value }))
+            Spacer(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(150.dp).then(glass.pane({ 0.2f + 0.35f * (Backgrounds.current?.bottomLight ?: 0f) }) { scroll.value }))
         }
         "weather" -> Row(Modifier.fillMaxSize()) {
             for ((back, ink) in listOf(Color(0xFFF2F2F2) to Color(0xFF1C1E21), Color(0xFF3A4A44) to Color.White, Color.Black to Color.White)) Column(Modifier.weight(1f).background(back).statusBarsPadding()) {

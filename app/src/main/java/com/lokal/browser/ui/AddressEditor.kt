@@ -80,6 +80,9 @@ fun AddressEditor(start: String, active: Boolean) {
     var fromEngine by remember { mutableStateOf(emptyList<Suggestion>()) }
     val focus = remember { FocusRequester() }
     val typed = field.text.trim()
+    // Stays while the field goes away.
+    val incognito = remember { Ui.incognito }
+    val colors = if (incognito) PanelColors.Incognito else PanelColors.Home
 
     val keyboard = LocalFocusManager.current
     BackHandler(enabled = active) { Ui.editing = null }
@@ -94,7 +97,8 @@ fun AddressEditor(start: String, active: Boolean) {
             return@LaunchedEffect
         }
         val bookmarks = if (AppData.settings.suggestBookmarks) AppData.bookmarks.items.values else emptyList()
-        val history = AppData.history
+        // Of incognito nothing gets into the history, and what is there isn't shown over the shoulder.
+        val history = if (incognito) emptyList() else AppData.history
         own = withContext(Dispatchers.Default) { Suggest.own(typed, bookmarks, history) }
         if (!Suggest.isForEngine(typed)) {
             services = emptyList()
@@ -122,7 +126,7 @@ fun AddressEditor(start: String, active: Boolean) {
         openInput(text)
     }
 
-    Column(Modifier.fillMaxSize().background(Lk.bg).blockTouches().safeDrawingPadding()) {
+    Column(Modifier.fillMaxSize().background(if (incognito) IncognitoLook.bg else Lk.bg).blockTouches().safeDrawingPadding()) {
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), reverseLayout = true) {
             items(Suggest.join(own, services, fromEngine), key = { it.key }) { s ->
                 Box(Modifier.animateItem(fadeInSpec = Motion.show(), placementSpec = null, fadeOutSpec = null)) { SuggestionRow(s) { go(s.url ?: s.text) } }
@@ -136,19 +140,20 @@ fun AddressEditor(start: String, active: Boolean) {
             }
         }
         Row(
-            Modifier.padding(horizontal = 14.dp, vertical = 8.dp).fillMaxWidth().height(50.dp).clip(CircleShape).background(Color.White).padding(start = 20.dp, end = 4.dp),
+            Modifier.padding(horizontal = 14.dp, vertical = 8.dp).fillMaxWidth().height(50.dp).clip(CircleShape).background(colors.field).padding(start = if (incognito) 14.dp else 20.dp, end = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            if (incognito) Icon(Lucide.VenetianMask, L.t("incognito.title"), Modifier.padding(end = 10.dp).size(20.dp), tint = colors.icon)
             Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                if (field.text.isEmpty()) Text(L.t("address.hint"), style = Lk.sansStyle(16.sp, color = FieldHint))
+                if (field.text.isEmpty()) Text(L.t("address.hint"), style = Lk.sansStyle(16.sp, color = colors.hint), maxLines = 1)
                 BasicTextField(
                     field, { field = it }, Modifier.fillMaxWidth().focusRequester(focus),
-                    textStyle = Lk.sansStyle(16.sp, color = FieldText), singleLine = true, cursorBrush = SolidColor(FieldText),
+                    textStyle = Lk.sansStyle(16.sp, color = colors.text), singleLine = true, cursorBrush = SolidColor(colors.text),
                     keyboardOptions = KeyboardOptions(KeyboardCapitalization.None, autoCorrectEnabled = false, KeyboardType.Uri, ImeAction.Go),
                     keyboardActions = KeyboardActions(onGo = { go(field.text) }),
                 )
             }
-            if (field.text.isNotEmpty()) IconBtn(Lucide.X, { field = TextFieldValue("") }, Modifier.label(L.t("address.erase")), tint = FieldIcon)
+            if (field.text.isNotEmpty()) IconBtn(Lucide.X, { field = TextFieldValue("") }, Modifier.label(L.t("address.erase")), tint = colors.icon)
         }
     }
 }

@@ -49,8 +49,8 @@ object Browser : Page.Events {
     var current by mutableStateOf<Page?>(null)
         private set
 
-    /** The current tab was closed by its page; the argument — the tab to show instead (its opener) or null. */
-    var onClosedByPage: (String?) -> Unit = {}
+    /** The current tab was closed by its page; the arguments — the tab to show instead (its opener) or null, and whether it was incognito. */
+    var onClosedByPage: (String?, Boolean) -> Unit = { _, _ -> }
     var onPress: (Page.PressTarget) -> Unit = {}
     /** The video of the page on the screen has started, stopped or changed, or another page is there. */
     var onVideo: () -> Unit = {}
@@ -71,6 +71,12 @@ object Browser : Page.Events {
         }
         return null
     }
+
+    /** All open tabs: the profile's, then those of incognito, each oldest first. */
+    val tabs: List<TabState> get() = AppData.tabs.items + Incognito.session?.tabs?.items.orEmpty()
+
+    /** The one last looked at. */
+    val activeId: String? get() = current?.tabId ?: AppData.tabs.activeId
 
     private val later = Handler(Looper.getMainLooper())
     private var started = false
@@ -282,7 +288,7 @@ object Browser : Page.Events {
     fun closeAsked(id: String) {
         val shown = current?.tabId == id
         closeForGood(id)
-        if (shown) onClosedByPage(null)
+        if (shown) onClosedByPage(null, false)
     }
 
     /** "Back" from a tab opened by a link: it closes for good, the tab with the link is shown. */
@@ -432,7 +438,7 @@ object Browser : Page.Events {
         val shown = current === page
         val opener = page.openerId?.takeIf { id -> page.store.tabs.items.any { it.id == id } }
         closeForGood(page.tabId)
-        if (shown) onClosedByPage(opener)
+        if (shown) onClosedByPage(opener, page.incognito)
     }
 
     override fun onDownload(page: Page, file: Page.OfferedFile) {

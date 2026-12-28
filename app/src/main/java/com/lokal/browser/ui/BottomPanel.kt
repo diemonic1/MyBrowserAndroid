@@ -1,5 +1,7 @@
 package com.lokal.browser.ui
 
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.slideInVertically
@@ -34,6 +36,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -51,40 +54,56 @@ import com.lokal.browser.web.isWebUrl
 import com.lokal.browser.web.shortAddress
 
 internal val FieldIcon = Color(0xFF6A6A6A)
-internal val FieldHint = Color(0xFF8E8E93)
-internal val FieldText = Color(0xFF202020)
+
+/** The address field and what is on it. */
+internal class PanelColors(val field: Color, val icon: Color = FieldIcon, val hint: Color = Color(0xFF8E8E93), val text: Color = Color(0xFF202020)) {
+    companion object {
+        val Home = PanelColors(Color.White)
+        val Page = PanelColors(Color(0xFFEAEAEC))
+        val Incognito = PanelColors(Color(0xFF45344F), Color(0xFFD5C6DE), Color(0xFFBCAAC7), Color.White)
+    }
+}
 
 /**
  * The panel of the main screen and of a page (docs/PLAN.md, 1.3 and 1.4): the search field and four buttons.
- * [address] — what the field shows; null — the hint; [field] — its colour.
+ * [address] — what the field shows; null — the hint. In [incognito] the colours are its own and nothing tells of the sync; a page has the mask
+ * in place of the profile, and the main screen — a button with it ([onMask]).
  */
 @Composable
-fun BottomPanel(address: String?, leftIcon: ImageVector, leftLabel: String, onLeft: () -> Unit, onField: () -> Unit, modifier: Modifier = Modifier, field: Color = Color.White) {
+internal fun BottomPanel(address: String?, leftIcon: ImageVector, leftLabel: String, onLeft: () -> Unit, onField: () -> Unit, modifier: Modifier = Modifier, colors: PanelColors = PanelColors.Home, incognito: Boolean = false, onMask: (() -> Unit)? = null) {
+    val now = if (incognito) PanelColors.Incognito else colors
+    val field by animateColorAsState(now.field, Motion.fade(), label = "field")
+    val icon by animateColorAsState(now.icon, Motion.fade(), label = "fieldIcon")
+    val text by animateColorAsState(if (address == null) now.hint else now.text, Motion.fade(), label = "fieldText")
     Column(modifier.fillMaxWidth().blockTouches().navigationBarsPadding().padding(horizontal = 14.dp, vertical = 8.dp)) {
         Row(
             Modifier.fillMaxWidth().height(50.dp).clip(CircleShape).background(field).clickable(onClick = onField).padding(horizontal = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconBtn(leftIcon, onLeft, Modifier.label(leftLabel), tint = FieldIcon)
+            IconBtn(leftIcon, onLeft, Modifier.label(leftLabel), tint = icon)
             Text(
                 address ?: L.t("address.hint"),
                 Modifier.weight(1f),
-                style = Lk.sansStyle(16.sp, color = if (address == null) FieldHint else FieldText),
+                style = Lk.sansStyle(16.sp, color = text),
                 textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
-            IconBtn(Lucide.Mic, { openVoiceSearch() }, Modifier.label(L.t("panel.voice_input")), tint = FieldIcon)
+            IconBtn(Lucide.Mic, { openVoiceSearch() }, Modifier.label(L.t("panel.voice_input")), tint = icon)
         }
         Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.SpaceAround, verticalAlignment = Alignment.CenterVertically) {
             val touch = remember { MutableInteractionSource() }
             Box(
-                Modifier.size(44.dp).clip(CircleShape).clickable(touch, ripple(), onClick = ::openProfiles).label(L.t("panel.profile", "name" to AppData.profile.name)),
+                Modifier.size(44.dp).clip(CircleShape).clickable(touch, ripple(), onClick = ::openProfiles)
+                    .label(if (incognito && onMask == null) L.t("incognito.profile_button", "name" to AppData.profile.name) else L.t("panel.profile", "name" to AppData.profile.name)),
                 contentAlignment = Alignment.Center,
             ) {
-                SyncRing()
-                ProfileBadge(AppData.profile, 27.dp, Modifier.pressScale(touch))
+                SyncRing(!incognito)
+                Crossfade(incognito && onMask == null, Modifier.pressScale(touch), Motion.fade(), label = "whose") {
+                    if (it) MaskBadge(29.dp) else ProfileBadge(AppData.profile, 27.dp)
+                }
             }
             IconBtn(Lucide.SquarePlus, { Ui.open(Screen.Home) }, Modifier.label(L.t("tabs.new_tab")), tint = Lk.white, size = 25.dp)
-            TabCount(AppData.tabs.items.size)
+            if (onMask != null) MaskButton(incognito, onMask)
+            TabCount(Browser.tabs.size)
             IconBtn(Lucide.Menu, ::openMainMenu, Modifier.label(L.t("menu.title")), tint = Lk.white, size = 25.dp)
         }
     }
@@ -92,8 +111,8 @@ fun BottomPanel(address: String?, leftIcon: ImageVector, leftLabel: String, onLe
 
 /** Round the profile's button, as on the PC: the colour of the sync; no ring while it is off. */
 @Composable
-private fun SyncRing() {
-    val shown by animateFloatAsState(if (SyncHub.isEnabled) 1f else 0f, Motion.show(), label = "ring")
+private fun SyncRing(allowed: Boolean) {
+    val shown by animateFloatAsState(if (allowed && SyncHub.isEnabled) 1f else 0f, Motion.show(), label = "ring")
     if (shown > 0f) Box(Modifier.size(35.dp).graphicsLayer { alpha = shown }.border(2.dp, syncTint(), CircleShape))
 }
 
@@ -112,7 +131,11 @@ private fun TabCount(count: Int) {
                     (fadeIn(Motion.show()) + slideInVertically(Motion.show()) { it * from }) togetherWith
                         (fadeOut(Motion.hide()) + slideOutVertically(Motion.hide()) { -it * from }) using SizeTransform(clip = false)
                 }, label = "count",
-            ) { n -> Text(if (n > 99) "∞" else "$n", style = Lk.sansStyle(if (n > 9) 10.sp else 12.sp, FontWeight.Bold, Lk.white)) }
+            ) { n ->
+                // The frame is of one size, so the number in it is too, whatever letters the phone is set to.
+                val size = with(LocalDensity.current) { (if (n > 9) 10.dp else 12.dp).toSp() }
+                Text(if (n > 99) "∞" else "$n", style = Lk.sansStyle(size, FontWeight.Bold, Lk.white))
+            }
         }
     }
 }

@@ -19,6 +19,7 @@ import com.lokal.browser.ui.Screen
 import com.lokal.browser.ui.Ui
 import com.lokal.browser.ui.VideoWindow
 import com.lokal.browser.ui.connectBrowser
+import com.lokal.browser.ui.endIncognito
 import com.lokal.browser.ui.openFromOutside
 import com.lokal.browser.web.Browser
 import com.lokal.browser.web.SystemAsk
@@ -107,7 +108,7 @@ class MainActivity : ComponentActivity() {
         video.detach()
         // The app is closed, though its process may live on for a download.
         if (isFinishing && Browser.isIn(this)) {
-            Browser.endIncognito()
+            endIncognito()
             ProfileManager.lockWhenSent()
         }
         Browser.detach(this)

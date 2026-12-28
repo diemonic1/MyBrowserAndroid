@@ -55,7 +55,7 @@ object ClockFace {
     fun isDark(light: Float, hazeLight: Float, haze: Float): Boolean = light * (1 - haze) + hazeLight * haze > 0.5f
 }
 
-// The start page of the PC version: Special Sans, the thinnest; only the digits are in the file. The date there is in Roboto Light.
+// The start page of the PC version: Special Sans Digits, the same file; it has only the digits and the colon. The date there is in Roboto Light.
 private val Digits = FontFamily(Font(R.font.clock_digits))
 private val DarkInk = Color(0xFF1C1E21)
 

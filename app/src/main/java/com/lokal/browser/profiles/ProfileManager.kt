@@ -8,6 +8,7 @@ import android.content.Intent
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.view.Choreographer
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -92,7 +93,7 @@ object ProfileManager {
 
     /** The private key, or null — the password is wrong. */
     suspend fun unlock(info: ProfileInfo, password: String): ByteArray? =
-        withContext(Dispatchers.Default) { info.crypto?.let { ProfileVault.unlock(it, password) } }
+        withContext(Dispatchers.Default) { OpenTrace.begin("the password"); info.crypto?.let { ProfileVault.unlock(it, password) }.also { OpenTrace.step("checked") } }
 
     fun setPassword(id: String, password: String) = encrypt(id) { ProfileVault.create(password) }
 
@@ -185,8 +186,12 @@ object ProfileManager {
         }
         // The change itself must not be seen.
         delay(coveredAt + coverMs - SystemClock.uptimeMillis())
+        OpenTrace.step("the cover is there")
         val old = replace(next)
+        OpenTrace.step("shown")
+        Choreographer.getInstance().run { postFrameCallback { postFrameCallback { OpenTrace.step("the second frame begins") } } }
         if (old != null) withContext(Dispatchers.IO) { AppData.close(old) }
+        OpenTrace.step("the former one is written")
         ErrorReports.paused = AppData.profile.hasPassword
         remember()
     }
@@ -219,16 +224,19 @@ object ProfileManager {
 
     private fun work(info: ProfileInfo, text: String?, failed: String, key: ByteArray? = null, action: suspend () -> Unit) {
         if (busy != null) { key?.fill(0); return }
+        OpenTrace.begin(if (info.hasPassword) "with a password" else "without a password")
         busy = Busy(info, text)
         coveredAt = SystemClock.uptimeMillis()
         scope.launch {
             quickly(failed) {
                 // The sync may be in the middle of its files.
                 SyncHub.pause()
+                OpenTrace.step("sync has stopped")
                 action()
             }
             ErrorReports.paused = AppData.profile.hasPassword
             busy = null
+            OpenTrace.step("the cover goes away")
             SyncHub.profilesChanged()
         }
     }

@@ -18,6 +18,7 @@ import com.lokal.browser.data.JsonStore
 import com.lokal.browser.data.Session
 import com.lokal.browser.errors.ErrorReports
 import com.lokal.browser.l10n.L
+import com.lokal.browser.profiles.OpenTrace
 import com.lokal.browser.profiles.WebProfiles
 import com.lokal.browser.sync.SyncHub
 import com.lokal.browser.web.SavedCopy
@@ -139,6 +140,7 @@ object Extensions {
             for ((ext, state) in opened) greet(ext, state, start = true)
             alarmsChanged()
             refresh()
+            OpenTrace.step("extensions are ready")
         }
     }
 

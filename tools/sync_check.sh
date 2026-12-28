@@ -10,7 +10,7 @@ conf(){ sed -n "s/^$1=//p" $S/conf | tr -d '\r'; }
 s3_up(){ [ -s $S/conf ] || s3_conf
  python tools/fake_s3.py $S/conf 9100 > $S/s3.log 2>&1 &
  peer_up; adb reverse tcp:9100 tcp:9100; }
-peer_up(){ local k=app/build/tmp/kotlin-classes m="${GRADLE_USER_HOME:-$HOME/.gradle}/caches/modules-2/files-2.1"
+peer_up(){ local k=app/build/tmp/kotlin-classes m="$(cygpath -m "${GRADLE_USER_HOME:-$HOME/.gradle}")/caches/modules-2/files-2.1"
  local cp="$k/debugUnitTest;$k/debug;$(ls "$m"/org.jetbrains.kotlin/kotlin-stdlib/2.1.21/*/*21.jar);$(ls "$m"/org.json/json/*/*/*[0-9].jar | head -1)"
  java -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -Djava.io.tmpdir=$S -cp "$cp" com.lokal.browser.sync.SyncPeer $S/conf $1 > $S/peer.log 2>&1 &
  for i in $(seq 20); do grep -q ready $S/peer.log && break; sleep 0.5; done; cat $S/peer.log; }

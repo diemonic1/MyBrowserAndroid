@@ -6,6 +6,7 @@ import androidx.compose.runtime.setValue
 import com.lokal.browser.errors.ErrorReports
 import com.lokal.browser.ext.ExtensionLibrary
 import com.lokal.browser.l10n.L
+import com.lokal.browser.profiles.OpenTrace
 import com.lokal.browser.profiles.ProfileSealing
 import com.lokal.browser.profiles.VaultFiles
 import com.lokal.browser.sync.OtherTabs
@@ -123,12 +124,14 @@ object AppData {
 
     /** Reads a profile to [show] it; [key] — the private key of one with a password. Takes a while. */
     fun prepare(id: String, key: ByteArray? = null): Session = inOrder {
+        OpenTrace.step("writes before it are done")
         val info = profiles.of(id) ?: throw IOException("No such profile")
         val disk = filesOf(id)
         val files = info.crypto?.let { crypto ->
             VaultFiles.open(disk, crypto.publicKey, key ?: throw IOException("The profile is locked")) { delay, action -> writer.schedule(action, delay, TimeUnit.MILLISECONDS) }
         } ?: disk
-        Session(id, files, writer, key)
+        OpenTrace.step("files are open")
+        Session(id, files, writer, key).also { OpenTrace.step("data are read") }
     }
 
     /** From now on [next] is the open profile. Returns the former one, to be closed with [close]. Main thread. */

@@ -57,7 +57,7 @@ app/src/main/java/com/lokal/browser/
              PageSaver, SavedCopy (сохранённые страницы и копии открытых для чтения без сети), PageVideo (видео для маленького окна) — docs/agents/SAVED_PAGES.md; BookmarkIcons (свои значки страниц: закладки, кнопки, вкладки)
              OpenMeteo, WeatherNow (погода) — docs/agents/WEATHER.md
              PageTranslation, Translator, PageLanguage, DesktopView, PhotoSearch, SiteData, PageShot (скриншот всей страницы), PngWriter (меню «☰», «+», очистка) — docs/agents/PAGE_MENU.md
-  profiles/  ProfileManager (действия с профилями, автозакрытие), ProfileVault, ProfileSealing, VaultFiles (шифрование), WebProfiles (cookies) — docs/agents/PROFILES.md
+  profiles/  ProfileManager (действия с профилями, автозакрытие), ProfileVault, Pbkdf2 (ключ из пароля), ProfileSealing, VaultFiles (шифрование), OpenTrace (замер открытия), WebProfiles (cookies) — docs/agents/PROFILES.md
   sync/      SyncEngine (проход), SyncState (diff, merge), ProfileRecords (данные ↔ записи), SyncHost, SyncCrypto, S3Client, SyncConnection, JsonText, OtherTabs (вкладки других устройств, просьбы закрыть), SyncJournal, RequestStats (счёт запросов);
              SyncHub (когда и что в приложении), SyncJob (последняя отправка, когда приложение закрыли), AppSyncHost, CommonRecords, SyncSettings, KeystoreBox, SyncRhythm, SyncTexts — docs/agents/SYNC.md
   ext/       Extensions (всё вместе), ExtPackage и CrxFile (пакет), PageExtensions (скрипты на сайтах), ExtApi (`chrome.*`), ExtWeb (окна и фон), RuleIndex и ExtRules (блокировка запросов) — docs/agents/EXTENSIONS.md

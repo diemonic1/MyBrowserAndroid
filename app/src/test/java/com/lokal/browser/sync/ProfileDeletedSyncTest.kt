@@ -1,5 +1,6 @@
 package com.lokal.browser.sync
 
+import com.lokal.browser.data.HistoryEntry
 import com.lokal.browser.data.ProfileInfo
 import com.lokal.browser.l10n.Russian
 import com.lokal.browser.profiles.ProfileVaultTest
@@ -403,6 +404,145 @@ class ProfileDeletedSyncTest {
         sync(b)
         assertEquals(emptyList<String>(), cloud.read.filter { it.startsWith("mybrowser/devices/bbb/") })
         assertFalse(b.ownFiles().any { it.endsWith("-$P") })
+    }
+
+    // ───────────────────────────── a password set on another device ─────────────────────────────
+
+    /** The PC has set a password; this phone, where the profile is open, has sent everything before that and doesn't know the password. */
+    private fun passwordElsewhere(): Pair<TestDevice, TestDevice> {
+        val pc = device("pcc", pc = true)
+        val a = device("aaa")
+        pc.addProfile(ProfileInfo(P, "Работа", createdUtc = "2026-01-01T00:00:00Z"))
+        sync(pc, a)
+        a.open = P
+        a.link("sent", profile = P)
+        a.setHistory(listOf(HistoryEntry("h1", "https://h.ru/", "И", 1_766_000_000_000)), P)
+        a.files.getValue(P).write("tab-icons/ya.ru.png", ICON)
+        sync(a)
+        assertEquals(emptyList<String>(), listOf("p-$P", "h-$P", "t-$P", "b-$P") - a.leftOpen().toSet())
+        // The PC doesn't know of the last edits of the phone yet.
+        pc.setPassword(P, keys.crypto, keys.privateKey.copyOf())
+        sync(pc)
+        return pc to a
+    }
+
+    private fun assertPcGetsAll(why: String, pc: TestDevice) {
+        assertTrue(why, "sent" in pc.bookmarks(P).items)
+        assertEquals(why, listOf("h1"), pc.history(P).map { it.id })
+        assertArrayEquals(why, ICON, pc.files.getValue(P).files["tab-icons/ya.ru.png"])
+    }
+
+    @Test fun passwordSetElsewhereLeavesNothingOpenInTheCloud() {
+        val (pc, a) = passwordElsewhere()
+        a.link("unsent", profile = P)
+        val state = a.files.getValue(P).files.mapValues { String(it.value) }
+        sync(a)
+        assertEquals(emptyList<String>(), a.leftOpen())
+        assertTrue(a.engine.skipped.getValue(P), "Задайте этот же пароль" in a.engine.skipped.getValue(P))
+        assertEquals("nothing here is touched", state, a.files.getValue(P).files.mapValues { String(it.value) })
+        assertNull(a.profile(P)!!.crypto)
+        sync(pc)
+        assertPcGetsAll("closed", pc)
+        assertFalse("waits for the password", "unsent" in pc.bookmarks(P).items)
+
+        // Once is enough, after a restart too.
+        a.sync(true)
+        cloud.written.clear()
+        cloud.read.clear()
+        a.sync()
+        a.restart()
+        a.sync(true)
+        assertEquals(emptyList<String>(), cloud.written)
+        assertEquals(emptyList<String>(), cloud.read.filter { it.startsWith("mybrowser/devices/aaa/") })
+
+        // The password is entered: the exchange goes on.
+        a.setPassword(P, keys.crypto, keys.privateKey.copyOf())
+        sync(a, pc)
+        assertEquals(setOf("sent", "unsent"), pc.bookmarks(P).items.keys)
+        assertEquals(emptyList<String>(), a.leftOpen())
+        assertFalse(P in a.engine.skipped)
+    }
+
+    @Test fun closingAfterAPasswordElsewhereMayBreakOffAnywhere() {
+        for (killed in listOf(false, true)) {
+            var step = 0
+            while (true) {
+                cloud.files.clear()
+                val (pc, a) = passwordElsewhere()
+                var left = step
+                cloud.failOn = { left-- == 0 }
+                val failed = try { sync(a); false } catch (_: S3Exception) { true }
+                cloud.failOn = { false }
+                val where = "step $step, killed $killed"
+                // Others may look at the half of it.
+                sync(pc)
+                if (killed) a.restart()
+                a.sync()
+                sync(a)
+                assertEquals(where, emptyList<String>(), a.leftOpen())
+                assertEquals(where, 1, a.ownFiles().count { it.startsWith("k-") })
+                sync(pc)
+                assertPcGetsAll(where, pc)
+                assertTrue(where, "sent" in a.bookmarks(P).items)
+                if (!failed) break
+                step++
+            }
+            assertTrue("$step", step >= 6)
+        }
+    }
+
+    /** So an earlier version could leave it: all is closed but the tabs, and there are no marks. */
+    @Test fun aSingleFileLeftOpenIsClosedToo() {
+        for (name in listOf("t-$P", "h-$P", "p-$P")) for (closed in listOf(true, false)) {
+            cloud.files.clear()
+            val (pc, a) = passwordElsewhere()
+            val path = "mybrowser/devices/aaa/$name"
+            val open = cloud.files.getValue(path)
+            sync(a)
+            cloud.files[path] = open
+            val published = JsonText.fields(String(a.stateFiles.files.getValue(SyncEngine.PUBLISHED)))
+            published.remove("Sealed")
+            a.stateFiles.write(SyncEngine.PUBLISHED, JsonText.of(published.toList()).toByteArray())
+            if (closed) { a.setPassword(P, keys.crypto, null); a.open = ProfileInfo.DEFAULT_ID }
+            a.restart()
+            assertEquals(listOf(name), a.leftOpen())
+            a.sync()
+            assertEquals("$name $closed", emptyList<String>(), a.leftOpen())
+            sync(pc)
+            assertPcGetsAll(name, pc)
+        }
+    }
+
+    /** The profile is closed in the middle of a pass: its tabs aren't there any more, but the former ones must not stay open. */
+    @Test fun closedInTheMiddleOfAPassLeavesNothingOpen() {
+        val (_, a) = passwordElsewhere()
+        a.setPassword(P, keys.crypto, keys.privateKey.copyOf())
+        a.open = ProfileInfo.DEFAULT_ID
+        sync(a)
+        assertEquals(emptyList<String>(), a.leftOpen())
+    }
+
+    @Test fun passwordTakenOffEverywhereOpensTheFilesAgain() {
+        val (pc, a) = passwordElsewhere()
+        sync(a, pc)
+        pc.setPassword(P, null, null)
+        sync(pc, a, a)
+        assertEquals(listOf(0, 0, 0, 0), listOf("p-$P", "h-$P", "t-$P", "b-$P").map { a.content(it)[0].toInt() })
+        sync(pc)
+        assertPcGetsAll("open again", pc)
+        // And with the same keys again.
+        pc.setPassword(P, keys.crypto, keys.privateKey.copyOf())
+        sync(pc, a, a)
+        assertEquals(emptyList<String>(), a.leftOpen())
+    }
+
+    @Test fun countingTheSizeClosesNothing() {
+        val (_, a) = passwordElsewhere()
+        val before = String(a.stateFiles.files.getValue(SyncEngine.PUBLISHED))
+        cloud.written.clear()
+        a.engine(store = MemoryStore(), dry = true).run(true)
+        assertEquals(emptyList<String>(), cloud.written)
+        assertEquals(before, String(a.stateFiles.files.getValue(SyncEngine.PUBLISHED)))
     }
 
     private companion object {

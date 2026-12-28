@@ -9,6 +9,8 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Test
 import java.io.IOException
+import javax.crypto.SecretKeyFactory
+import javax.crypto.spec.PBEKeySpec
 import kotlin.random.Random
 
 /** The PC's example of a profile with a password — sync/SyncVectorsTest. */
@@ -26,6 +28,17 @@ class ProfileVaultTest {
 
         for (broken in listOf(ProfileCrypto("", 0, "", ""), made.crypto.copy(wrappedPrivateKey = "!!"), made.crypto.copy(iterations = 0), made.crypto.copy(salt = "")))
             assertNull(ProfileVault.unlock(broken, "пароль 1"))
+    }
+
+    /** Ours is only faster than the standard one. */
+    @Test fun keyFromAPassword() {
+        val random = Random(7)
+        for (password in listOf("a", "1234", "пароль 🔑", "x".repeat(63), "x".repeat(64), "x".repeat(65), "длинный".repeat(40)))
+            for ((salt, iterations) in listOf(1 to 1, 16 to 2, 16 to 1000, 51 to 3, 52 to 3, 60 to 1, 64 to 2, 119 to 5, 200 to 5)) {
+                val s = random.nextBytes(salt)
+                val standard = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(PBEKeySpec(password.toCharArray(), s, iterations, 256)).encoded
+                assertArrayEquals("${password.length} $salt $iterations", standard, ProfileVault.derive(password, s, iterations))
+            }
     }
 
     @Test fun blocks() {

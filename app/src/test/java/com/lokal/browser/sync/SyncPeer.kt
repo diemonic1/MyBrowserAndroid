@@ -78,6 +78,10 @@ object SyncPeer {
             "icon" -> pc.files.getValue(profile).write("tab-icons/${a[1]}.png", File(a[2]).readBytes())
             "answer" -> pc.answer = a[1] == "delete"
             "show" -> {}
+            // Files of a profile in the folders of all devices: closed with its key or open to whoever knows the password of the sync.
+            "seals" -> return store.list("$root/devices/").filter { it.endsWith("-${a[1]}") || "/k-" in it }.joinToString("\n") { path ->
+                "${path.removePrefix("$root/devices/")} ${if (SyncCrypto.open(key, path, store.get(path).data!!)[0].toInt() == 1) "закрыт" else "ОТКРЫТ"}"
+            }
             "ext" -> pc.settings["ext/${a[1]}"] = "{\"s\":\"Store\"}"
             "unext" -> pc.settings.remove("ext/${a[1]}")
             // ext-own id key zip [x-zip profile]: an own extension of the user, its package and data.

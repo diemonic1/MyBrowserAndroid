@@ -12,11 +12,15 @@ import com.lokal.browser.ui.Avatars
 import org.json.JSONObject
 import java.io.File
 import java.security.MessageDigest
+import java.security.SecureRandom
+import javax.crypto.SecretKeyFactory
+import javax.crypto.spec.PBEKeySpec
 import kotlin.concurrent.thread
 
 /**
  * Checks of profiles over adb, answers — `adb logcat -d -s MBCheck`. `--es vectors sync-vectors.json` — the PC's example of a profile with a
- * password, on Android's own cryptography; `--es avatar test.png` — a picture for the open profile, as if just chosen. Files — in the app's `cache/`.
+ * password, on Android's own cryptography; `--es avatar test.png` — a picture for the open profile, as if just chosen;
+ * `--ez key true` — the key from a password and its speed. Files — in the app's `cache/`.
  */
 class TestProfilesActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -25,6 +29,17 @@ class TestProfilesActivity : Activity() {
         fun file(name: String?) = name?.let { File(cacheDir, File(it).name) }
         file(intent.getStringExtra("avatar"))?.let { Avatars.choose(AppData.profile.id, Uri.fromFile(it)) }
         file(intent.getStringExtra("vectors"))?.let { thread { vectors(it) } }
+        if (intent.getBooleanExtra("key", false)) thread { key() }
+    }
+
+    /** The key from a password: ours against Android's. */
+    private fun key() = repeat(3) {
+        val salt = ByteArray(16).also(SecureRandom()::nextBytes)
+        val start = SystemClock.elapsedRealtime()
+        val own = ProfileVault.derive("проба$it", salt, 600_000)
+        val done = SystemClock.elapsedRealtime()
+        val same = own.contentEquals(SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(PBEKeySpec("проба$it".toCharArray(), salt, 600_000, 256)).encoded)
+        Log.i("MBCheck", "key from a password: $same, ${done - start} ms, Android's own ${SystemClock.elapsedRealtime() - done} ms")
     }
 
     private fun vectors(file: File) {

@@ -1,6 +1,7 @@
 package com.lokal.browser
 
 import android.app.Application
+import android.content.pm.ApplicationInfo
 import android.content.res.Configuration
 import android.util.Log
 import androidx.compose.ui.ComposeUiFlags
@@ -12,6 +13,7 @@ import com.lokal.browser.ext.Extensions
 import com.lokal.browser.l10n.AssetTexts
 import com.lokal.browser.l10n.L
 import com.lokal.browser.l10n.systemLanguages
+import com.lokal.browser.profiles.OpenTrace
 import com.lokal.browser.profiles.ProfileManager
 import com.lokal.browser.sync.SyncHub
 import com.lokal.browser.ui.Backgrounds
@@ -28,6 +30,7 @@ class BrowserApp : Application() {
         // The language itself is chosen as soon as the settings are read (AppData.init). It is the same for a service or a job that starts the app.
         L.start(AssetTexts(assets), ::systemLanguages) { Log.w("MyBrowser", "Texts: $it") }
         L.onChange = { DownloadService.languageChanged(this); Extensions.languageChanged() }
+        if (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) OpenTrace.run { out = { Log.i("MBOpen", it) }; begin("the app starts") }
         AppData.init(filesDir)
         ProfileManager.init()
         SyncHub.init()

@@ -81,8 +81,6 @@ class SyncEngine(
     private val urgent = HashSet<String>()
     /** Packs replaced by others: deleted as soon as the manifest is written. */
     private val oldPacks = HashSet<String>()
-    /** Profiles (with their keys) whose files in our folder can't be closed anew without opening them ([reseal]): not looked for at every pass. */
-    private val unreadable = HashSet<String>()
     /** Section → records the user has changed since it was last sent; for the journal. */
     private val mine = HashMap<String, HashSet<String>>()
     @Volatile private var common: SyncState? = null
@@ -341,6 +339,8 @@ class SyncEngine(
         val crypto = commonValue("pcrypto/${p.id}")?.let { ProfileCrypto.fromJson(JSONObject(it)) }
         if (crypto != null && p.crypto?.publicKey != crypto.publicKey) {
             skippedNow[p.id] = L.t("sync.skipped.password_elsewhere", "name" to p.name)
+            // What this phone has sent before must not stay open until the password is entered here.
+            reseal(p.id, crypto.publicKey, output)
             return
         }
         // A password here, but no keys in the shared data: the files would be closed only with the password of the sync.
@@ -349,12 +349,18 @@ class SyncEngine(
             return
         }
         skippedNow.remove(p.id)
+        exchange(p, crypto, output)
+        // The profile is closed, was closed on the way or waits for an answer: the rest of its files.
+        if (crypto != null) reseal(p.id, crypto.publicKey, output)
+    }
+
+    private fun exchange(p: ProfileInfo, crypto: ProfileCrypto?, output: MutableMap<String, Outgoing>) {
         val privateKey = host.privateKey(p.id)
         try {
             var tabs = host.tabs(p)
             val versions = crypto?.publicKey.orEmpty() + remotes.entries.joinToString("|") { (id, r) -> "$id ${r.manifest.files["p-${p.id}"]} ${r.manifest.files["h-${p.id}"]}" }
             if (tabs == null && checked[p.id] == versions && "p-${p.id}" in published!!.files) return
-            val files = host.read(p)?.files ?: run { if (crypto != null) reseal(p.id, crypto.publicKey, output); return }
+            val files = host.read(p)?.files ?: return
             val known = opened[p.id]?.takeIf { it.files === files } ?: open(files).also { if (tabs != null) opened[p.id] = it }
             if (tabs == null) opened.remove(p.id)
 
@@ -383,42 +389,54 @@ class SyncEngine(
     }
 
     /**
-     * The profile got a password while it was closed: its data can't be read until it is opened, but its files in our folder are still open
-     * to whoever knows the password of the sync. They are taken from there and closed with the key of the profile — the public one is enough.
-     * The content stays the same, so nobody loses anything; the former packs go after the manifest is written.
+     * The profile got a password on another device, or here while it was closed: its data can't be read or mustn't be sent until the password is
+     * entered, but its files in our folder are still open to whoever knows the password of the sync. They are taken from there and closed with the
+     * key of the profile — the public one is enough. The content stays the same, so nobody loses anything; the former packs go after the manifest
+     * is written. What already goes with this pass isn't touched. PC `SealOwnAsync`.
      */
     private fun reseal(id: String, publicKey: String, output: MutableMap<String, Outgoing>) {
+        if (dry) return
         val published = published!!
-        val known = published.blobs[id]
-        if (dry || "$id $publicKey" in unreadable) return
-        // Already closed, with this key or with a former one: that one can only be replaced when the profile is opened.
-        if (known != null && sealOf(null) !in known) return
-        if (known == null && (published.files.keys + own.orEmpty()).none { it.substringAfter('-') == id }) return
+        val mark = sealOf(publicKey)
+        if ((published.files.keys + own.orEmpty()).none { it.substringAfter('-') == id }) return
 
-        var closed = false
-        /** Null — there is no such file, or it is [closed]. */
+        /** Null — there is no such file, or it is closed already, with this key or with a former one: that one waits until the profile is opened. */
         fun content(name: String): ByteArray? {
             check()
             val path = path(device, name)
-            val data = try { SyncCrypto.open(key, path, store.get(path).data ?: return null) } catch (_: SyncPasswordException) { closed = true; return null }
-            if (data.isNotEmpty() && data[0].toInt() == 0) return data.copyOfRange(1, data.size)
-            closed = true
-            return null
+            val data = try { SyncCrypto.open(key, path, store.get(path).data ?: return null) } catch (_: SyncPasswordException) { return null }
+            return if (data.isNotEmpty() && data[0].toInt() == 0) data.copyOfRange(1, data.size) else null
         }
-        val old = known ?: content("b-$id")?.let { parsed(String(it), BlobPlace::read) }.orEmpty()
-        // An index that can't be read mustn't be replaced by an empty one.
-        if (closed) { unreadable += "$id $publicKey"; return }
-        // Not only those of the manifest: a sending broken off leaves files it doesn't know of.
-        for (kind in listOf("p-", "h-", "t-", "q-")) content(kind + id)?.let { output[kind + id] = Outgoing(it, publicKey, resealed = true) }
+        val before = HashMap(published.sealed)
+        // Each by itself: a pass broken off by the closing of the profile leaves some of them behind. Not only those of the manifest: a sending
+        // broken off leaves files it doesn't know of.
+        for (name in listOf("p-", "h-", "t-", "q-").map { it + id }) if (name !in output && published.sealed[name] != mark) {
+            val open = content(name)
+            if (open == null) published.sealed[name] = mark else output[name] = Outgoing(open, publicKey, resealed = true)
+        }
+        resealPictures(id, publicKey, output, ::content)
+        if (published.sealed != before) savePublished()
+    }
+
+    private fun resealPictures(id: String, publicKey: String, output: MutableMap<String, Outgoing>, content: (String) -> ByteArray?) {
+        val published = published!!
+        val name = "b-$id"
+        val known = published.blobs[id]
+        if (name in output || (if (known != null) sealOf(null) !in known else published.sealed[name] == sealOf(publicKey))) return
+        val old = known ?: content(name)?.let { parsed(String(it), BlobPlace::read) } ?: run {
+            // An index that can't be read mustn't be replaced by an empty one.
+            if (name in published.files || name in own.orEmpty()) { published.sealed[name] = sealOf(publicKey); return }
+            emptyMap()
+        }
         val index = LinkedHashMap<String, BlobPlace>()
         index[sealOf(publicKey)] = BlobPlace("", 0, 0)
-        for ((name, places) in old.entries.filter { it.value.pack.startsWith("k-") }.groupBy { it.value.pack }) {
+        for ((pack, places) in old.entries.filter { it.value.pack.startsWith("k-") }.groupBy { it.value.pack }) {
             val new = newPack()
-            output[new] = Outgoing(content(name) ?: continue, publicKey, resealed = true)
+            output[new] = Outgoing(content(pack) ?: continue, publicKey, resealed = true)
             for ((hash, place) in places) index[hash] = place.copy(pack = new)
         }
         // The last one: with it in the cloud, all this is done.
-        output["b-$id"] = Outgoing(BlobPlace.write(index).toByteArray(), publicKey, resealed = true)
+        output[name] = Outgoing(BlobPlace.write(index).toByteArray(), publicKey, resealed = true)
         newBlobs[id] = index
     }
 
@@ -657,7 +675,9 @@ class SyncEngine(
     /** First the data, the manifest last: nobody must see a half. */
     private fun publish(output: Map<String, Outgoing>, quietToo: Boolean) {
         val published = published!!
-        val different = output.entries.filter { (name, file) -> name.startsWith("k-") || published.files[name] != file.version }
+        val different = output.entries.filter { (name, file) -> file.resealed || name.startsWith("k-") || published.files[name] != file.version }
+        // The key is a part of the version: the same one is closed with it already.
+        for ((name, file) in output) if (file.publicKey != null && !file.resealed && published.files[name] == file.version) published.sealed[name] = sealOf(file.publicKey)
         val profiles = host.profiles().map { it.id }.toSet()
         val stale = published.files.keys.filter { it != "c" && it != "b-c" && it.substringAfter('-') !in profiles }
         // The manifest goes on naming the former versions of those that wait.
@@ -676,13 +696,18 @@ class SyncEngine(
             val path = path(device, name)
             val sealed = seal(path, file)
             if (!file.resealed) published.files.remove(name)
+            published.sealed.remove(name)
             store.put(path, sealed)
             sentBytes += sealed.size
-            if (!name.startsWith("k-")) published.files[name] = file.version
+            if (!name.startsWith("k-")) {
+                published.files[name] = file.version
+                if (file.publicKey != null) published.sealed[name] = sealOf(file.publicKey)
+            }
             // With the index of pictures in the cloud, their packs are there too and won't be sent again.
             if (name.startsWith("b-")) newBlobs[name.drop(2)]?.let { new -> published.blobs.put(name.drop(2), new)?.values?.mapTo(oldPacks) { it.pack } }
         }
         for (name in stale) { published.files.remove(name); if (name.startsWith("b-")) published.blobs.remove(name.drop(2)) }
+        published.sealed.keys.retainAll { it.substringAfter('-') in profiles }
         newBlobs.clear()
         savePublished()
 
@@ -702,7 +727,8 @@ class SyncEngine(
     /** A quiet file waits, unless the cloud has none yet or has it closed with another key (or open): that must not stay so. */
     private fun isTime(name: String, file: Outgoing): Boolean {
         val published = published!!
-        if (name !in published.files || sealOf(file.publicKey) !in published.blobs[name.drop(2)].orEmpty()) return true
+        val seal = sealOf(file.publicKey)
+        if (name !in published.files || seal !in published.blobs[name.drop(2)].orEmpty() || (file.publicKey != null && published.sealed[name] != seal)) return true
         return now() - quietSince.getOrPut(name) { now() } !in 0 until QUIET_MS
     }
 

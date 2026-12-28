@@ -53,10 +53,13 @@ internal class Published(
     val blobs: LinkedHashMap<String, Map<String, BlobPlace>> = LinkedHashMap(),
     /** Files are being sent and the manifest doesn't know of them yet: it has to be written even if nothing changes any more. */
     var unfinished: Boolean = false,
+    /** File of a profile → the mark of the key it is closed with (or it isn't there at all): such ones aren't looked at again. The PC keeps the same. */
+    val sealed: LinkedHashMap<String, String> = LinkedHashMap(),
 ) {
     fun toJson(without: Set<String> = emptySet()): String = JsonText.of(
         "Key" to JsonText.quote(key), "Files" to JsonText.of(files.filterKeys { it !in without }.map { it.key to JsonText.quote(it.value) }),
         "Blobs" to JsonText.of(blobs.map { it.key to BlobPlace.write(it.value) }), "Unfinished" to if (unfinished) "true" else null,
+        "Sealed" to JsonText.of(sealed.filterKeys { it !in without }.map { it.key to JsonText.quote(it.value) }),
     )
 
     companion object {
@@ -67,6 +70,7 @@ internal class Published(
                 JsonText.fields(f["Files"] ?: "{}").mapValuesTo(LinkedHashMap()) { JsonText.string(it.value).orEmpty() },
                 JsonText.fields(f["Blobs"] ?: "{}").mapValuesTo(LinkedHashMap()) { BlobPlace.read(it.value) },
                 f["Unfinished"] == "true",
+                JsonText.fields(f["Sealed"] ?: "{}").mapValuesTo(LinkedHashMap()) { JsonText.string(it.value).orEmpty() },
             )
         }
     }

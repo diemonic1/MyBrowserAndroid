@@ -23,10 +23,8 @@ import java.util.zip.Inflater
 import java.util.zip.InflaterInputStream
 import java.util.zip.ZipException
 import javax.crypto.Cipher
-import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.OAEPParameterSpec
-import javax.crypto.spec.PBEKeySpec
 import javax.crypto.spec.PSource
 import javax.crypto.spec.SecretKeySpec
 
@@ -142,13 +140,10 @@ object ProfileVault {
         return ByteBuffer.wrap(b).order(ByteOrder.LITTLE_ENDIAN)
     }
 
+    /** Android's own takes five times longer, and that is what the user waits for when a profile is opened (docs/agents/PROFILES.md). */
     internal fun derive(password: String, salt: ByteArray, iterations: Int): ByteArray {
-        val spec = PBEKeySpec(password.toCharArray(), salt, iterations, 256)
-        return try {
-            SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
-        } finally {
-            spec.clearPassword()
-        }
+        val chars = password.toCharArray()
+        return try { Pbkdf2.derive(chars, salt, iterations) } finally { chars.fill('\u0000') }
     }
 
     internal fun gcm(mode: Int, key: ByteArray, nonce: ByteArray): Cipher =

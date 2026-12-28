@@ -91,6 +91,14 @@ fun switchIncognito() {
     Ui.homeIncognito = !Ui.homeIncognito
 }
 
+/** From the list of tabs: the main screen in incognito. Unlike the mask, never turns it off. */
+fun openIncognitoHome() {
+    if (!WebProfiles.supported) return toast(L.t("incognito.webview_too_old"))
+    Ui.open(Screen.Home)
+    // After it: leaving a page, the main screen takes over the mode of that page.
+    Ui.homeIncognito = true
+}
+
 /** The app is closed by the user, though its process may live on: it must not come back in incognito. */
 fun endIncognito() {
     if (Ui.incognito) Ui.closeWindows()

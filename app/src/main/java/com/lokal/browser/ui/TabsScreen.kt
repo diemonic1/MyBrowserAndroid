@@ -147,7 +147,7 @@ fun TabsScreen() {
                 if (found.isEmpty()) NothingFound() else OtherCards(found, top, onOpen = { openInNewTab(it.url) }, onClose = { AppData.closeOtherTab(device, it) })
             } else AnimatedContent(if (tabs.isEmpty()) 0 else if (shown.isEmpty()) 1 else 2, transitionSpec = { fadeIn(Motion.show()) togetherWith fadeOut(Motion.hide()) }, label = "tabs") { state ->
                 when (state) {
-                    0 -> Message(L.t("tabs.empty"), L.t("tabs.empty_hint")) { PillButton(L.t("tabs.new_tab")) { Ui.open(Screen.Home) } }
+                    0 -> Message(L.t("tabs.empty"), L.t("tabs.empty_hint")) { PillButton(L.t("tabs.new_tab"), scale = 1.7f) { Ui.open(Screen.Home) } }
                     1 -> NothingFound()
                     else -> Cards(shown, top, closesAll)
                 }
@@ -351,6 +351,7 @@ private fun Buttons(searching: Boolean, search: @Composable () -> Unit) {
         if (others > 0f) Row(Modifier.align(Alignment.Center).graphicsLayer { alpha = others }.clip(CircleShape).background(TabsRound).padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             IconBtn(Lucide.Clock, { Ui.open(Screen.History) }, Modifier.label(L.t("history.title")), tint = Lk.white)
             IconBtn(Lucide.Bookmark, { Ui.open(Screen.Bookmarks) }, Modifier.label(L.t("bookmarks.title")), tint = Lk.white)
+            IconBtn(Lucide.VenetianMask, ::openIncognitoHome, Modifier.label(L.t("incognito.turn_on")), tint = Lk.white)
         }
         if (others > 0f) IconBtn(
             Lucide.SquarePlus, { Ui.open(Screen.Home) },

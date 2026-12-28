@@ -33,6 +33,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -74,8 +76,9 @@ fun IconBtn(icon: ImageVector, onClick: () -> Unit, modifier: Modifier = Modifie
     }
 }
 
+/** A [scale]d one keeps its text on one line: letters that don't fit get smaller. */
 @Composable
-fun PillButton(text: String, filled: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
+fun PillButton(text: String, filled: Boolean = false, enabled: Boolean = true, scale: Float = 1f, onClick: () -> Unit) {
     val touch = remember { MutableInteractionSource() }
     Box(
         Modifier
@@ -83,9 +86,11 @@ fun PillButton(text: String, filled: Boolean = false, enabled: Boolean = true, o
             .clip(CircleShape)
             .then(if (filled) Modifier.background(if (enabled) Lk.accent else Lk.card) else Modifier.border(1.dp, Lk.border2, CircleShape))
             .clickable(touch, ripple(), enabled = enabled, onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(horizontal = 16.dp * scale, vertical = 8.dp * scale),
     ) {
-        Text(text, style = Lk.sansStyle(14.sp, FontWeight.Medium, if (!enabled) Lk.subtle else if (filled) Lk.onAccent else Lk.text))
+        val style = Lk.sansStyle(14.sp * scale, FontWeight.Medium, if (!enabled) Lk.subtle else if (filled) Lk.onAccent else Lk.text)
+        if (scale == 1f) Text(text, style = style)
+        else BasicText(text, style = style, maxLines = 1, softWrap = false, autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = style.fontSize))
     }
 }
 

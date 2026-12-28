@@ -32,8 +32,19 @@ object ErrorReports {
     var paused = false
         set(value) {
             field = value
-            if (::queue.isInitialized) queue.isPrivate = value
+            markPrivate()
         }
+
+    /** An incognito session goes on: the same. */
+    @Volatile
+    var incognito = false
+        set(value) {
+            field = value
+            markPrivate()
+        }
+
+    private val silent get() = paused || incognito
+    private fun markPrivate() { if (::queue.isInitialized) queue.isPrivate = silent }
 
     /** At the start of the app, before anything else can fail. */
     fun init(context: Context) {
@@ -50,7 +61,7 @@ object ErrorReports {
     fun allow() {
         queue.open()
         val wasPrivate = queue.isPrivate
-        queue.isPrivate = paused
+        queue.isPrivate = silent
         worker.execute {
             runCatching { findDeaths(wasPrivate) }.onFailure { Log.w(TAG, "exit reasons", it) }
             queue.send()
@@ -64,7 +75,7 @@ object ErrorReports {
      * [kind] — a name instead of the exception's type.
      */
     fun report(error: Throwable, unhandled: Boolean = true, fatal: Boolean = false, kind: String? = null) {
-        if (!queue.isOpen || paused || (!fatal && isOrdinary(error))) return
+        if (!queue.isOpen || silent || (!fatal && isOrdinary(error))) return
         try {
             val now = System.currentTimeMillis()
             if (!queue.add(ErrorEvent.of(error, source(), now, unhandled, fatal, kind, names()), now)) return

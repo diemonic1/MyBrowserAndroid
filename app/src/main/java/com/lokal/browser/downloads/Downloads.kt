@@ -7,7 +7,6 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
-import android.webkit.CookieManager
 import android.webkit.MimeTypeMap
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
@@ -17,8 +16,12 @@ import com.lokal.browser.BrowserApp
 import com.lokal.browser.data.AppData
 import com.lokal.browser.data.Download
 import com.lokal.browser.data.HistoryEntry
+import com.lokal.browser.data.IncognitoSession
+import com.lokal.browser.data.OpenProfile
+import com.lokal.browser.data.PageStore
 import com.lokal.browser.errors.ErrorReports
 import com.lokal.browser.l10n.L
+import com.lokal.browser.profiles.Incognito
 import com.lokal.browser.profiles.WebProfiles
 import com.lokal.browser.web.AppLinks
 import com.lokal.browser.web.BrowserIdentity
@@ -41,12 +44,15 @@ object Downloads {
     }
 
     /** A file the page wants to give. [name] null — known only from the server's answer. */
-    class Offer(val url: String, val page: String, val name: String?, val mime: String, val size: Long?, val source: Source = Source.Web)
+    class Offer(val url: String, val page: String, val name: String?, val mime: String, val size: Long?, val source: Source = Source.Web, val store: PageStore = OpenProfile)
 
     data class Progress(val got: Long, val size: Long?, val speed: Long)
 
     /** Waiting for the user's yes. */
     var offers by mutableStateOf(emptyList<Offer>())
+        private set
+    /** Those of the incognito session: newest first, only in memory, gone together with it. What is still on its way then stays to its end. */
+    var incognito by mutableStateOf(emptyList<Download>())
         private set
     val progress = mutableStateMapOf<String, Progress>()
 
@@ -88,6 +94,20 @@ object Downloads {
         }
     }
 
+    /** The incognito session is over: files are downloaded to the end, with the cookies they had, and nothing is remembered about them. */
+    fun forgetSession(profile: String) {
+        val (theirs, others) = offers.partition { it.store.profile == profile }
+        offers = others
+        theirs.forEach { (it.source as? Source.Page)?.blob?.close() }
+        for ((id, k) in known.entries.toList()) if (k.profile == profile) {
+            (running[id]?.cookies as? SessionCookies)?.end()
+            if (!k.item.active) known[id] = Known(k.profile, true, k.item.nameless())
+        }
+        incognito = incognito.filter { it.active }
+    }
+
+    private fun Download.nameless() = copy(name = "", url = "", page = "", mime = "", file = null)
+
     fun extensionOf(mime: String): String? = MimeTypeMap.getSingleton().getExtensionFromMimeType(mime)
 
     fun offer(offer: Offer) { offers = offers + offer }
@@ -109,26 +129,33 @@ object Downloads {
     }
 
     private fun begin(offer: Offer) {
+        // It has ended while Android was asking the user something.
+        if (offer.store.incognito && offer.store !== Incognito.session) return
         val scheme = offer.url.substringBefore(':')
         val name = offer.name ?: FileNames.guess(offer.url, null, null, offer.mime, ::extensionOf)
         val new = Download(
             HistoryEntry.newId(), name, if (offer.source == Source.Web) offer.url else "$scheme:", offer.page, offer.mime,
             Download.State.Waiting, System.currentTimeMillis(), offer.size,
         )
-        AppData.changeDownloads { listOf(new) + it }
-        run(new, offer.source, nameKnown = offer.name != null)
+        if (offer.store.incognito) incognito = listOf(new) + incognito else AppData.changeDownloads { listOf(new) + it }
+        run(new, offer.source, nameKnown = offer.name != null, offer.store)
     }
 
     fun retry(id: String) {
-        val old = AppData.downloads.firstOrNull { it.id == id && it.canRetry } ?: return
+        val old = (incognito + AppData.downloads).firstOrNull { it.id == id && it.canRetry } ?: return
+        val store = if (old in incognito) Incognito.session ?: return else OpenProfile
         change(id) { it.copy(state = Download.State.Waiting, error = null, file = null) }
-        run(old, Source.Web, nameKnown = true)
+        run(old, Source.Web, nameKnown = true, store)
     }
 
-    private fun run(item: Download, source: Source, nameKnown: Boolean) {
-        val profile = AppData.profile
-        known[item.id] = Known(profile.id, profile.hasPassword, item.copy(state = Download.State.Waiting, error = null, file = null))
-        val job = Job(item, source, nameKnown, WebProfiles.cookies)
+    private fun run(item: Download, source: Source, nameKnown: Boolean, store: PageStore) {
+        known[item.id] = Known(store.profile, store.incognito || AppData.profile.hasPassword, item.copy(state = Download.State.Waiting, error = null, file = null))
+        val manager = WebProfiles.cookies(store.profile)
+        val jar = object : HttpDownload.Cookies {
+            override fun get(url: String): String? = manager.getCookie(url)
+            override fun set(url: String, cookie: String) = manager.setCookie(url, cookie)
+        }
+        val job = Job(item, source, nameKnown, if (store.incognito) SessionCookies(jar) else jar)
         running[item.id] = job
         workers.execute(job)
         DownloadService.start(app)
@@ -152,9 +179,15 @@ object Downloads {
     }
 
     /** Off the list; the file stays. */
-    fun forget(id: String) = AppData.changeDownloads { all -> all.filter { it.id != id || it.active } }
+    fun forget(id: String) {
+        incognito = incognito.filter { it.id != id || it.active }
+        AppData.changeDownloads { all -> all.filter { it.id != id || it.active } }
+    }
 
-    fun forgetAll() = AppData.changeDownloads { all -> all.filter { it.active } }
+    fun forgetAll() {
+        incognito = incognito.filter { it.active }
+        AppData.changeDownloads { all -> all.filter { it.active } }
+    }
 
     /** False — the file isn't there any more or there is nothing to open it with. */
     fun open(item: Download): OpenResult {
@@ -171,10 +204,16 @@ object Downloads {
     private fun change(id: String, update: (Download) -> Download) {
         val k = known[id]
         if (k != null) known[id] = Known(k.profile, k.hidden, update(k.item))
+        if (k != null && IncognitoSession.isId(k.profile)) {
+            incognito = incognito.map { if (it.id == id) update(it) else it }
+            // The session is over already, and now the file is there too.
+            if (Incognito.session?.profile != k.profile) forgetSession(k.profile)
+            return
+        }
         AppData.changeDownloadsOf(k?.profile ?: AppData.profile.id) { all -> all.map { if (it.id == id) update(it) else it } }
     }
 
-    private class Job(private val item: Download, private val source: Source, private val nameKnown: Boolean, private val cookies: CookieManager) : Runnable {
+    private class Job(private val item: Download, private val source: Source, private val nameKnown: Boolean, val cookies: HttpDownload.Cookies) : Runnable {
         @Volatile var cancelled = false
         @Volatile var http: HttpDownload? = null
         private var file: SavedFile? = null
@@ -216,11 +255,7 @@ object Downloads {
         }
 
         private fun web() {
-            val jar = object : HttpDownload.Cookies {
-                override fun get(url: String): String? = cookies.getCookie(url)
-                override fun set(url: String, cookie: String) = cookies.setCookie(url, cookie)
-            }
-            val load = HttpDownload(item.url, BrowserIdentity.userAgent, { refererFor(item.page, it) }, jar, { cancelled })
+            val load = HttpDownload(item.url, BrowserIdentity.userAgent, { refererFor(item.page, it) }, cookies, { cancelled })
             http = load
             load.run({ head ->
                 create(if (nameKnown) item.name else FileNames.guess(head.url, head.disposition, null, head.mime, ::extensionOf))

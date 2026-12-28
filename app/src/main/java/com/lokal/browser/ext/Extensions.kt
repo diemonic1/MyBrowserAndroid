@@ -182,7 +182,7 @@ object Extensions {
     }
 
     private fun begin(ext: RunningExtension) {
-        if (ext.rules != null) WebProfiles.watchWorkers(workers)
+        if (ext.rules != null) WebProfiles.watchWorkers(AppData.profile.id, workers)
         running[ext.id] = ext
         files = running.toMap()
         pages.forEach { it.attach(ext) }
@@ -216,7 +216,7 @@ object Extensions {
     @SuppressLint("RequiresFeature")
     private fun forgetData(s: Session, id: String) {
         s.deleteExtension(id)
-        try { WebProfiles.storage.deleteOrigin(RunningExtension.baseOf(id).trimEnd('/')) } catch (_: IllegalStateException) { }
+        try { WebProfiles.storage(s.id).deleteOrigin(RunningExtension.baseOf(id).trimEnd('/')) } catch (_: IllegalStateException) { }
     }
 
     // ───────────────────────────── on and off ─────────────────────────────
@@ -499,9 +499,11 @@ object Extensions {
     private var lastNumber = 0
     fun numberOf(tabId: String): Int = numbers.getOrPut(tabId) { ++lastNumber }
 
+    /** Those of incognito aren't here at all; while one of them is on the screen, none is the active one. */
     fun tabs(): List<Tab> = AppData.tabs.items.mapIndexed { i, t ->
         val page = Browser.pageOf(t.id)
-        Tab(t.id, numberOf(t.id), i, page?.url?.ifEmpty { null } ?: t.url, t.title, AppData.tabs.activeId == t.id, page != null, page?.loading == true)
+        val shown = Browser.current?.incognito != true
+        Tab(t.id, numberOf(t.id), i, page?.url?.ifEmpty { null } ?: t.url, t.title, shown && AppData.tabs.activeId == t.id, page != null, page?.loading == true)
     }
 
     fun addPage(page: PageExtensions) {

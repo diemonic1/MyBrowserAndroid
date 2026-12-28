@@ -8,6 +8,8 @@ plugins {
 
 // The build number goes up by one every time an APK is built (assemble*/install* tasks), before the build,
 // so the APK carries the new one (as in VideoPlayer_Android).
+// `-Pprobe`: a second app of its own beside the user's one, com.lokal.browser.probe, for checks that need a clean one (tools/phone.sh, `PKG`).
+val isProbe = providers.gradleProperty("probe").isPresent
 val buildNumberFile = rootProject.file("build-number.json")
 val buildNumber: Int = run {
     val current = Regex("\"build\"\\s*:\\s*(\\d+)").find(buildNumberFile.takeIf { it.exists() }?.readText().orEmpty())
@@ -16,7 +18,7 @@ val buildNumber: Int = run {
         val name = t.substringAfterLast(':')
         name.startsWith("assemble") || name.startsWith("install")
     }
-    if (!building) return@run current
+    if (!building || isProbe) return@run current
     (current + 1).also {
         buildNumberFile.writeText("{ \"build\": $it }\n")
         println("[build] build number $it")
@@ -50,6 +52,8 @@ android {
         versionName = "1.0.$buildNumber"
     }
 
+    if (isProbe) buildTypes.getByName("debug") { applicationIdSuffix = ".probe" }
+
     buildFeatures {
         compose = true
     }
@@ -69,7 +73,7 @@ androidComponents {
     onVariants { variant ->
         variant.outputs.forEach { output ->
             (output as? com.android.build.api.variant.impl.VariantOutputImpl)?.outputFileName
-                ?.set("MyBrowser_v${android.defaultConfig.versionName}.apk")
+                ?.set("MyBrowser_${if (isProbe) "probe" else "v${android.defaultConfig.versionName}"}.apk")
         }
     }
 }

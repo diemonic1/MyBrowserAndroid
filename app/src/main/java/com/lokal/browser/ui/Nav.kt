@@ -4,6 +4,9 @@ import com.lokal.browser.data.AppData
 import com.lokal.browser.data.Bookmark
 import com.lokal.browser.data.HomeButton
 import com.lokal.browser.ext.Extensions
+import com.lokal.browser.profiles.Incognito
+import com.lokal.browser.web.Browser
+import com.lokal.browser.web.Page
 import com.lokal.browser.web.PageShot
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -66,6 +69,9 @@ object Ui {
     /** A window about a profile. */
     var profile by mutableStateOf<ProfileQuestion?>(null)
 
+    /** A page of incognito about to be saved: that would stay in the profile. */
+    var savingPage by mutableStateOf<Page?>(null)
+
     /** The address field being typed in; the value — the text to start with. Null — closed. */
     var editing by mutableStateOf<String?>(null)
 
@@ -87,13 +93,15 @@ object Ui {
         bookmark = null
         moving = null
         shot = null
+        savingPage = null
         deleting = null
         (profile as? ProfileQuestion.NewPassword)?.key?.fill(0)
         profile = null
     }
 
     /** What is on the screen must not be seen in the list of recent apps. */
-    val isPrivate: Boolean get() = AppData.profile.hasPassword || nav.current == Screen.Sync
+    val isPrivate: Boolean get() = AppData.profile.hasPassword || nav.current == Screen.Sync ||
+        nav.current == Screen.Page && Browser.current?.incognito == true || nav.current == Screen.Tabs && Incognito.session != null
 
     fun open(screen: Screen) { nav = nav.open(screen) }
     fun back() { nav.back()?.let { nav = it } }

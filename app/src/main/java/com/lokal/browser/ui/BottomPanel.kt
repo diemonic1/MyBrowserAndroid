@@ -137,7 +137,7 @@ private fun openMainMenu() {
             if (page.error == null) add(MenuAction(Lucide.Image, L.t("menu.take_page_shot")) { Browser.activity?.let { takePageShot(page, it) } })
             // A page of an error isn't worth keeping, a saved one is already kept.
             if (page.isCopy) add(MenuAction(Lucide.Globe, L.t("menu.open_from_internet")) { page.openLive() })
-            else if (page.error == null) add(MenuAction(Lucide.Save, L.t("menu.save_page")) { page.saver.start() })
+            else if (page.error == null) add(MenuAction(Lucide.Save, L.t("menu.save_page")) { if (page.incognito) Ui.savingPage = page else page.saver.start() })
             val saved = AppData.bookmarks.find(page.url)
             add(
                 if (saved == null) MenuAction(Lucide.BookmarkPlus, L.t("menu.add_bookmark")) { Ui.bookmark = Bookmark(Bookmark.newId(), page.title.ifBlank { shortAddress(page.url) }, page.url) }

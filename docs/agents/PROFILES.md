@@ -10,7 +10,7 @@
 
 ## Профиль WebView
 - `default` живёт в профиле WebView `Default`, `setProfile` для него **не вызывается**: там входы пользователя с первого этапа. Остальные — `p-<id>`.
-- Любой новый WebView: `WebProfiles.use(web)` первой строкой после создания. Cookies — только `WebProfiles.cookies`, не `CookieManager.getInstance()`.
+- Любой новый WebView: `WebProfiles.use(web, id)` первой строкой после создания, `id` — профиля самой страницы (`page.store.profile`), не «открытого». Cookies — только `WebProfiles.cookies(id)`, не `CookieManager.getInstance()`.
 - Удаление: id в `Deleted` файла `profiles.json`, папка — сразу, профиль WebView — при следующем запуске (`deleteMarked`). Профиль с таким id до
   перезапуска заново не создавать.
 - WebView без `MULTI_PROFILE` — другие профили не открываются, просьба обновить WebView.

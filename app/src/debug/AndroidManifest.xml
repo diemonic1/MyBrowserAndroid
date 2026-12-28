@@ -12,5 +12,6 @@
         <activity android:name=".TestRulesActivity" android:exported="true" android:permission="android.permission.DUMP" android:theme="@android:style/Theme.Translucent.NoTitleBar" />
         <activity android:name=".TestIconsActivity" android:exported="true" android:permission="android.permission.DUMP" />
         <activity android:name=".TestShotActivity" android:exported="true" android:permission="android.permission.DUMP" />
+        <activity android:name=".TestIncognitoActivity" android:exported="true" android:permission="android.permission.DUMP" android:theme="@android:style/Theme.NoDisplay" />
     </application>
 </manifest>

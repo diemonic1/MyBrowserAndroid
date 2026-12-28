@@ -3,6 +3,8 @@ package com.lokal.browser.web
 import android.annotation.SuppressLint
 import android.content.Context
 import android.view.MotionEvent
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputConnection
 import android.webkit.WebView
 import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
@@ -36,6 +38,13 @@ class BrowserWebView(context: Context) : WebView(context) {
     }
 
     val contentRange: Int get() = computeVerticalScrollRange()
+
+    /** The keyboard must not learn from what is typed here. */
+    var secret = false
+
+    override fun onCreateInputConnection(outAttrs: EditorInfo): InputConnection? = super.onCreateInputConnection(outAttrs).also {
+        if (secret) outAttrs.imeOptions = outAttrs.imeOptions or EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
+    }
 
     private var stretched = 0
 

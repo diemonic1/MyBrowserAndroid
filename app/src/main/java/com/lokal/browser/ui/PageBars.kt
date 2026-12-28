@@ -202,3 +202,13 @@ private fun StripButton(text: String, onClick: () -> Unit) {
         style = Lk.sansStyle(14.sp, FontWeight.Medium, Lk.accent), maxLines = 1,
     )
 }
+
+/** "Save the page" in incognito: the copy stays in the profile, so the user is told first. */
+@Composable
+fun SaveIncognitoDialog(page: Page) {
+    val close = { Ui.savingPage = null }
+    ConfirmDialog(L.t("incognito.save_page_title"), onDismiss = close) {
+        Text(L.t("incognito.save_page_text"), style = Lk.sansStyle(15.sp))
+        DialogButtons(L.t("common.save"), onCancel = close) { close(); page.saver.start() }
+    }
+}

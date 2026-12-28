@@ -57,7 +57,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
-import com.lokal.browser.data.AppData
 import com.lokal.browser.l10n.L
 import com.lokal.browser.web.Browser
 import com.lokal.browser.web.Page
@@ -82,7 +81,7 @@ fun PageScreen(page: Page, visible: Boolean, drawn: Boolean) {
     val keyboard = WindowInsets.ime.getBottom(density) > 0
 
     // First through the page's history, then to the tab whose link opened this one (this one closes), then to the main screen (the tab stays).
-    val opener = AppData.tabs.openerOf(page.tabId)
+    val opener = Browser.openerOf(page.tabId)
     BackHandler(enabled = visible && (page.hasBack || opener != null)) { if (page.hasBack) page.back() else Browser.returnToOpener() }
 
     DisposableEffect(visible) {

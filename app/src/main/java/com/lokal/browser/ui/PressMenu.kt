@@ -7,6 +7,7 @@ import android.net.Uri
 import android.os.Build
 import com.lokal.browser.BrowserApp
 import com.lokal.browser.data.AppData
+import com.lokal.browser.data.PageStore
 import com.lokal.browser.downloads.DataUrl
 import com.lokal.browser.downloads.Downloads
 import com.lokal.browser.l10n.L
@@ -21,23 +22,25 @@ import com.lokal.browser.web.isWebUrl
 fun openPressMenu(target: Page.PressTarget) {
     val link = target.link
     val image = target.image
-    val from = Browser.current?.url.orEmpty()
+    val page = Browser.current ?: return
+    val from = page.url
+    val store = page.store
     val actions = buildList {
         if (isWebUrl(link)) {
             add(MenuAction(Lucide.SquarePlus, L.t("press_menu.open_in_new_tab")) { openFromPage(link!!) })
             add(MenuAction(Lucide.Copy, L.t("press_menu.copy_link")) { copy(link!!) })
             add(MenuAction(Lucide.Share2, L.t("press_menu.share_link")) { share(link!!) })
-            add(MenuAction(Lucide.Download, L.t("press_menu.download_link")) { download(link!!, from) })
+            add(MenuAction(Lucide.Download, L.t("press_menu.download_link")) { download(link!!, from, store) })
         } else if (link != null) add(MenuAction(Lucide.Copy, L.t("press_menu.copy")) { copy(Uri.decode(link.substringAfter(':'))) })
         if (image != null) {
             val line = isNotEmpty()
             if (isWebUrl(image)) {
                 add(MenuAction(Lucide.Image, L.t("press_menu.open_image"), divider = line) { openFromPage(image) })
                 add(MenuAction(Lucide.Search, L.t("press_menu.find_image")) { openFromPage(imageSearchUrl(AppData.settings.imageSearchEngine, image)) })
-                add(MenuAction(Lucide.ImageDown, L.t("press_menu.download_image")) { download(image, from) })
+                add(MenuAction(Lucide.ImageDown, L.t("press_menu.download_image")) { download(image, from, store) })
                 add(MenuAction(Lucide.Copy, L.t("press_menu.copy_image_address")) { copy(image) })
                 add(MenuAction(Lucide.Share2, L.t("press_menu.share_image")) { share(image) })
-            } else if (image.startsWith("data:", true)) add(MenuAction(Lucide.ImageDown, L.t("press_menu.download_image"), divider = line) { download(image, from) })
+            } else if (image.startsWith("data:", true)) add(MenuAction(Lucide.ImageDown, L.t("press_menu.download_image"), divider = line) { download(image, from, store) })
         }
     }
     if (actions.isEmpty()) return
@@ -46,10 +49,10 @@ fun openPressMenu(target: Page.PressTarget) {
     Ui.menu = MenuSpec(target.text.ifEmpty { shown }, shown.takeIf { target.text.isNotEmpty() }, actions)
 }
 
-private fun download(url: String, from: String) {
+private fun download(url: String, from: String, store: PageStore) {
     val data = if (url.startsWith("data:", true)) DataUrl.parse(url) ?: return toast(L.t("press_menu.image_not_downloaded")) else null
     val source = if (data != null) Downloads.Source.Bytes(data.bytes) else Downloads.Source.Web
-    Downloads.start(listOf(Downloads.Offer(url, from, null, data?.mime.orEmpty(), data?.bytes?.size?.toLong(), source)))
+    Downloads.start(listOf(Downloads.Offer(url, from, null, data?.mime.orEmpty(), data?.bytes?.size?.toLong(), source, store)))
     toast(L.t("downloads.started"))
 }
 

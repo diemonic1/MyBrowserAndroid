@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.lokal.browser.data.OpenProfile
 import com.lokal.browser.ui.Lk
 import com.lokal.browser.ui.SiteIcon
 import com.lokal.browser.web.BookmarkIcons
@@ -40,7 +41,7 @@ class TestIconsActivity : ComponentActivity() {
         MainScope().launch {
             for (url in urls) BookmarkIcons.request(url, fetch = false)
             for (url in urls) {
-                val page = Page(this@TestIconsActivity, "test-icons", null, false, events)
+                val page = Page(this@TestIconsActivity, "test-icons", null, false, OpenProfile, events)
                 page.load(url)
                 delay(4000)
                 page.close()

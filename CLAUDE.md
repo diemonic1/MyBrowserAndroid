@@ -31,6 +31,7 @@ Gradle, JDK 17 (`gradle/gradle-daemon-jvm.properties`) и библиотеки �
 gradlew.bat testDebugUnitTest      # тесты на JVM
 gradlew.bat assembleDebug          # app\build\outputs\apk\debug\MyBrowser_v1.0.<build>.apk
 gradlew.bat installDebug           # на подключённый телефон
+gradlew.bat assembleDebug -Pprobe  # отдельное приложение com.lokal.browser.probe для проверок без данных пользователя, номер сборки не растёт
 gradlew.bat assembleRelease        # выпускная, без подписи: на телефон не встанет, пока нет ключа (PROGRESS.md, этап 13)
 ```
 
@@ -48,6 +49,7 @@ app/src/main/java/com/lokal/browser/
   BrowserApp.kt, MainActivity.kt   запуск; единственная Activity
   data/      данные: AppData (состояние для экранов), JsonStore, ProfileFiles, ProfileColor (цвет профиля), модели — docs/agents/APPDATA.md;
              Bookmarks, History, Find (поиск в списках) — docs/agents/BOOKMARKS.md; SavedPages, SealedFolder (большие зашифрованные файлы) — docs/agents/SAVED_PAGES.md
+             PageStore (куда страница кладёт то, что оставляет), IncognitoSession — docs/agents/INCOGNITO.md
   errors/    отчёты об ошибках — docs/agents/ERRORS.md
   l10n/      L (тексты и язык программы), LanguageMatch, Plurals, TextFile, AssetTexts — docs/LOCALIZATION.md
   web/       Browser (вкладки и их страницы), Snapshots (снимки для карточек), Page, BrowserWebView, PageError, PanelRules, Detours (обход адресов, которые не открываются) — docs/agents/TABS.md;
@@ -57,7 +59,7 @@ app/src/main/java/com/lokal/browser/
              PageSaver, SavedCopy (сохранённые страницы и копии открытых для чтения без сети), PageVideo (видео для маленького окна) — docs/agents/SAVED_PAGES.md; BookmarkIcons (свои значки страниц: закладки, кнопки, вкладки)
              OpenMeteo, WeatherNow (погода) — docs/agents/WEATHER.md
              PageTranslation, Translator, PageLanguage, DesktopView, PhotoSearch, SiteData, PageShot (скриншот всей страницы), PngWriter (меню «☰», «+», очистка) — docs/agents/PAGE_MENU.md
-  profiles/  ProfileManager (действия с профилями, автозакрытие), ProfileVault, Pbkdf2 (ключ из пароля), ProfileSealing, VaultFiles (шифрование), OpenTrace (замер открытия), WebProfiles (cookies) — docs/agents/PROFILES.md
+  profiles/  ProfileManager (действия с профилями, автозакрытие), ProfileVault, Pbkdf2 (ключ из пароля), ProfileSealing, VaultFiles (шифрование), OpenTrace (замер открытия), WebProfiles (cookies) — docs/agents/PROFILES.md; Incognito (сессия), WebFolders — docs/agents/INCOGNITO.md
   sync/      SyncEngine (проход), SyncState (diff, merge), ProfileRecords (данные ↔ записи), SyncHost, SyncCrypto, S3Client, SyncConnection, JsonText, OtherTabs (вкладки других устройств, просьбы закрыть), SyncJournal, RequestStats (счёт запросов);
              SyncHub (когда и что в приложении), SyncJob (последняя отправка, когда приложение закрыли), AppSyncHost, CommonRecords, SyncSettings, KeystoreBox, SyncRhythm, SyncTexts — docs/agents/SYNC.md
   ext/       Extensions (всё вместе), ExtPackage и CrxFile (пакет), PageExtensions (скрипты на сайтах), ExtApi (`chrome.*`), ExtWeb (окна и фон), RuleIndex и ExtRules (блокировка запросов) — docs/agents/EXTENSIONS.md
@@ -74,7 +76,7 @@ app/src/main/java/com/lokal/browser/
              SyncMenu (цвет, меню и журнал), SyncScreen (настройки синхронизации и её вопросы) — docs/agents/SYNC.md;
              SavedPagesScreen, VideoWindow (картинка в картинке) — docs/agents/SAVED_PAGES.md;
              Browsing (действия с вкладками), AddressEditor (ввод адреса), BottomPanel, Menu (нижний лист), ErrorConsent, Components (кнопки, окно-вопрос, toast), Theme (Lk), Lucide
-app/src/debug/                     проверки по adb: TestErrorActivity (пробная ошибка, пропажа движка), TestPhotoActivity (поиск по своей картинке), TestSiteDataActivity (очистка на отдельном профиле), TestProfilesActivity (шифрование и аватарка), TestSyncActivity (ядро синхронизации и его скорость), TestRulesActivity (скорость правил блокировки), TestLookActivity (окно на боку и крупный шрифт без настроек телефона), TestViewsActivity (виды с выдуманными данными: чужие вкладки, капсулы, журнал, скриншот, цвета профилей), TestShotActivity (скриншот всей страницы), TestIconsActivity (значки страниц одного сайта)
+app/src/debug/                     проверки по adb: TestErrorActivity (пробная ошибка, пропажа движка), TestPhotoActivity (поиск по своей картинке), TestSiteDataActivity (очистка на отдельном профиле), TestProfilesActivity (шифрование и аватарка), TestSyncActivity (ядро синхронизации и его скорость), TestRulesActivity (скорость правил блокировки), TestLookActivity (окно на боку и крупный шрифт без настроек телефона), TestViewsActivity (виды с выдуманными данными: чужие вкладки, капсулы, журнал, скриншот, цвета профилей), TestShotActivity (скриншот всей страницы), TestIconsActivity (значки страниц одного сайта), TestIncognitoActivity (вкладки инкогнито командами)
 app/src/main/assets/locales/       тексты программы, файл на язык; `ru.json` — исходный
 app/src/main/assets/page-translate.js  скрипт перевода, копия с ПК
 app/src/main/assets/page-save.js  скрипт сохранения страницы
@@ -87,6 +89,7 @@ docs/checks/                       что проверить руками: ACCEP
 check-services.ps1                 живы ли внешние сервисы (перевод, подсказки, погода…), настоящими запросами: LiveServicesTest.kt, туда же — новые сервисы; обычные тесты его пропускают
 tools/phone.sh                     проверка на телефоне по adb: нажатия, снимки, запись анимаций, копия данных пользователя
 tools/sync_check.sh                проверка синхронизации на поддельном хранилище (fake_s3.py) со вторым «устройством» (SyncPeer.kt в тестах)
+tools/incognito_check/             страница, которая оставляет все виды следов
 tools/ext_check/                   тестовые расширения и страницы для них
 tools/lucide2kt.mjs                значки: список внутри, создаёт ui/Lucide.kt; сами значки — `node_modules/lucide-react/dist/esm/icons` видеоплеера для ПК
 tools/make_icon.py                 иконка приложения из ../MyBrowserWindows/Assets/app.ico

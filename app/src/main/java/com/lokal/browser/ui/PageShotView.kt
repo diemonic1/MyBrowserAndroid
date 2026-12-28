@@ -43,6 +43,7 @@ import androidx.core.content.FileProvider
 import com.lokal.browser.BrowserApp
 import com.lokal.browser.downloads.SavedFile
 import com.lokal.browser.l10n.L
+import com.lokal.browser.profiles.Incognito
 import com.lokal.browser.web.BrowserWebView
 import com.lokal.browser.web.Page
 import com.lokal.browser.web.PageShooter
@@ -70,7 +71,7 @@ internal fun takePageShot(page: Page, activity: Activity) {
             delay(Motion.MOVE + 80L)
             page.cover = screenOf(page.web, activity)?.asImageBitmap()
             delay(50)
-            val shot = PageShooter.take(page.web)
+            val shot = PageShooter.take(page.web).also { it.incognito = page.incognito }
             if (Ui.nav.current == Screen.Page) Ui.shot = shot
         } catch (e: CancellationException) {
             throw e
@@ -155,7 +156,7 @@ private suspend fun save(shot: PageShot): String = withContext(Dispatchers.IO) {
 private suspend fun copy(shot: PageShot) {
     val app = BrowserApp.instance
     val uri = withContext(Dispatchers.IO) {
-        val folder = File(app.cacheDir, "shots").apply { deleteRecursively(); mkdirs() }
+        val folder = File(app.cacheDir, "shots").run { deleteRecursively(); if (shot.incognito) File(app.cacheDir, Incognito.SHOTS) else this }.apply { mkdirs() }
         val file = File(folder, shot.fileName)
         file.outputStream().buffered(1 shl 16).use(shot::writePng)
         FileProvider.getUriForFile(app, app.packageName + ".files", file)

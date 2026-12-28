@@ -25,6 +25,9 @@ import kotlin.math.sqrt
 
 /** A picture of a whole page, cut into [bands] from top to bottom: a phone can't show one that is higher than 16384. [cut] — only the beginning of a very long page. */
 class PageShot(val bands: List<Bitmap>, val width: Int, val height: Int, val cut: Boolean, taken: Date = Date()) {
+    /** A copy of it on the disk goes at the next start of the app. */
+    var incognito = false
+
     /** As on the PC: by the time it was taken. */
     val fileName: String = SimpleDateFormat("dd.MM.yyyy' - 'HH'h'mm'm'ss's'", Locale.ROOT).format(taken) + ".png"
 

@@ -738,5 +738,9 @@
   "error_reports.sure_title": "Действительно отказаться?",
   "error_reports.sure": "Без отчётов разработчики не узнают об ошибках, которые случаются у вас, и вряд ли смогут помочь с ними.",
   "error_reports.back": "Вернуться",
-  "error_reports.refuse_anyway": "Всё равно отказаться"
+  "error_reports.refuse_anyway": "Всё равно отказаться",
+  "incognito.webview_too_old": "Обновите Android System WebView, чтобы пользоваться режимом инкогнито",
+  "incognito.not_started": "Не получилось начать режим инкогнито: на телефон ничего не записывается",
+  "incognito.save_page_title": "Сохранить страницу из инкогнито?",
+  "incognito.save_page_text": "Копия и адрес страницы останутся в сохранённых страницах открытого профиля и после закрытия инкогнито."
 }

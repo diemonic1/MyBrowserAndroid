@@ -106,7 +106,10 @@ class MainActivity : ComponentActivity() {
         super.onDestroy()
         video.detach()
         // The app is closed, though its process may live on for a download.
-        if (isFinishing && Browser.isIn(this)) ProfileManager.lockWhenSent()
+        if (isFinishing && Browser.isIn(this)) {
+            Browser.endIncognito()
+            ProfileManager.lockWhenSent()
+        }
         Browser.detach(this)
         if (Extensions.context === this) { Extensions.closeWindow(); Extensions.context = null }
     }

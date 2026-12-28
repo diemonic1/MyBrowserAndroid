@@ -5,7 +5,6 @@ import android.location.LocationManager
 import android.os.Build
 import android.webkit.PermissionRequest
 import com.lokal.browser.BrowserApp
-import com.lokal.browser.data.AppData
 import com.lokal.browser.data.SiteAccess
 
 /**
@@ -37,10 +36,10 @@ object SiteRequests {
         if (site == null || !Browser.isShown(page)) return done(false)
         val top = siteOf(page.url)
         val own = site == top
-        val known = if (own) AppData.siteAnswers.answer(site, wanted) else null
+        val known = if (own) page.store.answer(site, wanted) else null
         if (known != null) return if (known) askAndroid(wanted.toList(), done) else done(false)
         Questions.ask(Question(page, Question.Kind.Access(shortAddress(site), if (own) null else shortAddress(top.orEmpty()), wanted)) { answer ->
-            if (answer != null && own) AppData.changeSiteAnswers { it.with(site, wanted, allow = !answer.other) }
+            if (answer != null && own) page.store.remember(site, wanted, allow = !answer.other)
             if (answer == null || answer.other) done(false) else askAndroid(wanted.toList(), done)
         })
     }

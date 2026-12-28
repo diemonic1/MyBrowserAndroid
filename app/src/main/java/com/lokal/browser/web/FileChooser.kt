@@ -11,6 +11,7 @@ import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
 import androidx.core.content.FileProvider
 import com.lokal.browser.BrowserApp
 import com.lokal.browser.data.SiteAccess
+import com.lokal.browser.profiles.Incognito
 import java.io.File
 
 /** What a page's file field takes. Pure, tested in SiteRulesTest. */
@@ -38,14 +39,14 @@ object FileChooser {
     /** Shows the choice; null — closed. */
     var onChoose: (List<Source>, (Source?) -> Unit) -> Unit = { _, done -> done(null) }
 
-    fun open(params: FileChooserParams, done: (Array<Uri>?) -> Unit) {
+    fun open(params: FileChooserParams, incognito: Boolean, done: (Array<Uri>?) -> Unit) {
         val accept = Accept.of(params.acceptTypes ?: emptyArray()) { MimeTypeMap.getSingleton().getMimeTypeFromExtension(it) }
         val many = params.mode == FileChooserParams.MODE_OPEN_MULTIPLE
         val answer = { files: List<Uri> -> done(files.filter(::isForeign).toTypedArray().takeIf { it.isNotEmpty() }) }
         fun go(source: Source?) = when (source) {
             null -> done(null)
-            Source.Photo -> capture(false) { done(it?.let { uri -> arrayOf(uri) }) }
-            Source.Video -> capture(true) { done(it?.let { uri -> arrayOf(uri) }) }
+            Source.Photo -> capture(false, incognito) { done(it?.let { uri -> arrayOf(uri) }) }
+            Source.Video -> capture(true, incognito) { done(it?.let { uri -> arrayOf(uri) }) }
             Source.Gallery -> pickMedia(accept, many, answer)
             Source.Files -> pickFiles(accept, many, answer)
         }
@@ -64,7 +65,7 @@ object FileChooser {
     }
 
     /** A photo for the app itself; [forget] it afterwards. */
-    fun photo(done: (Uri?) -> Unit) = capture(false, done)
+    fun photo(done: (Uri?) -> Unit) = capture(false, incognito = false, done)
 
     /** A picture from the gallery for the app itself. */
     fun picture(done: (Uri?) -> Unit) = pickMedia(Accept(listOf("image/*")), many = false) { done(it.firstOrNull(::isForeign)) }
@@ -102,15 +103,16 @@ object FileChooser {
         return if (clip != null) (0 until clip.itemCount).mapNotNull { clip.getItemAt(it).uri } else listOfNotNull(data?.data)
     }
 
-    private fun capture(video: Boolean, done: (Uri?) -> Unit) = SystemAsk.permission(Manifest.permission.CAMERA) { given ->
+    /** [incognito] — the photo goes away with the session. */
+    private fun capture(video: Boolean, incognito: Boolean, done: (Uri?) -> Unit) = SystemAsk.permission(Manifest.permission.CAMERA) { given ->
         if (!given) {
             SiteRequests.onBlockedByAndroid(SiteAccess.Camera)
             return@permission done(null)
         }
         val app = BrowserApp.instance
-        val folder = File(app.cacheDir, "camera").apply { mkdirs() }
+        val folder = File(app.cacheDir, if (incognito) Incognito.PHOTOS else "camera").apply { mkdirs() }
         // The page has long sent the previous ones.
-        folder.listFiles()?.filter { System.currentTimeMillis() - it.lastModified() > 86_400_000 }?.forEach { it.delete() }
+        folder.listFiles()?.filter { it.isFile && System.currentTimeMillis() - it.lastModified() > 86_400_000 }?.forEach { it.delete() }
         val file = File(folder, "${if (video) "video" else "photo"}_${System.currentTimeMillis()}.${if (video) "mp4" else "jpg"}")
         val uri = FileProvider.getUriForFile(app, app.packageName + ".files", file)
         val intent = Intent(if (video) MediaStore.ACTION_VIDEO_CAPTURE else MediaStore.ACTION_IMAGE_CAPTURE).putExtra(MediaStore.EXTRA_OUTPUT, uri)

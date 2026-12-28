@@ -2,6 +2,7 @@ package com.lokal.browser.web
 
 import android.annotation.SuppressLint
 import android.net.ConnectivityManager
+import android.webkit.CookieManager
 import android.webkit.WebView
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -19,7 +20,6 @@ import com.lokal.browser.data.SavedPage
 import com.lokal.browser.data.SealedFolder
 import com.lokal.browser.data.strings
 import com.lokal.browser.l10n.L
-import com.lokal.browser.profiles.WebProfiles
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -45,7 +45,7 @@ import java.util.Base64
  * only the page itself is surely let to them — by its cookies, its login, its check for robots. A game is kept with its scripts and everything
  * they mention, any other page — as it looks now. [keep] does the same by itself with every opened page. Main thread only.
  */
-class PageSaver(web: WebView, private val events: Events) {
+class PageSaver(web: WebView, /** Of the page's profile. */ private val cookies: CookieManager, private val events: Events) {
     interface Events {
         val url: String
         val title: String
@@ -303,7 +303,7 @@ class PageSaver(web: WebView, private val events: Events) {
                 val till = System.nanoTime() + QUIET_NS
                 c.setRequestProperty("User-Agent", BrowserIdentity.userAgent)
                 siteOf(from)?.let { c.setRequestProperty("Referer", "$it/") }
-                WebProfiles.cookies.getCookie(url)?.let { c.setRequestProperty("Cookie", it) }
+                cookies.getCookie(url)?.let { c.setRequestProperty("Cookie", it) }
                 if (c.responseCode != 200) return
                 file = writer.File(listOf(url), c.contentType.orEmpty(), emptyMap())
                 c.inputStream.use { input ->

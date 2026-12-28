@@ -35,10 +35,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
 import com.lokal.browser.BrowserApp
 import com.lokal.browser.data.AppData
+import com.lokal.browser.data.PageStore
 import com.lokal.browser.data.SavedPage
 import com.lokal.browser.data.SavedPages
 import com.lokal.browser.data.SearchEngine
 import com.lokal.browser.data.SiteAccess
+import com.lokal.browser.ext.ExtFiles
 import com.lokal.browser.ext.Extensions
 import com.lokal.browser.ext.PageExtensions
 import com.lokal.browser.l10n.L
@@ -57,7 +59,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import java.io.IOException
 
 /** A tab's page that is in memory: its WebView and what the screen shows about it. Main thread only. */
-class Page(context: Context, val tabId: String, val openerId: String?, desktop: Boolean, private val events: Events) {
+class Page(context: Context, val tabId: String, val openerId: String?, desktop: Boolean, /** Where everything it leaves goes. */ val store: PageStore, private val events: Events) {
     /** A file instead of a page. */
     class OfferedFile(val url: String, val disposition: String?, val mime: String, val size: Long?)
 
@@ -126,12 +128,17 @@ class Page(context: Context, val tabId: String, val openerId: String?, desktop: 
     var fullScreen by mutableStateOf<FullScreen?>(null)
         private set
 
-    val web = BrowserWebView(context).also { WebProfiles.use(it) }
+    val incognito: Boolean get() = store.incognito
+    /** Kept: a page never moves to another one. */
+    private val profile = store.profile
+    val web = BrowserWebView(context).also { WebProfiles.use(it, profile) }
+    private val cookies = WebProfiles.cookies(profile)
     val files = PageFiles(web)
-    val extensions = PageExtensions(web, tabId).also(Extensions::addPage)
+    /** Null — none of them works here: in incognito they need the user's permission (stage 15). */
+    val extensions: PageExtensions? = if (incognito) null else PageExtensions(web, tabId).also(Extensions::addPage)
     private var closed = false
     val translation = PageTranslation(web) { events.onMessage(this, it) }
-    val saver = PageSaver(web, object : PageSaver.Events {
+    val saver = PageSaver(web, cookies, object : PageSaver.Events {
         override val url get() = this@Page.url
         override val title get() = this@Page.title
         override val from get() = askedAs
@@ -246,7 +253,8 @@ class Page(context: Context, val tabId: String, val openerId: String?, desktop: 
             allowContentAccess = false
         }
         // As in Chrome: signing in through another site often needs them.
-        WebProfiles.cookies.setAcceptThirdPartyCookies(web, true)
+        cookies.setAcceptThirdPartyCookies(web, true)
+        web.secret = incognito
         desktopView.set(desktop)
     }
 
@@ -459,7 +467,7 @@ class Page(context: Context, val tabId: String, val openerId: String?, desktop: 
     }
 
     /** Scripts of extensions must be there before the page; right after the profile is opened they are still being read. */
-    private fun whenReady(action: () -> Unit) = Extensions.whenReady { if (!closed) action() }
+    private fun whenReady(action: () -> Unit) = if (extensions == null) action() else Extensions.whenReady { if (!closed) action() }
 
     /** [state] — from [saveState]; if it doesn't fit (another WebView version), the address is opened anew. */
     fun restore(state: ByteArray?, address: String, oldTitle: String) {
@@ -551,6 +559,7 @@ class Page(context: Context, val tabId: String, val openerId: String?, desktop: 
     /** Some time after the page has come (or moved to another address by itself) a copy of it is kept for the time without the internet. */
     private fun keepSoon(after: Long) {
         keeping?.cancel()
+        if (incognito) return
         keeping = scope.launch {
             delay(after)
             if (!AppData.settings.keepPages || error != null || copy != null || offline != null || photo != null || !isWebUrl(url) || !Browser.isShown(this@Page)) return@launch
@@ -564,7 +573,7 @@ class Page(context: Context, val tabId: String, val openerId: String?, desktop: 
     /** The user decided to open a site with a bad certificate. Until the app is restarted. */
     fun openInsecure() {
         val failed = error ?: return
-        badCertificate?.let { Certificates.allow(it) }
+        badCertificate?.let(store.certificates::allow)
         load(failed.url)
     }
 
@@ -646,7 +655,7 @@ class Page(context: Context, val tabId: String, val openerId: String?, desktop: 
     /** The WebView is about to be destroyed. */
     fun close() {
         closed = true
-        extensions.close()
+        extensions?.close()
         leaveFullScreen()
         Questions.drop(this)
         files.close()
@@ -754,6 +763,8 @@ class Page(context: Context, val tabId: String, val openerId: String?, desktop: 
         override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
             if (request.isForMainFrame) pending = request.url.toString()
             copy?.answer(request)?.let { return it }
+            // The files of extensions aren't there for a site they don't work on.
+            if (extensions == null) return if (ExtFiles.isOurs(request.url)) ExtFiles.refused() else null
             return Extensions.intercept(request, shownUrl, pending, extensions.tab)
         }
 
@@ -762,7 +773,7 @@ class Page(context: Context, val tabId: String, val openerId: String?, desktop: 
             shownUrl = newUrl
             iconCame = null
             moved = false
-            Extensions.tabLoading(tabId, newUrl, true)
+            if (extensions != null) Extensions.tabLoading(tabId, newUrl, true)
             if (error?.url != newUrl) error = null
             showPanel()
             touched = false
@@ -780,7 +791,7 @@ class Page(context: Context, val tabId: String, val openerId: String?, desktop: 
             canGoBack = stepsBack() != 0 && !passing
             pending = null
             // The page has changed its address by itself, nothing was loaded.
-            if (newUrl.substringBefore('#') != shownUrl.substringBefore('#')) { shownUrl = newUrl; moved = true; extensions.moved(newUrl) }
+            if (newUrl.substringBefore('#') != shownUrl.substringBefore('#')) { shownUrl = newUrl; moved = true; extensions?.moved(newUrl) }
             if (!passing) opening = null
             loginGiven = null
             val changed = url != newUrl
@@ -805,8 +816,8 @@ class Page(context: Context, val tabId: String, val openerId: String?, desktop: 
             if (recoveryLoads) endRecovery()
             keepSoon(KEEP_MS)
             findIcon()
-            Extensions.tabLoading(tabId, newUrl, false)
-            extensions.loaded()
+            if (extensions != null) Extensions.tabLoading(tabId, newUrl, false)
+            extensions?.loaded()
         }
 
         override fun onPageCommitVisible(view: WebView, newUrl: String) { if (recoveryLoads) endRecovery() }
@@ -830,7 +841,7 @@ class Page(context: Context, val tabId: String, val openerId: String?, desktop: 
 
         override fun onReceivedSslError(view: WebView, handler: SslErrorHandler, why: SslError) {
             val key = Certificates.key(why)
-            if (Certificates.isAllowed(key)) return handler.proceed()
+            if (store.certificates.isAllowed(key)) return handler.proceed()
             handler.cancel()
             // A picture or a frame with a bad certificate just doesn't load; the page itself — explain.
             val main = pending?.takeIf { hostOf(it) == hostOf(why.url) } ?: return
@@ -924,7 +935,7 @@ class Page(context: Context, val tabId: String, val openerId: String?, desktop: 
         override fun onGeolocationPermissionsHidePrompt() = Questions.drop(this@Page) { it is Kind.Access && SiteAccess.Location in it.wanted }
 
         override fun onShowFileChooser(view: WebView, done: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
-            if (Browser.isShown(this@Page)) FileChooser.open(params, done::onReceiveValue) else done.onReceiveValue(null)
+            if (Browser.isShown(this@Page)) FileChooser.open(params, incognito, done::onReceiveValue) else done.onReceiveValue(null)
             return true
         }
 

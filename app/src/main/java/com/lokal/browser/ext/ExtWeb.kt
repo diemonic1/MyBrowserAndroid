@@ -21,6 +21,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.webkit.JavaScriptReplyProxy
 import androidx.webkit.WebViewCompat
+import com.lokal.browser.data.AppData
 import com.lokal.browser.profiles.WebProfiles
 import com.lokal.browser.sync.JsonError
 import com.lokal.browser.sync.JsonText
@@ -55,7 +56,7 @@ class ExtWeb(context: Context, val ext: RunningExtension, private val kind: ExtC
         override fun send(json: String) { if (!closed) proxy.postMessage(json) }
     }
 
-    val web = WebView(context).also { WebProfiles.use(it) }
+    val web = WebView(context).also { WebProfiles.use(it, AppData.profile.id) }
 
     init {
         web.setBackgroundColor(android.graphics.Color.WHITE)
@@ -145,7 +146,7 @@ class ExtWeb(context: Context, val ext: RunningExtension, private val kind: ExtC
         /** `window.open` and links to a new window: where to, is seen only when it starts to load. */
         override fun onCreateWindow(view: WebView, isDialog: Boolean, isUserGesture: Boolean, result: Message): Boolean {
             if (kind == ExtContext.Kind.Background && !isUserGesture) return false
-            val probe = WebView(view.context).also { WebProfiles.use(it) }
+            val probe = WebView(view.context).also { WebProfiles.use(it, AppData.profile.id) }
             var found = false
             fun go(url: String) {
                 if (found || url == "about:blank") return
@@ -176,7 +177,7 @@ class ExtWeb(context: Context, val ext: RunningExtension, private val kind: ExtC
         override fun onJsBeforeUnload(view: WebView, address: String, text: String, result: JsResult): Boolean { result.confirm(); return true }
 
         override fun onShowFileChooser(view: WebView, done: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
-            if (kind == ExtContext.Kind.Background) done.onReceiveValue(null) else FileChooser.open(params, done::onReceiveValue)
+            if (kind == ExtContext.Kind.Background) done.onReceiveValue(null) else FileChooser.open(params, incognito = false, done::onReceiveValue)
             return true
         }
 

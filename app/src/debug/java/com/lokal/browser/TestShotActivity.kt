@@ -11,6 +11,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
+import com.lokal.browser.data.OpenProfile
 import com.lokal.browser.ui.NavStack
 import com.lokal.browser.ui.PageScreen
 import com.lokal.browser.ui.PageShotView
@@ -62,7 +63,7 @@ class TestShotActivity : ComponentActivity() {
         Browser.attach(this)
         Ui.nav = NavStack().open(Screen.Page)
         val events = Proxy.newProxyInstance(classLoader, arrayOf(Page.Events::class.java)) { _, method, _ -> if (method.returnType == Boolean::class.java) false else null } as Page.Events
-        val page = Page(this, "test-shot", null, false, events)
+        val page = Page(this, "test-shot", null, false, OpenProfile, events)
         web = page.web
         setContent {
             Box {

@@ -58,6 +58,7 @@ object ProfileManager {
     /** At the start of the app. */
     fun init() {
         WebProfiles.deleteMarked()
+        Incognito.cleanFiles(BrowserApp.instance.cacheDir)
         val first = AppData.profiles.first
         AppData.show(AppData.prepare(if (first.isDefault || WebProfiles.supported) first.id else ProfileInfo.DEFAULT_ID))
         AppData.session?.let(Extensions::open)

@@ -53,10 +53,18 @@ data class Profiles(
     val items: List<ProfileInfo>,
     /** The last open one without a password: it is opened at the start. */
     val last: String = ProfileInfo.DEFAULT_ID,
-    /** Deleted ones whose cookies are still in the WebView: they can be deleted only at the next start. */
+    /** Deleted ones whose cookies are still in the WebView: they can be deleted only at the next start. An incognito session is here from its beginning. */
     val deleted: Set<String> = emptySet(),
+    /** Of incognito sessions in [deleted]: where the WebView keeps them (profiles/WebFolders). */
+    val folders: Map<String, String> = emptyMap(),
 ) {
     fun of(id: String): ProfileInfo? = items.firstOrNull { it.id == id }
+
+    /** Of [deleted] — those that may really go: whatever the file says, never one that is in use. */
+    val deletable: Set<String> get() = deleted.filterTo(LinkedHashSet()) { it != ProfileInfo.DEFAULT_ID && of(it) == null }
+
+    /** Nothing of them is left. */
+    fun forget(ids: Set<String>): Profiles = copy(deleted = deleted - ids, folders = folders - ids)
 
     /** What to open when nothing is chosen. */
     val first: ProfileInfo get() = of(last)?.takeIf { !it.hasPassword } ?: items.first()
@@ -68,7 +76,7 @@ data class Profiles(
     fun toJson(): JSONObject = JSONObject().put("Items", JSONArray(items.map {
         JSONObject().put("Id", it.id).put("Name", it.name).put("NotifyInBackground", it.notifyInBackground)
             .put("CreatedUtc", it.createdUtc).putOpt("Color", it.color).putOpt("Crypto", it.crypto?.toJson())
-    })).put("Last", last).put("Deleted", JSONArray(deleted))
+    })).put("Last", last).put("Deleted", JSONArray(deleted)).apply { if (folders.isNotEmpty()) put("Folders", JSONObject(folders)) }
 
     companion object {
         const val FILE = "profiles.json"
@@ -84,7 +92,7 @@ data class Profiles(
             val default = read.firstOrNull { it.isDefault }?.copy(crypto = null) ?: ProfileInfo(ProfileInfo.DEFAULT_ID, L.t("profiles.default_name"))
             val deleted = o.optJSONArray("Deleted").strings()
                 .filter { ProfileInfo.isValidId(it) && it != ProfileInfo.DEFAULT_ID }.toSet()
-            return Profiles(listOf(default) + read.filterNot { it.isDefault }, o.stringOrNull("Last") ?: ProfileInfo.DEFAULT_ID, deleted)
+            return Profiles(listOf(default) + read.filterNot { it.isDefault }, o.stringOrNull("Last") ?: ProfileInfo.DEFAULT_ID, deleted, o.optJSONObject("Folders")?.let { f -> f.keys().asSequence().filter { it in deleted }.associateWith(f::getString) }.orEmpty())
         }
     }
 }

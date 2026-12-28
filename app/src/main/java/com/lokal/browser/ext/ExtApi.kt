@@ -1,5 +1,6 @@
 package com.lokal.browser.ext
 
+import com.lokal.browser.data.AppData
 import com.lokal.browser.profiles.WebProfiles
 import com.lokal.browser.sync.JsonError
 import com.lokal.browser.sync.JsonText
@@ -223,7 +224,7 @@ class ExtApi(private val ext: RunningExtension) {
     }
 
     private fun fetch(o: JSONObject, done: (String?, String?) -> Unit) {
-        val cookies = WebProfiles.cookies
+        val cookies = WebProfiles.cookies(AppData.profile.id)
         val headers = o.optJSONArray("headers").let { h -> (0 until (h?.length() ?: 0)).mapNotNull { h!!.optJSONArray(it) }.map { it.optString(0) to it.optString(1) } }
         val body = if (o.isNull("body")) null else try { Base64.getDecoder().decode(o.optString("body")) } catch (_: IllegalArgumentException) { no("Bad body") }
         val r = ExtFetch.Request(o.optString("url"), o.optString("method", "GET"), headers, body, o.optBoolean("cookies"), o.optString("redirect"))

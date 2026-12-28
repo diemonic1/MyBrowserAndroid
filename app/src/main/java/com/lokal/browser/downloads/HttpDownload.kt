@@ -20,6 +20,21 @@ class HttpError(val code: Int) : IOException("HTTP $code")
 class SinkError(cause: Exception) : IOException(cause)
 class Cancelled : IOException("cancelled")
 
+/** Of an incognito session: when it is over, its profile must get nothing more, and the file goes on with what it had. Any thread. */
+class SessionCookies(private val real: HttpDownload.Cookies) : HttpDownload.Cookies {
+    private val known = HashMap<String, String>()
+    private var over = false
+
+    @Synchronized
+    override fun get(url: String): String? = if (over) known[url] else real.get(url).also { if (it == null) known -= url else known[url] = it }
+
+    @Synchronized
+    override fun set(url: String, cookie: String) { if (!over) real.set(url, cookie) }
+
+    @Synchronized
+    fun end() { over = true }
+}
+
 /**
  * One file over HTTP: follows redirects itself (each site gets only its own cookies), goes on from the same place when the
  * connection breaks and the server allows it. Pure Java, tested in HttpDownloadTest.

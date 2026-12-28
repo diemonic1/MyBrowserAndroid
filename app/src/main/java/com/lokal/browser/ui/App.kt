@@ -114,6 +114,7 @@ private fun Shell() {
         Ui.bookmark?.let { BookmarkDialog(it) }
         Ui.moving?.let { MoveDialog(it) }
         Ui.deleting?.let { DeleteFolderDialog(it) }
+        Ui.savingPage?.let { SaveIncognitoDialog(it) }
         ExtensionWindow()
         ExtensionQuestions()
         ProfileDialogs()

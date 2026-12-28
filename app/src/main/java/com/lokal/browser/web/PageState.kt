@@ -44,14 +44,17 @@ object PageState {
     }
 }
 
-/** Bad certificates the user agreed to, until the app is restarted: this very certificate on this very site. */
-object Certificates {
+/** Bad certificates the user agreed to, until the app is restarted or incognito is over: this very certificate on this very site. Only in memory. */
+class Certificates {
     private val allowed = HashSet<String>()
 
-    fun key(error: SslError): String = hostOf(error.url) + "|" + error.certificate + "|" + error.primaryError
     fun allow(key: String) { allowed += key }
     fun isAllowed(key: String) = key in allowed
     fun reset() = allowed.clear()
+
+    companion object {
+        fun key(error: SslError): String = hostOf(error.url) + "|" + error.certificate + "|" + error.primaryError
+    }
 }
 
 /**

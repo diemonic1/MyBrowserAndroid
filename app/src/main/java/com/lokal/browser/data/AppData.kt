@@ -170,6 +170,18 @@ object AppData {
         if (putProfiles(update)) onEdit(false)
     }
 
+    /** What the WebView keeps for [id] goes at the next start of the app, whatever becomes of this one. Nothing the sync should know. Throws [IOException]. */
+    fun deleteAtNextStart(id: String) {
+        require(ProfileInfo.isValidId(id) && id != ProfileInfo.DEFAULT_ID && profiles.of(id) == null) { "The profile is in use" }
+        putProfiles { it.copy(deleted = it.deleted + id) }
+    }
+
+    /** [folder] — where the WebView keeps it. */
+    fun rememberFolder(id: String, folder: String) { putProfiles { if (id in it.deleted) it.copy(folders = it.folders + (id to folder)) else it } }
+
+    /** The WebView keeps nothing of them any more. */
+    fun forgetDeleted(ids: Set<String>) { putProfiles { it.forget(ids) } }
+
     @Synchronized
     private fun putProfiles(update: (Profiles) -> Profiles): Boolean {
         val new = update(profiles)

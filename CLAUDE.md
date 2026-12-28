@@ -16,13 +16,13 @@ Android WebView. С пользователем общаться **по-русс�
 - Сборка устроена как в `S:\Programs\MyPrograms\Video\VideoPlayer_Android`; этот проект — образец, в нём ничего не
   менять. Словарь понятий и поведение браузера — `../MyBrowserWindows/CLAUDE.md`, протокол синхронизации —
   `../MyBrowserWindows/docs/SYNC.md`.
-- **Ничего не устанавливать и не писать вне папки проекта:** никаких глобальных JDK/Gradle/SDK, `~/.gradle`,
-  `~/.android`, переменных среды, пакетов в SDK Unity. Инструменты Unity — только на чтение, кеши — в `.cache/`.
-- Не коммитить `.cache/`, `build/`, `local.env`, `*.apk`.
+- Инструменты и кеши — в стандартных местах (ниже), ничего из Unity не брать. `.cache/` в проекте — только для снимков, пакетов и файлов проверок.
+- Не коммитить `.cache/`, `build/`, `local.properties`, `keystore.properties`, ключи, `*.apk`.
 
 ## Сборка
-Только через `gradlew.bat` в корне: он берёт из `local.env` (`UNITY_ANDROID_PLAYER`, шаблон — `local.env.example`)
-JDK 17, Android SDK и Gradle 8.13 из Unity 6000.0.70f1 и направляет все кеши и временные файлы в `.cache/`.
+Обычный Gradle-проект: `gradlew.bat` в корне (Gradle Wrapper 8.13). Всё лежит в стандартных местах, общих для всех проектов:
+Gradle, JDK 17 (`gradle/gradle-daemon-jvm.properties`) и библиотеки — в `~/.gradle`, скачиваются сами; Android SDK — в
+`%LOCALAPPDATA%\Android\Sdk`, путь к нему — в `local.properties` (пишет Android Studio) или `ANDROID_HOME`.
 
 ```
 gradlew.bat testDebugUnitTest      # тесты на JVM
@@ -32,11 +32,12 @@ gradlew.bat assembleRelease        # выпускная, без подписи: 
 ```
 
 - Каждый `assemble*`/`install*` увеличивает номер сборки в `build-number.json` (коммитится); версия — `1.0.<build>`.
-- `android.builder.sdkDownload=false`: AGP не докачивает части SDK. `compileSdk`/`buildToolsVersion` — только те,
-  что есть в SDK Unity (36 / 36.0.0).
-- Версии: AGP 8.10.1, Kotlin 2.1.21, Compose BOM 2025.05.01 — как в видеоплеере. Кеш Maven в `.cache/gradle`
-  скопирован оттуда (без библиотек для видео); чего там нет, Gradle скачивает сам.
-- Debug-подпись — `.cache/android/debug.keystore`: если удалить `.cache/`, новый APK не встанет поверх старого.
+- `*.apk` не коммитить: готовые сборки раздаются через GitHub Releases.
+- **Ключ подписи** — в `keystore.properties` (не в git, шаблон `keystore.properties.example`); у пользователя это
+  `S:\Programs\MyPrograms\AndroidKeystore\MyBrowserAndroid.keystore`. Без файла берётся обычный отладочный ключ, и такой APK не встанет
+  поверх приложения пользователя. Ключ не коммитить и не терять.
+- Версии: AGP 8.10.1, Kotlin 2.1.21, Compose BOM 2025.05.01; общие с видеоплеером и Lokal_android библиотеки держать
+  одной версии.
 
 ## Структура
 ```

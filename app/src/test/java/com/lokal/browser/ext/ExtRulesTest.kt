@@ -9,7 +9,18 @@ import org.junit.rules.TemporaryFolder
 import java.io.File
 
 class ExtRulesTest {
-    @get:Rule val folder = TemporaryFolder()
+    /** [RuleIndex] maps its files into memory, and Windows deletes such a file only after the garbage collector has let the map go: otherwise every run left the packages behind. */
+    @get:Rule val folder = object : TemporaryFolder() {
+        override fun delete() {
+            super.delete()
+            repeat(20) {
+                if (!root.exists()) return
+                System.gc()
+                Thread.sleep(50)
+                root.deleteRecursively()
+            }
+        }
+    }
 
     private fun request(url: String, types: Int = NetType.SCRIPT, from: String? = "site.com", method: String = "GET", tab: Int = 1) = NetRequest(url, types, method, from, from, tab)
     private fun rule(condition: String, action: String = "block", priority: Int = 1, id: Int = 1) =

@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -21,11 +23,23 @@ val buildNumber: Int = run {
     }
 }
 
+// Signing key of this computer: keystore.properties (not in git, see keystore.properties.example). Without it — the standard debug key.
+val keystore = rootProject.file("keystore.properties").takeIf { it.exists() }
+    ?.let { f -> Properties().apply { f.inputStream().use(::load) } }
+
 android {
     namespace = "com.lokal.browser"
-    // Must match what is installed in Unity's SDK (sdk.dir), nothing gets downloaded
     compileSdk = 36
     buildToolsVersion = "36.0.0"
+
+    signingConfigs {
+        if (keystore != null) getByName("debug") {
+            storeFile = file(keystore.getProperty("storeFile"))
+            storePassword = keystore.getProperty("storePassword")
+            keyAlias = keystore.getProperty("keyAlias")
+            keyPassword = keystore.getProperty("keyPassword")
+        }
+    }
 
     defaultConfig {
         applicationId = "com.lokal.browser"

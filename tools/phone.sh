@@ -3,8 +3,9 @@
 export MSYS_NO_PATHCONV=1
 PKG=com.lokal.browser
 P=.cache/phone; mkdir -p $P
-UNITY=$(sed -n 's/^UNITY_ANDROID_PLAYER=//p' local.env | tr -d '\r"' | tr '\\' '/')
-ADB="$UNITY/SDK/platform-tools/adb.exe"
+# SDK: local.properties (его пишет Android Studio), иначе ANDROID_HOME.
+SDK=$(sed -n 's/^sdk\.dir=//p' local.properties 2>/dev/null | tr -d '\r' | sed 's/\\\(.\)/\1/g' | tr '\\' '/'); SDK=${SDK:-${ANDROID_HOME//\\//}}
+ADB="$SDK/platform-tools/adb"
 # Телефон виден дважды; USB отваливается на секунду, поэтому сначала Wi-Fi (в имени есть двоеточие).
 devs(){ "$ADB" devices | tr -d '\r' | awk '$2=="device"{print $1}'; }
 [ -n "$ANDROID_SERIAL" ] || export ANDROID_SERIAL=$( { devs | grep :; devs; } | head -1)

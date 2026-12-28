@@ -48,6 +48,8 @@ data class Settings(
     val weatherSiteUrl: String = "",
     /** Opened pages are kept to be read without the internet; this phone's own. */
     val keepPages: Boolean = true,
+    /** The code of a language file (l10n/L); null — as in the system. This phone's own. */
+    val language: String? = null,
 ) {
     fun toJson(): JSONObject = JSONObject()
         .put("SearchEngine", searchEngine.name).put("ImageSearchEngine", imageSearchEngine.name).put("SuggestBookmarks", suggestBookmarks).putOpt("ErrorReports", errorReports)
@@ -55,14 +57,14 @@ data class Settings(
         .put("DefaultBrowserOffered", defaultBrowserOffered)
         .put("WeatherOn", weatherOn).putOpt("WeatherCity", weatherCity?.toJson()).put("WeatherFahrenheit", weatherFahrenheit).put("WeatherColored", weatherColored).put("WeatherSize", weatherSize)
         .put("WeatherSite", weatherSite.name).put("WeatherSiteUrl", weatherSiteUrl)
-        .put("KeepPages", keepPages)
+        .put("KeepPages", keepPages).putOpt("Language", language)
 
     companion object {
         const val FILE = "settings.json"
         val COLUMNS = 2..4
         val WEATHER_SIZES = 50..150
         /** Written only when there is a value, so their absence is a value too. */
-        val OPTIONAL = setOf("ErrorReports", "HomeBackground", "WeatherCity")
+        val OPTIONAL = setOf("ErrorReports", "HomeBackground", "WeatherCity", "Language")
 
         fun fromJson(o: JSONObject): Settings {
             val d = Settings()
@@ -82,6 +84,7 @@ data class Settings(
                 WeatherSite.entries.firstOrNull { it.name == o.stringOrNull("WeatherSite") } ?: d.weatherSite,
                 o.optString("WeatherSiteUrl"),
                 o.optBoolean("KeepPages", d.keepPages),
+                o.stringOrNull("Language"),
             )
         }
 

@@ -15,6 +15,7 @@ import androidx.compose.material3.ripple
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import com.lokal.browser.l10n.L
 import com.lokal.browser.web.ServiceIcons
 import com.lokal.browser.web.Services
 import com.lokal.browser.web.BookmarkIcons
@@ -130,8 +131,8 @@ fun AddressEditor(start: String, active: Boolean) {
         // While the address of the page stands there untouched.
         AnimatedVisibility(start.isNotEmpty() && field.text == start, enter = fadeIn(Motion.show()) + expandVertically(Motion.move()), exit = fadeOut(Motion.hide()) + shrinkVertically(Motion.move())) {
             Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 8.dp), Arrangement.spacedBy(10.dp)) {
-                AddressButton(Lucide.X, "Удалить", Modifier.weight(1f)) { field = TextFieldValue("") }
-                AddressButton(Lucide.Copy, "Копировать", Modifier.weight(1f)) { copy(start) }
+                AddressButton(Lucide.X, L.t("address.clear"), Modifier.weight(1f)) { field = TextFieldValue("") }
+                AddressButton(Lucide.Copy, L.t("address.copy"), Modifier.weight(1f)) { copy(start) }
             }
         }
         Row(
@@ -139,7 +140,7 @@ fun AddressEditor(start: String, active: Boolean) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                if (field.text.isEmpty()) Text("Найти или открыть", style = Lk.sansStyle(16.sp, color = FieldHint))
+                if (field.text.isEmpty()) Text(L.t("address.hint"), style = Lk.sansStyle(16.sp, color = FieldHint))
                 BasicTextField(
                     field, { field = it }, Modifier.fillMaxWidth().focusRequester(focus),
                     textStyle = Lk.sansStyle(16.sp, color = FieldText), singleLine = true, cursorBrush = SolidColor(FieldText),
@@ -147,7 +148,7 @@ fun AddressEditor(start: String, active: Boolean) {
                     keyboardActions = KeyboardActions(onGo = { go(field.text) }),
                 )
             }
-            if (field.text.isNotEmpty()) IconBtn(Lucide.X, { field = TextFieldValue("") }, Modifier.label("Стереть"), tint = FieldIcon)
+            if (field.text.isNotEmpty()) IconBtn(Lucide.X, { field = TextFieldValue("") }, Modifier.label(L.t("address.erase")), tint = FieldIcon)
         }
     }
 }
@@ -193,6 +194,6 @@ private fun SuggestionRow(s: Suggestion, onClick: () -> Unit) {
             Text(s.text, style = Lk.sansStyle(15.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
             s.url?.let { Text(if (s.kind == Suggestion.Kind.Service) Services.address(it) else shortAddress(it), style = Lk.sansStyle(12.sp, color = Lk.muted), maxLines = 1) }
         }
-        if (s.kind == Suggestion.Kind.Bookmark && picture != null) Icon(Lucide.Bookmark, "Закладка", Modifier.padding(start = 12.dp).size(15.dp), tint = Lk.muted)
+        if (s.kind == Suggestion.Kind.Bookmark && picture != null) Icon(Lucide.Bookmark, L.t("address.bookmark_label"), Modifier.padding(start = 12.dp).size(15.dp), tint = Lk.muted)
     }
 }

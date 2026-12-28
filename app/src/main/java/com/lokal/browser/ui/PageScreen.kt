@@ -58,6 +58,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.lokal.browser.data.AppData
+import com.lokal.browser.l10n.L
 import com.lokal.browser.web.Browser
 import com.lokal.browser.web.Page
 import com.lokal.browser.web.PageError
@@ -159,7 +160,7 @@ fun PageScreen(page: Page, visible: Boolean, drawn: Boolean) {
             TranslationStrip(page)
             BottomPanel(
                 address = page.address.takeIf { it.isNotEmpty() && it != "about:blank" }?.let(::shortAddress),
-                leftIcon = if (page.loading) Lucide.X else Lucide.RefreshCw, leftLabel = if (page.loading) "Остановить" else "Обновить",
+                leftIcon = if (page.loading) Lucide.X else Lucide.RefreshCw, leftLabel = if (page.loading) L.t("page.stop") else L.t("page.reload"),
                 onLeft = { if (page.loading) page.stop() else page.reload() },
                 onField = { Ui.editing = page.address.takeIf { it != "about:blank" }.orEmpty() },
                 modifier = Modifier.onSizeChanged { panelHeight = it.height }.background(PagePanel), field = PageField,
@@ -219,9 +220,9 @@ private fun ErrorPage(page: Page, error: PageError, bottom: androidx.compose.ui.
         Text(error.text, style = Lk.sansStyle(15.sp, color = Lk.muted), textAlign = TextAlign.Center)
         Spacer(Modifier.height(24.dp))
         if (certificate) {
-            PillButton("Уйти с сайта", filled = true) { if (page.hasBack) page.back() else Ui.back() }
+            PillButton(L.t("page.leave_site"), filled = true) { if (page.hasBack) page.back() else Ui.back() }
             Spacer(Modifier.height(10.dp))
-            PillButton("Всё равно открыть") { page.openInsecure() }
-        } else PillButton("Обновить", filled = true) { page.reload() }
+            PillButton(L.t("page.open_anyway")) { page.openInsecure() }
+        } else PillButton(L.t("page.reload"), filled = true) { page.reload() }
     }
 }

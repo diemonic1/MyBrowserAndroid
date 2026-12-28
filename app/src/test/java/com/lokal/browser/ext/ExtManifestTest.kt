@@ -1,9 +1,12 @@
 package com.lokal.browser.ext
 
+import com.lokal.browser.l10n.Russian
 import org.junit.Assert.*
+import org.junit.Rule
 import org.junit.Test
 
 class ExtManifestTest {
+    @get:Rule val russian = Russian()
     private fun fits(pattern: String, url: String) = MatchPattern.parse(pattern)!!.matches(url)
 
     @Test fun patterns() {

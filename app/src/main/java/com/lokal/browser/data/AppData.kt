@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.lokal.browser.errors.ErrorReports
 import com.lokal.browser.ext.ExtensionLibrary
+import com.lokal.browser.l10n.L
 import com.lokal.browser.profiles.ProfileSealing
 import com.lokal.browser.profiles.VaultFiles
 import com.lokal.browser.sync.OtherTabs
@@ -91,6 +92,8 @@ object AppData {
         settingsStore = JsonStore(common, Settings.FILE, onBroken = forget)
         profilesStore = JsonStore(common, Profiles.FILE, onBroken = forget)
         settings = Settings.fromJson(settingsStore.read())
+        // Before the first text: the name of the first profile is one.
+        L.choose(settings.language)
         profiles = Profiles.fromJson(profilesStore.read())
         if (common.read(Profiles.FILE) == null) profilesStore.write(profiles.toJson())
         // What a break in the middle has left.

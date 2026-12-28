@@ -52,7 +52,7 @@ class TranslatorTest {
     private val russian = "Это довольно длинное русское предложение ни о чём"
 
     @Test fun language() {
-        fun of(vararg chunks: String, lang: String? = null) = PageLanguage.of(chunks.toList(), lang, detect = ::detect)
+        fun of(vararg chunks: String, lang: String? = null) = PageLanguage.of(chunks.toList(), lang, own = "ru", detect = ::detect)
         assertEquals(PageLanguage.Answer.Nothing, of("123", "—"))
         assertEquals(PageLanguage.Answer.Foreign(""), of("Hello"))
         assertEquals(PageLanguage.Answer.Foreign("en"), of(english, lang = "ru"))

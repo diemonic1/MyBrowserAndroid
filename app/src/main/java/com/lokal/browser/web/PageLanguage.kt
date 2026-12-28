@@ -6,14 +6,13 @@ import android.view.textclassifier.TextClassifier
 import android.view.textclassifier.TextClassificationManager
 import android.view.textclassifier.TextLanguage
 import com.lokal.browser.BrowserApp
+import com.lokal.browser.l10n.L
 
 /**
  * The language of a page (PC Core/Translation/PageLanguage.cs). Found out on the phone itself: nothing leaves it until the user asks to
- * translate, and a Russian page is not sent at all.
+ * translate, and a page in the language of the app ([L]) is not sent at all.
  */
 object PageLanguage {
-    const val OWN = "ru"
-
     sealed interface Answer {
         /** There is no text. */
         data object Nothing : Answer
@@ -30,10 +29,10 @@ object PageLanguage {
 
     /**
      * By pieces of the page's text (its longest lines): each votes with its length. The page's own `lang` is trusted only in doubt —
-     * on many sites it is wrong. The PC only offers to translate and so keeps silent when a page is partly Russian; here the user has
-     * asked, so only an almost entirely Russian page is refused. Pure, tested in TranslatorTest.
+     * on many sites it is wrong. The PC only offers to translate and so keeps silent when a page is partly in the user's own language; here the user has
+     * asked, so only a page almost entirely in it is refused. Pure, tested in TranslatorTest.
      */
-    fun of(chunks: List<String>, declared: String?, own: String = OWN, detect: (String) -> String?): Answer {
+    fun of(chunks: List<String>, declared: String?, own: String = L.base, detect: (String) -> String?): Answer {
         val letters = chunks.sumOf { c -> c.count(Char::isLetter) }
         if (letters == 0) return Answer.Nothing
         if (letters < 40) return Answer.Foreign("")

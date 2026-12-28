@@ -1,5 +1,6 @@
 package com.lokal.browser.sync
 
+import com.lokal.browser.l10n.L
 import java.net.URI
 import java.net.URISyntaxException
 
@@ -30,11 +31,11 @@ class SyncConnection(
     fun problem(): String? {
         return when {
             !isSafe -> NOT_SAFE
-            region.isEmpty() -> "Укажите регион."
-            bucket.isEmpty() -> "Укажите название бакета."
-            accessKey.isEmpty() || accessKey.endsWith(":") -> "Укажите Key ID."
-            secret.isEmpty() -> "Укажите Key Secret."
-            password.length < 8 -> "Придумайте пароль синхронизации — не короче 8 символов."
+            region.isEmpty() -> L.t("sync.connection.no_region")
+            bucket.isEmpty() -> L.t("sync.connection.no_bucket")
+            accessKey.isEmpty() || accessKey.endsWith(":") -> L.t("sync.connection.no_key_id")
+            secret.isEmpty() -> L.t("sync.connection.no_key_secret")
+            password.length < 8 -> L.t("sync.connection.password_too_short")
             else -> null
         }
     }
@@ -53,6 +54,6 @@ class SyncConnection(
 
     private companion object {
         val LOCAL = setOf("127.0.0.1", "localhost")
-        const val NOT_SAFE = "Адрес хранилища должен начинаться с https://."
+        val NOT_SAFE: String get() = L.t("sync.connection.address_not_https")
     }
 }

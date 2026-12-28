@@ -4,6 +4,7 @@ import com.lokal.browser.data.City
 import com.lokal.browser.data.SearchEngine
 import com.lokal.browser.errors.ErrorQueue
 import com.lokal.browser.ext.WebStore
+import com.lokal.browser.l10n.Russian
 import com.lokal.browser.web.BrowserIdentity
 import com.lokal.browser.web.OpenMeteo
 import com.lokal.browser.web.PhotoSearch
@@ -36,6 +37,7 @@ import javax.net.ssl.SSLException
  * an ordinary run of the tests skips it. A new service — add it to [checks]. Sync isn't here: everyone has a storage of their own.
  */
 class LiveServicesTest {
+    @get:Rule val russian = Russian()
     /** [loss] — what stops working for the user. [run] tells what the service answered. */
     private class Check(val name: String, val loss: String, val code: String, val run: () -> String)
     private class Unexpected(message: String) : Exception(message)

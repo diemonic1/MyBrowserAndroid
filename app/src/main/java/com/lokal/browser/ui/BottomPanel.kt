@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.lokal.browser.data.AppData
 import com.lokal.browser.data.Bookmark
+import com.lokal.browser.l10n.L
 import com.lokal.browser.sync.SyncHub
 import com.lokal.browser.web.Browser
 import com.lokal.browser.web.PageTranslation
@@ -66,25 +67,25 @@ fun BottomPanel(address: String?, leftIcon: ImageVector, leftLabel: String, onLe
         ) {
             IconBtn(leftIcon, onLeft, Modifier.label(leftLabel), tint = FieldIcon)
             Text(
-                address ?: "Найти или открыть",
+                address ?: L.t("address.hint"),
                 Modifier.weight(1f),
                 style = Lk.sansStyle(16.sp, color = if (address == null) FieldHint else FieldText),
                 textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
-            IconBtn(Lucide.Mic, { openVoiceSearch() }, Modifier.label("Голосовой ввод"), tint = FieldIcon)
+            IconBtn(Lucide.Mic, { openVoiceSearch() }, Modifier.label(L.t("panel.voice_input")), tint = FieldIcon)
         }
         Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.SpaceAround, verticalAlignment = Alignment.CenterVertically) {
             val touch = remember { MutableInteractionSource() }
             Box(
-                Modifier.size(44.dp).clip(CircleShape).clickable(touch, ripple(), onClick = ::openProfiles).label("Профиль: ${AppData.profile.name}"),
+                Modifier.size(44.dp).clip(CircleShape).clickable(touch, ripple(), onClick = ::openProfiles).label(L.t("panel.profile", "name" to AppData.profile.name)),
                 contentAlignment = Alignment.Center,
             ) {
                 SyncRing()
                 ProfileBadge(AppData.profile, 27.dp, Modifier.pressScale(touch))
             }
-            IconBtn(Lucide.SquarePlus, { Ui.open(Screen.Home) }, Modifier.label("Новая вкладка"), tint = Lk.white, size = 25.dp)
+            IconBtn(Lucide.SquarePlus, { Ui.open(Screen.Home) }, Modifier.label(L.t("tabs.new_tab")), tint = Lk.white, size = 25.dp)
             TabCount(AppData.tabs.items.size)
-            IconBtn(Lucide.Menu, ::openMainMenu, Modifier.label("Меню"), tint = Lk.white, size = 25.dp)
+            IconBtn(Lucide.Menu, ::openMainMenu, Modifier.label(L.t("menu.title")), tint = Lk.white, size = 25.dp)
         }
     }
 }
@@ -99,7 +100,7 @@ private fun SyncRing() {
 @Composable
 private fun TabCount(count: Int) {
     Box(
-        Modifier.size(44.dp).clip(CircleShape).clickable { Ui.open(Screen.Tabs) }.label("Вкладки: $count"),
+        Modifier.size(44.dp).clip(CircleShape).clickable { Ui.open(Screen.Tabs) }.label(L.t("panel.tabs", "count" to count)),
         contentAlignment = Alignment.Center,
     ) {
         Box(Modifier.size(22.dp).border(2.dp, Lk.white, RoundedCornerShape(5.dp)), contentAlignment = Alignment.Center) {
@@ -121,32 +122,32 @@ internal fun Modifier.label(text: String) = semantics { contentDescription = tex
 /** The menu "☰" (docs/PLAN.md, 1.6): on a page — also what can be done with it. */
 private fun openMainMenu() {
     val page = Browser.current.takeIf { Ui.nav.current == Screen.Page && isWebUrl(it?.url) }
-    Ui.menu = MenuSpec("Меню", null, buildList {
+    Ui.menu = MenuSpec(L.t("menu.title"), null, buildList {
         if (page != null) {
-            add(MenuAction(Lucide.Share2, "Поделиться") { share(page.address) })
+            add(MenuAction(Lucide.Share2, L.t("menu.share")) { share(page.address) })
             // Our own page of an error has nothing to look for in or to translate.
             if (page.error == null) {
                 add(
-                    if (page.translation.state == PageTranslation.State.None) MenuAction(Lucide.Languages, "Перевести страницу") { page.translation.start() }
-                    else MenuAction(Lucide.Languages, "Показать оригинал") { page.translation.showOriginal() },
+                    if (page.translation.state == PageTranslation.State.None) MenuAction(Lucide.Languages, L.t("menu.translate_page")) { page.translation.start() }
+                    else MenuAction(Lucide.Languages, L.t("menu.show_original")) { page.translation.showOriginal() },
                 )
-                add(MenuAction(Lucide.TextSearch, "Найти на странице") { page.find("") })
+                add(MenuAction(Lucide.TextSearch, L.t("menu.find_on_page")) { page.find("") })
             }
-            add(MenuAction(if (page.desktop) Lucide.Smartphone else Lucide.Monitor, if (page.desktop) "Мобильная версия" else "Версия для ПК") { Browser.switchDesktop() })
-            if (page.error == null) add(MenuAction(Lucide.Image, "Сделать скриншот с прокруткой") { Browser.activity?.let { takePageShot(page, it) } })
+            add(MenuAction(if (page.desktop) Lucide.Smartphone else Lucide.Monitor, if (page.desktop) L.t("menu.mobile_version") else L.t("menu.desktop_version")) { Browser.switchDesktop() })
+            if (page.error == null) add(MenuAction(Lucide.Image, L.t("menu.take_page_shot")) { Browser.activity?.let { takePageShot(page, it) } })
             // A page of an error isn't worth keeping, a saved one is already kept.
-            if (page.isCopy) add(MenuAction(Lucide.Globe, "Открыть из интернета") { page.openLive() })
-            else if (page.error == null) add(MenuAction(Lucide.Save, "Сохранить страницу") { page.saver.start() })
+            if (page.isCopy) add(MenuAction(Lucide.Globe, L.t("menu.open_from_internet")) { page.openLive() })
+            else if (page.error == null) add(MenuAction(Lucide.Save, L.t("menu.save_page")) { page.saver.start() })
             val saved = AppData.bookmarks.find(page.url)
             add(
-                if (saved == null) MenuAction(Lucide.BookmarkPlus, "Добавить в закладки") { Ui.bookmark = Bookmark(Bookmark.newId(), page.title.ifBlank { shortAddress(page.url) }, page.url) }
-                else MenuAction(Lucide.BookmarkX, "Убрать из закладок") { AppData.changeBookmarks { it.remove(saved.id) }; toast("Убрано из закладок") },
+                if (saved == null) MenuAction(Lucide.BookmarkPlus, L.t("menu.add_bookmark")) { Ui.bookmark = Bookmark(Bookmark.newId(), page.title.ifBlank { shortAddress(page.url) }, page.url) }
+                else MenuAction(Lucide.BookmarkX, L.t("menu.remove_bookmark")) { AppData.changeBookmarks { it.remove(saved.id) }; toast(L.t("bookmarks.removed")) },
             )
         }
-        add(MenuAction(Lucide.Clock, "История", divider = page != null) { Ui.open(Screen.History) })
-        add(MenuAction(Lucide.Download, "Загрузки") { Ui.open(Screen.Downloads) })
-        add(MenuAction(Lucide.Bookmark, "Закладки") { Ui.open(Screen.Bookmarks) })
-        add(MenuAction(Lucide.Puzzle, "Расширения") { Ui.open(Screen.Extensions) })
-        add(MenuAction(Lucide.Settings, "Настройки") { Ui.open(Screen.Settings) })
+        add(MenuAction(Lucide.Clock, L.t("history.title"), divider = page != null) { Ui.open(Screen.History) })
+        add(MenuAction(Lucide.Download, L.t("downloads.title")) { Ui.open(Screen.Downloads) })
+        add(MenuAction(Lucide.Bookmark, L.t("bookmarks.title")) { Ui.open(Screen.Bookmarks) })
+        add(MenuAction(Lucide.Puzzle, L.t("extensions.title")) { Ui.open(Screen.Extensions) })
+        add(MenuAction(Lucide.Settings, L.t("settings.title")) { Ui.open(Screen.Settings) })
     })
 }

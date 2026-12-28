@@ -1,13 +1,16 @@
 package com.lokal.browser.web
 
+import com.lokal.browser.l10n.Russian
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 
 class PageRulesTest {
+    @get:Rule val russian = Russian()
     @Test fun panelFollowsTheScroll() {
         val p = PanelRules(50)
         p.onScroll(40, 40); assertTrue(p.shown)

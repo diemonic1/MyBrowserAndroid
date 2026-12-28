@@ -2,13 +2,27 @@ package com.lokal.browser.sync
 
 import com.lokal.browser.data.objects
 import com.lokal.browser.data.stringOrNull
+import com.lokal.browser.l10n.L
 import org.json.JSONArray
 import org.json.JSONObject
 
 /** What is counted in the journal of the sync. */
-enum class SyncKind(val title: String) {
-    Bookmarks("закладки"), Settings("настройки"), Profiles("профили"), Extensions("расширения"), Sites("приложения"),
-    Icons("значки"), StartPage("стартовая страница"), History("история"), Tabs("вкладки"), Requests("просьбы закрыть вкладки"), Other("другое");
+enum class SyncKind {
+    Bookmarks, Settings, Profiles, Extensions, Sites, Icons, StartPage, History, Tabs, Requests, Other;
+
+    val title: String get() = when (this) {
+        Bookmarks -> L.t("sync.kind.bookmarks")
+        Settings -> L.t("sync.kind.settings")
+        Profiles -> L.t("sync.kind.profiles")
+        Extensions -> L.t("sync.kind.extensions")
+        Sites -> L.t("sync.kind.apps")
+        Icons -> L.t("sync.kind.icons")
+        StartPage -> L.t("sync.kind.start_page")
+        History -> L.t("sync.kind.history")
+        Tabs -> L.t("sync.kind.tabs")
+        Requests -> L.t("sync.kind.close_requests")
+        Other -> L.t("sync.kind.other")
+    }
 
     companion object {
         /** Kinds of changed records. A bookmark brings the order of its folder along: that isn't one more change. */
@@ -43,10 +57,10 @@ data class SyncReport(
 
     fun lines(): List<String> = buildList {
         fun counts(kinds: Map<SyncKind, Int>) = kinds.entries.joinToString(", ") { "${it.key.title} — ${it.value}" }
-        if (sent.isNotEmpty()) add("Отправлено: ${counts(sent)}")
-        for ((device, kinds) in got) add("Получено с «$device»: ${counts(kinds)}")
-        if (closed > 0) add("Закрыто вкладок по просьбе другого устройства: $closed")
-        error?.let { add("Ошибка: $it") }
+        if (sent.isNotEmpty()) add(L.t("sync.journal.sent", "items" to counts(sent)))
+        for ((device, kinds) in got) add(L.t("sync.journal.received", "device" to device, "items" to counts(kinds)))
+        if (closed > 0) add(L.t("sync.journal.tabs_closed", "count" to closed))
+        error?.let { add(L.t("sync.journal.error", "error" to it)) }
     }
 }
 

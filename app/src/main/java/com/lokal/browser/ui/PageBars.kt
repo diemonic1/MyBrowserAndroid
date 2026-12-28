@@ -45,12 +45,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.lokal.browser.downloads.sizeText
+import com.lokal.browser.l10n.L
 import com.lokal.browser.web.Page
 import com.lokal.browser.web.PageSaver
 import com.lokal.browser.web.PageTranslation.State
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
+import java.time.Instant
+import java.time.ZoneId
 
 /** "Find on the page": in place of the panel, over the keyboard. */
 @Composable
@@ -75,7 +75,7 @@ fun FindBar(page: Page, visible: Boolean, modifier: Modifier = Modifier) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                if (text.isEmpty()) Text("Найти на странице", style = Lk.sansStyle(16.sp, color = Lk.muted), maxLines = 1)
+                if (text.isEmpty()) Text(L.t("page.find.hint"), style = Lk.sansStyle(16.sp, color = Lk.muted), maxLines = 1)
                 BasicTextField(
                     text, { text = it; if (page.finding != null) page.find(it) }, Modifier.fillMaxWidth().focusRequester(focus), singleLine = true,
                     textStyle = Lk.sansStyle(16.sp, color = Lk.white), cursorBrush = SolidColor(Lk.accent),
@@ -84,13 +84,13 @@ fun FindBar(page: Page, visible: Boolean, modifier: Modifier = Modifier) {
             }
             val found = page.found
             if (found != null) Text(
-                if (found.total == 0) "Нет" else "${found.at} из ${found.total}", Modifier.padding(horizontal = 8.dp),
+                if (found.total == 0) L.t("page.find.none") else L.t("page.find.position", "index" to found.at, "total" to found.total), Modifier.padding(horizontal = 8.dp),
                 style = Lk.sansStyle(13.sp, color = if (found.total == 0) Lk.red else Lk.muted), maxLines = 1,
             )
             val some = (found?.total ?: 0) > 0
-            IconBtn(Lucide.ChevronUp, { step(false) }, Modifier.label("Предыдущее"), enabled = some)
-            IconBtn(Lucide.ChevronDown, { step(true) }, Modifier.label("Следующее"), enabled = some)
-            IconBtn(Lucide.X, page::closeFind, Modifier.label("Закрыть поиск"), tint = Lk.muted)
+            IconBtn(Lucide.ChevronUp, { step(false) }, Modifier.label(L.t("page.find.previous")), enabled = some)
+            IconBtn(Lucide.ChevronDown, { step(true) }, Modifier.label(L.t("page.find.next")), enabled = some)
+            IconBtn(Lucide.X, page::closeFind, Modifier.label(L.t("common.close_search")), tint = Lk.muted)
         }
     }
 }
@@ -113,12 +113,12 @@ fun TranslationStrip(page: Page) {
             Icon(Lucide.Languages, null, Modifier.size(18.dp), tint = Lk.muted)
             Crossfade(state, Modifier.weight(1f).padding(horizontal = 12.dp), Motion.show(), label = "translation") {
                 Text(
-                    when (it) { State.Translated -> "Переведено"; State.Failed -> "Не получилось перевести"; else -> "Переводим…" },
+                    when (it) { State.Translated -> L.t("page.translation.done"); State.Failed -> L.t("page.translation.failed"); else -> L.t("page.translation.working") },
                     style = Lk.sansStyle(14.sp), maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }
-            StripButton(if (state == State.Failed) "Повторить" else "Показать оригинал") { if (translation.state == State.Failed) translation.start() else translation.showOriginal() }
-            IconBtn(Lucide.X, translation::closeStrip, Modifier.label("Скрыть полоску"), tint = Lk.muted, size = 18.dp)
+            StripButton(if (state == State.Failed) L.t("common.retry") else L.t("menu.show_original")) { if (translation.state == State.Failed) translation.start() else translation.showOriginal() }
+            IconBtn(Lucide.X, translation::closeStrip, Modifier.label(L.t("common.hide_strip")), tint = Lk.muted, size = 18.dp)
         }
     }
 }
@@ -143,19 +143,19 @@ fun SavingStrip(page: Page) {
                 val now = state.takeIf { it::class == kind }
                 Text(
                     when (now) {
-                        is PageSaver.State.Working -> if (now.files == 0) "Сохраняем страницу…" else "Сохраняем… ${sizeText(now.size)}"
+                        is PageSaver.State.Working -> if (now.files == 0) L.t("page.saving.started") else L.t("page.saving.progress", "size" to sizeText(now.size))
                         is PageSaver.State.Failed -> now.why
-                        else -> "Страница сохранена"
+                        else -> L.t("page.saving.done")
                     },
                     style = Lk.sansStyle(14.sp), maxLines = 2, overflow = TextOverflow.Ellipsis,
                 )
             }
             when (state) {
-                is PageSaver.State.Working -> StripButton("Отменить", saver::cancel)
-                is PageSaver.State.Failed -> StripButton("Повторить", saver::start)
-                else -> StripButton("Показать") { saver.cancel(); Ui.open(Screen.SetSaved) }
+                is PageSaver.State.Working -> StripButton(L.t("page.saving.cancel"), saver::cancel)
+                is PageSaver.State.Failed -> StripButton(L.t("common.retry"), saver::start)
+                else -> StripButton(L.t("page.saving.show")) { saver.cancel(); Ui.open(Screen.SetSaved) }
             }
-            if (state !is PageSaver.State.Working) IconBtn(Lucide.X, saver::cancel, Modifier.label("Скрыть полоску"), tint = Lk.muted, size = 18.dp)
+            if (state !is PageSaver.State.Working) IconBtn(Lucide.X, saver::cancel, Modifier.label(L.t("common.hide_strip")), tint = Lk.muted, size = 18.dp)
         }
     }
 }
@@ -177,16 +177,23 @@ fun OfflineStrip(page: Page) {
         ) {
             Icon(Lucide.Clock, null, Modifier.size(18.dp), tint = Lk.muted)
             Text(
-                shown?.let { (if (it.noInternet) "Нет интернета" else "Сайт недоступен") + (it.at?.let { at -> ", копия от ${KEPT_AT.format(Date(at))}" } ?: ", страница из кеша") }.orEmpty(),
+                shown?.let(::offlineText).orEmpty(),
                 Modifier.weight(1f).padding(horizontal = 12.dp), style = Lk.sansStyle(14.sp), maxLines = 2, overflow = TextOverflow.Ellipsis,
             )
-            StripButton("Обновить", page::reload)
-            IconBtn(Lucide.X, { hidden = page.offline }, Modifier.label("Скрыть полоску"), tint = Lk.muted, size = 18.dp)
+            StripButton(L.t("page.reload"), page::reload)
+            IconBtn(Lucide.X, { hidden = page.offline }, Modifier.label(L.t("common.hide_strip")), tint = Lk.muted, size = 18.dp)
         }
     }
 }
 
-private val KEPT_AT = SimpleDateFormat("d MMMM, HH:mm", Locale("ru"))
+private fun offlineText(o: Page.Offline): String {
+    val at = o.at?.let { L.date("dates.day_and_time").format(Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault())) }
+    return when {
+        at == null -> if (o.noInternet) L.t("page.offline.no_internet_cache") else L.t("page.offline.site_down_cache")
+        o.noInternet -> L.t("page.offline.no_internet_copy", "date" to at)
+        else -> L.t("page.offline.site_down_copy", "date" to at)
+    }
+}
 
 @Composable
 private fun StripButton(text: String, onClick: () -> Unit) {

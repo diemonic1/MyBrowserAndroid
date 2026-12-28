@@ -1,5 +1,6 @@
 package com.lokal.browser.sync
 
+import com.lokal.browser.l10n.L
 import com.lokal.browser.profiles.ProfileVault
 import java.io.ByteArrayOutputStream
 import java.io.IOException
@@ -15,7 +16,7 @@ import javax.crypto.Cipher
 /** The message is for the user. */
 open class SyncException(message: String, cause: Throwable? = null) : IOException(message, cause)
 
-class SyncPasswordException : SyncException("Пароль синхронизации не подходит к данным в облаке. Введите тот же пароль, что на другом устройстве.")
+class SyncPasswordException : SyncException(L.t("sync.error.wrong_password"))
 
 /** Encryption of files in the cloud, "MBS1": PC Core/Sync/SyncCrypto.cs, SYNC.md 3.1–3.2. The storage sees only the cipher. */
 object SyncCrypto {
@@ -50,7 +51,7 @@ object SyncCrypto {
     }
 
     fun open(key: ByteArray, name: String, file: ByteArray): ByteArray {
-        if (file.size < HEAD || MAGIC.indices.any { file[it] != MAGIC[it] }) throw SyncException("Это не файл синхронизации MyBrowser: $name")
+        if (file.size < HEAD || MAGIC.indices.any { file[it] != MAGIC[it] }) throw SyncException(L.t("sync.error.not_our_file", "name" to name))
         val packed = try {
             val cipher = ProfileVault.gcm(Cipher.DECRYPT_MODE, key, file.copyOfRange(MAGIC.size, MAGIC.size + NONCE))
             cipher.updateAAD(name.toByteArray())

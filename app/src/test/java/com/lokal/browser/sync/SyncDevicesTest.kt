@@ -2,6 +2,7 @@ package com.lokal.browser.sync
 
 import com.lokal.browser.data.HistoryEntry
 import com.lokal.browser.data.ProfileInfo
+import com.lokal.browser.l10n.Russian
 import com.lokal.browser.profiles.ProfileVault
 import com.lokal.browser.profiles.ProfileVaultTest
 import org.junit.Assert.assertArrayEquals
@@ -11,12 +12,14 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 import java.util.concurrent.CancellationException
 import kotlin.random.Random
 
 /** Two devices and one cloud in memory: the checks of SYNC.md, 10, each under its own name, then what else can go wrong. */
 class SyncDevicesTest {
+    @get:Rule val russian = Russian()
     private val cloud = TestCloud()
     private val clock = TestDevice.Clock()
     private fun pc(id: String = "aaa") = TestDevice(cloud, id, pc = true, clock)

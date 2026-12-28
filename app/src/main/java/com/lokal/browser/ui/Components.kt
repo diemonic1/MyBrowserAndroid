@@ -53,6 +53,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.zIndex
 
 import com.lokal.browser.BrowserApp
+import com.lokal.browser.l10n.L
 
 // Basic pieces from VideoPlayer_Android ui/Components.kt and ui/VideoDialogs.kt.
 
@@ -130,7 +131,7 @@ fun Modifier.blockTouches() = this.clickable(interactionSource = MutableInteract
 
 @Composable
 fun SectionLabel(text: String, modifier: Modifier = Modifier) {
-    Text(text.uppercase(), style = Lk.label(), modifier = modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+    Text(text.uppercase(L.locale), style = Lk.label(), modifier = modifier.padding(horizontal = 16.dp, vertical = 8.dp))
 }
 
 @Composable
@@ -178,4 +179,4 @@ fun ConfirmDialog(title: String, onDismiss: () -> Unit, content: @Composable Col
 fun toast(text: String) = Toast.makeText(BrowserApp.instance, text, Toast.LENGTH_SHORT).show()
 
 /** A button whose stage hasn't come yet. */
-fun notReady() = toast("Пока не готово")
+fun notReady() = toast(L.t("common.not_ready"))

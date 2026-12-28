@@ -1,10 +1,13 @@
 package com.lokal.browser.web
 
+import com.lokal.browser.l10n.Russian
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 
 class ServicesTest {
+    @get:Rule val russian = Russian()
     private fun titles(typed: String) = Services.own(typed).map { it.text }
     private fun service(name: String, url: String) = Suggestion(Suggestion.Kind.Service, name, url)
 

@@ -1,5 +1,6 @@
 package com.lokal.browser.downloads
 
+import com.lokal.browser.l10n.L
 import java.io.ByteArrayOutputStream
 import java.nio.charset.Charset
 import java.util.Base64
@@ -14,7 +15,7 @@ object FileNames {
      */
     fun guess(url: String, disposition: String?, given: String?, mime: String?, extensionOf: (String) -> String?): String {
         val name = fromDisposition(disposition) ?: given?.takeIf { it.isNotBlank() } ?: fromUrl(url)
-        val clean = clean(name.orEmpty()).ifEmpty { "Файл" }
+        val clean = clean(name.orEmpty()).ifEmpty { L.t("downloads.default_file_name") }
         if ('.' in clean.drop(1).takeLast(9)) return clean
         val extension = mime?.substringBefore(';')?.trim()?.lowercase()?.takeIf { it != "application/octet-stream" }?.let(extensionOf)
         return if (extension == null) clean else "$clean.$extension"

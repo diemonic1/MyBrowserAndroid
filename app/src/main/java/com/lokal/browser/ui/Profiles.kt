@@ -44,6 +44,7 @@ import androidx.compose.ui.zIndex
 import com.lokal.browser.data.AppData
 import com.lokal.browser.data.ProfileColor
 import com.lokal.browser.data.ProfileInfo
+import com.lokal.browser.l10n.L
 import com.lokal.browser.profiles.ProfileManager
 import com.lokal.browser.profiles.ProfileVault
 import com.lokal.browser.sync.SyncHub
@@ -67,18 +68,18 @@ sealed interface ProfileQuestion {
 
 /** The first button of the panel. */
 fun openProfiles() {
-    val sync = if (SyncHub.isEnabled) listOf(MenuAction(Lucide.RefreshCw, "Синхронизация", divider = true, tint = { syncTint() }, onClick = ::openSyncMenu)) else emptyList()
-    Ui.menu = MenuSpec("Профили", null, sync, top = { choose ->
+    val sync = if (SyncHub.isEnabled) listOf(MenuAction(Lucide.RefreshCw, L.t("sync.title"), divider = true, tint = { syncTint() }, onClick = ::openSyncMenu)) else emptyList()
+    Ui.menu = MenuSpec(L.t("profiles.title"), null, sync, top = { choose ->
         for (p in AppData.profiles.items) ProfileRow(p, onOpen = { choose { openProfile(p) } }, onMore = { choose { openProfileMenu(p) } })
     })
 }
 
 /** Settings → "Профили": the same list and a new one, which is made only here. */
 @Composable
-fun ProfilesSettings() = SettingsPage("Профили") {
-    Hint("У каждого профиля свои вкладки, закладки, история, кнопки и входы на сайты. Цвет можно поменять — он общий с компьютером.")
+fun ProfilesSettings() = SettingsPage(L.t("profiles.title")) {
+    Hint(L.t("profiles.hint"))
     for (p in AppData.profiles.items) key(p.id) { ProfileRow(p, onOpen = { openProfile(p) }, onMore = { openProfileMenu(p) }, onColor = { Ui.profile = ProfileQuestion.Color(p) }) }
-    Box(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) { PillButton("Новый профиль") { if (ProfileManager.canOpenOthers()) Ui.profile = ProfileQuestion.Name(null) } }
+    Box(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) { PillButton(L.t("profiles.new")) { if (ProfileManager.canOpenOthers()) Ui.profile = ProfileQuestion.Name(null) } }
 }
 
 /** [onColor] — the cell of the colour, only in the settings. */
@@ -88,17 +89,17 @@ internal fun ProfileRow(p: ProfileInfo, onOpen: () -> Unit, onMore: () -> Unit, 
     Row(Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(start = 16.dp, end = 6.dp, top = 5.dp, bottom = 5.dp), verticalAlignment = Alignment.CenterVertically) {
         ProfileBadge(p, 34.dp)
         Text(p.name, Modifier.weight(1f).padding(horizontal = 14.dp), style = Lk.sansStyle(16.sp, if (current) FontWeight.SemiBold else FontWeight.Normal), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        if (p.hasPassword) Icon(Lucide.Lock, null, Modifier.size(17.dp).label("С паролем"), tint = Lk.muted)
-        if (current) Icon(Lucide.Check, null, Modifier.padding(start = 12.dp).size(19.dp).label("Открыт сейчас"), tint = Lk.accent)
-        if (onColor != null) ColorCell(ProfileColor.of(p), onColor, Modifier.padding(start = 4.dp).label("Цвет профиля ${p.name}"))
-        IconBtn(Lucide.EllipsisVertical, onMore, Modifier.label("Действия с профилем ${p.name}"), tint = Lk.muted, size = 20.dp)
+        if (p.hasPassword) Icon(Lucide.Lock, null, Modifier.size(17.dp).label(L.t("profiles.has_password")), tint = Lk.muted)
+        if (current) Icon(Lucide.Check, null, Modifier.padding(start = 12.dp).size(19.dp).label(L.t("profiles.open_now")), tint = Lk.accent)
+        if (onColor != null) ColorCell(ProfileColor.of(p), onColor, Modifier.padding(start = 4.dp).label(L.t("profiles.color_label", "name" to p.name)))
+        IconBtn(Lucide.EllipsisVertical, onMore, Modifier.label(L.t("profiles.actions_label", "name" to p.name)), tint = Lk.muted, size = 20.dp)
     }
 }
 
 private fun openProfile(p: ProfileInfo) {
     if (p.id == AppData.profile.id) return
     if (!p.hasPassword) return ProfileManager.switchTo(p.id)
-    if (ProfileManager.canOpenOthers()) Ui.profile = ProfileQuestion.Unlock(p, "Профиль «${p.name}»", null, "Открыть") { ProfileManager.switchTo(p.id, it) }
+    if (ProfileManager.canOpenOthers()) Ui.profile = ProfileQuestion.Unlock(p, L.t("profiles.unlock_title", "name" to p.name), null, L.t("common.open")) { ProfileManager.switchTo(p.id, it) }
 }
 
 private val scope = MainScope()
@@ -108,29 +109,29 @@ fun askNewPassword(p: ProfileInfo) {
     scope.launch {
         val shared = SyncHub.sharedPassword(p.id)
         Ui.profile = if (shared == null) ProfileQuestion.NewPassword(p, null) else ProfileQuestion.Unlock(
-            p.copy(crypto = shared), "Пароль для «${p.name}»", "Этому профилю задали пароль на другом устройстве. Введите тот же пароль — данные профиля здесь зашифруются им.", "Задать",
+            p.copy(crypto = shared), L.t("profiles.password_for", "name" to p.name), L.t("profiles.take_password_hint"), L.t("profiles.set_password_button"),
         ) { ProfileManager.takePassword(p.id, ProfileVault.Keys(shared, it)) }
     }
 }
 
 private fun openProfileMenu(p: ProfileInfo) {
-    Ui.menu = MenuSpec(p.name, if (p.isDefault) "Основной профиль: его нельзя удалить и закрыть паролем" else null, buildList {
-        add(MenuAction(Lucide.Pencil, "Переименовать") { Ui.profile = ProfileQuestion.Name(p) })
-        add(MenuAction(Lucide.Image, "Сменить аватарку") { FileChooser.picture { if (it != null) Avatars.choose(p.id, it) } })
-        if (Avatars.of(p.id) != null) add(MenuAction(Lucide.ImageOff, "Убрать аватарку") { Avatars.remove(p.id) })
-        if (p.color != null) add(MenuAction(Lucide.RotateCcw, "Вернуть цвет по умолчанию") { ProfileManager.recolor(p.id, null) })
+    Ui.menu = MenuSpec(p.name, if (p.isDefault) L.t("profiles.default_hint") else null, buildList {
+        add(MenuAction(Lucide.Pencil, L.t("profiles.rename")) { Ui.profile = ProfileQuestion.Name(p) })
+        add(MenuAction(Lucide.Image, L.t("profiles.change_avatar")) { FileChooser.picture { if (it != null) Avatars.choose(p.id, it) } })
+        if (Avatars.of(p.id) != null) add(MenuAction(Lucide.ImageOff, L.t("profiles.remove_avatar")) { Avatars.remove(p.id) })
+        if (p.color != null) add(MenuAction(Lucide.RotateCcw, L.t("profiles.reset_color")) { ProfileManager.recolor(p.id, null) })
         if (p.isDefault) return@buildList
-        if (!p.hasPassword) add(MenuAction(Lucide.Lock, "Задать пароль") { askNewPassword(p) }) else {
-            add(MenuAction(Lucide.KeyRound, "Сменить пароль") {
-                Ui.profile = ProfileQuestion.Unlock(p, "Сменить пароль", "Сначала введите текущий пароль.", "Дальше") { Ui.profile = ProfileQuestion.NewPassword(p, it) }
+        if (!p.hasPassword) add(MenuAction(Lucide.Lock, L.t("profiles.set_password")) { askNewPassword(p) }) else {
+            add(MenuAction(Lucide.KeyRound, L.t("profiles.change_password")) {
+                Ui.profile = ProfileQuestion.Unlock(p, L.t("profiles.change_password"), L.t("profiles.change_password_hint"), L.t("common.next")) { Ui.profile = ProfileQuestion.NewPassword(p, it) }
             })
-            add(MenuAction(Lucide.LockOpen, "Снять пароль") {
-                Ui.profile = ProfileQuestion.Unlock(p, "Снять пароль", "Данные профиля будут храниться открыто, как у профиля без пароля. Введите текущий пароль.", "Снять") { ProfileManager.removePassword(p.id, it) }
+            add(MenuAction(Lucide.LockOpen, L.t("profiles.remove_password")) {
+                Ui.profile = ProfileQuestion.Unlock(p, L.t("profiles.remove_password"), L.t("profiles.remove_password_hint"), L.t("profiles.remove_password_button")) { ProfileManager.removePassword(p.id, it) }
             })
         }
-        add(MenuAction(Lucide.Trash2, "Удалить профиль", divider = true) {
+        add(MenuAction(Lucide.Trash2, L.t("profiles.delete"), divider = true) {
             if (!p.hasPassword) Ui.profile = ProfileQuestion.Delete(p) else {
-                Ui.profile = ProfileQuestion.Unlock(p, "Удалить профиль", "Чтобы удалить профиль с паролем, введите его пароль.", "Дальше") { it.fill(0); Ui.profile = ProfileQuestion.Delete(p) }
+                Ui.profile = ProfileQuestion.Unlock(p, L.t("profiles.delete"), L.t("profiles.delete_password_hint"), L.t("common.next")) { it.fill(0); Ui.profile = ProfileQuestion.Delete(p) }
             }
         })
     })
@@ -144,9 +145,9 @@ fun ProfileDialogs() {
         is ProfileQuestion.Unlock -> UnlockDialog(q)
         is ProfileQuestion.NewPassword -> NewPasswordDialog(q)
         is ProfileQuestion.Color -> ColorDialog(q.profile, ::close) { close(); ProfileManager.recolor(q.profile.id, it) }
-        is ProfileQuestion.Delete -> ConfirmDialog("Удалить профиль «${q.profile.name}»?", ::close) {
-            Text("Удалятся все его вкладки, входы на сайты, закладки, история и кнопки. Вернуть их нельзя. Скачанные файлы останутся.", style = Lk.sansStyle(15.sp))
-            DialogButtons("Удалить", onCancel = ::close) { close(); ProfileManager.delete(q.profile.id) }
+        is ProfileQuestion.Delete -> ConfirmDialog(L.t("profiles.delete_title", "name" to q.profile.name), ::close) {
+            Text(L.t("profiles.delete_text"), style = Lk.sansStyle(15.sp))
+            DialogButtons(L.t("common.delete"), onCancel = ::close) { close(); ProfileManager.delete(q.profile.id) }
         }
     }
 }
@@ -155,7 +156,7 @@ private fun close() { Ui.profile = null }
 
 @Composable
 private fun NameDialog(p: ProfileInfo?) {
-    val first = p?.name ?: "Профиль ${AppData.profiles.items.size + 1}"
+    val first = p?.name ?: L.t("profiles.new_name", "number" to (AppData.profiles.items.size + 1))
     var name by remember { mutableStateOf(TextFieldValue(first, TextRange(0, first.length))) }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
@@ -165,12 +166,12 @@ private fun NameDialog(p: ProfileInfo?) {
         close()
         if (p == null) ProfileManager.create(text) else ProfileManager.rename(p.id, text)
     }
-    ConfirmDialog(if (p == null) "Новый профиль" else "Переименовать профиль", ::close) {
+    ConfirmDialog(if (p == null) L.t("profiles.new") else L.t("profiles.rename_title"), ::close) {
         if (p == null) {
-            Text("У него будут свои вкладки, закладки, история, кнопки и входы на сайты.", Modifier.padding(bottom = 12.dp), style = Lk.sansStyle(14.sp, color = Lk.muted))
+            Text(L.t("profiles.new_hint"), Modifier.padding(bottom = 12.dp), style = Lk.sansStyle(14.sp, color = Lk.muted))
         }
-        LkTextField(name, { name = it }, Modifier.focusRequester(focus), "Название") { save() }
-        DialogButtons(if (p == null) "Создать" else "Сохранить", enabled = name.text.isNotBlank(), onCancel = ::close, onDone = ::save)
+        LkTextField(name, { name = it }, Modifier.focusRequester(focus), L.t("profiles.name_field")) { save() }
+        DialogButtons(if (p == null) L.t("profiles.create") else L.t("common.save"), enabled = name.text.isNotBlank(), onCancel = ::close, onDone = ::save)
     }
 }
 
@@ -199,9 +200,9 @@ private fun UnlockDialog(q: ProfileQuestion.Unlock) {
     }
     ConfirmDialog(q.title, onDismiss = { if (!checking) close() }) {
         q.hint?.let { Text(it, Modifier.padding(bottom = 12.dp), style = Lk.sansStyle(14.sp, color = Lk.muted)) }
-        LkTextField(password, { if (!checking) { password = it; wrong = false } }, Modifier.focusRequester(focus), "Пароль", KeyboardType.Password) { check() }
-        if (wrong) Mistake("Неверный пароль")
-        DialogButtons(if (checking) "Проверяем…" else q.button, enabled = !checking && password.text.isNotEmpty(), onCancel = { if (!checking) close() }, onDone = ::check)
+        LkTextField(password, { if (!checking) { password = it; wrong = false } }, Modifier.focusRequester(focus), L.t("common.password"), KeyboardType.Password) { check() }
+        if (wrong) Mistake(L.t("profiles.wrong_password"))
+        DialogButtons(if (checking) L.t("profiles.checking_password") else q.button, enabled = !checking && password.text.isNotEmpty(), onCancel = { if (!checking) close() }, onDone = ::check)
     }
 }
 
@@ -216,33 +217,33 @@ private fun NewPasswordDialog(q: ProfileQuestion.NewPassword) {
     fun cancel() { q.key?.fill(0); close() }
     fun save() {
         mistake = when {
-            one.text.length < 4 -> "Пароль — не короче 4 символов"
-            one.text != two.text -> "Пароли не совпадают"
+            one.text.length < 4 -> L.t("profiles.password_too_short")
+            one.text != two.text -> L.t("profiles.passwords_differ")
             else -> null
         }
         if (mistake != null) return
         close()
         if (q.key == null) ProfileManager.setPassword(q.profile.id, one.text) else ProfileManager.changePassword(q.profile.id, q.key, one.text)
     }
-    ConfirmDialog(if (q.key == null) "Пароль для «${q.profile.name}»" else "Новый пароль", ::cancel) {
+    ConfirmDialog(if (q.key == null) L.t("profiles.password_for", "name" to q.profile.name) else L.t("profiles.new_password"), ::cancel) {
         // The keyboard takes half of the screen.
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
             if (q.key == null) {
                 Text(
-                    "Закладки, история, вкладки, снимки страниц и список загрузок будут храниться зашифрованными. Забудете пароль — открыть их не сможет никто.",
+                    L.t("profiles.password_encrypts"),
                     style = Lk.sansStyle(14.sp),
                 )
                 Text(
-                    "Входы на сайты, кеш страниц и то, что сайты сами хранят на телефоне, не шифруются: они остаются в хранилище приложения. Скачанные файлы видны в общей папке «Загрузки», а имя, цвет и аватарка профиля — в списке.",
+                    L.t("profiles.password_leaves_open"),
                     Modifier.padding(top = 8.dp, bottom = 12.dp), style = Lk.sansStyle(14.sp, color = Lk.muted),
                 )
             }
-            LkTextField(one, { one = it; mistake = null }, Modifier.focusRequester(focus), "Пароль", KeyboardType.Password, ImeAction.Next) { next.requestFocus() }
+            LkTextField(one, { one = it; mistake = null }, Modifier.focusRequester(focus), L.t("common.password"), KeyboardType.Password, ImeAction.Next) { next.requestFocus() }
             Spacer(Modifier.height(10.dp))
-            LkTextField(two, { two = it; mistake = null }, Modifier.focusRequester(next), "Ещё раз", KeyboardType.Password) { save() }
+            LkTextField(two, { two = it; mistake = null }, Modifier.focusRequester(next), L.t("profiles.password_again"), KeyboardType.Password) { save() }
             mistake?.let { Mistake(it) }
         }
-        DialogButtons("Сохранить", enabled = one.text.isNotEmpty() && two.text.isNotEmpty(), onCancel = ::cancel, onDone = ::save)
+        DialogButtons(L.t("common.save"), enabled = one.text.isNotEmpty() && two.text.isNotEmpty(), onCancel = ::cancel, onDone = ::save)
     }
 }
 

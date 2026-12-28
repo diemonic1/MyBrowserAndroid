@@ -1,13 +1,12 @@
 package com.lokal.browser.data
 
+import com.lokal.browser.l10n.L
 import org.json.JSONArray
 import org.json.JSONObject
 import java.security.SecureRandom
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 /** A visited page: the sync record `h/<id>` (SYNC.md, 5.2). */
 data class HistoryEntry(
@@ -84,16 +83,12 @@ object History {
         }
     }
 
-    private val ru = Locale.forLanguageTag("ru")
-    private val thisYear = DateTimeFormatter.ofPattern("d MMMM, EEEE", ru)
-    private val otherYear = DateTimeFormatter.ofPattern("d MMMM yyyy", ru)
-
     /** As on the PC (`BrowsingHistory.DayText`). */
     fun dayText(day: LocalDate, today: LocalDate): String = when {
-        day == today -> "Сегодня"
-        day == today.minusDays(1) -> "Вчера"
-        day.year == today.year -> day.format(thisYear)
-        else -> day.format(otherYear)
+        day == today -> L.t("dates.today")
+        day == today.minusDays(1) -> L.t("dates.yesterday")
+        day.year == today.year -> L.date("dates.day_this_year").format(day)
+        else -> L.date("dates.day_other_year").format(day)
     }
 
     fun search(items: List<HistoryEntry>, query: String): List<HistoryEntry> = items.matching(query) { "${it.title} ${it.url}" }

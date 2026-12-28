@@ -36,13 +36,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.lokal.browser.data.AppData
 import com.lokal.browser.data.Bookmark
+import com.lokal.browser.l10n.L
 import com.lokal.browser.web.shortAddress
 import com.lokal.browser.web.siteAddress
 
 @Composable
 fun DialogButtons(done: String, enabled: Boolean = true, onCancel: () -> Unit, onDone: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(top = 18.dp), Arrangement.spacedBy(10.dp, Alignment.End)) {
-        PillButton("Отмена", onClick = onCancel)
+        PillButton(L.t("common.cancel"), onClick = onCancel)
         PillButton(done, filled = true, enabled = enabled, onClick = onDone)
     }
 }
@@ -71,20 +72,20 @@ fun BookmarkDialog(b: Bookmark) {
         val name = title.text.trim().ifEmpty { shortAddress(address!!) }
         AppData.changeBookmarks { it.put((it.items[b.id] ?: b).copy(title = name, url = address, parent = parent)) }
         Ui.bookmark = null
-        if (new && !b.isFolder) toast("Добавлено в закладки")
+        if (new && !b.isFolder) toast(L.t("bookmarks.added"))
     }
-    ConfirmDialog(if (b.isFolder) if (new) "Новая папка" else "Изменить папку" else if (new) "Новая закладка" else "Изменить закладку", onDismiss = { Ui.bookmark = null }) {
-        FieldName("Название")
+    ConfirmDialog(if (b.isFolder) if (new) L.t("bookmarks.new_folder") else L.t("bookmarks.edit_folder") else if (new) L.t("bookmarks.new_bookmark") else L.t("bookmarks.edit_bookmark"), onDismiss = { Ui.bookmark = null }) {
+        FieldName(L.t("bookmarks.name_field"))
         LkTextField(
-            title, { title = it }, Modifier.focusRequester(focus), url.text.let(::siteAddress)?.let(::shortAddress) ?: "Название",
+            title, { title = it }, Modifier.focusRequester(focus), url.text.let(::siteAddress)?.let(::shortAddress) ?: L.t("bookmarks.name_field"),
             action = if (b.isFolder) ImeAction.Done else ImeAction.Next,
         ) { if (b.isFolder) save() else urlFocus.requestFocus() }
         if (!b.isFolder) {
-            FieldName("Адрес")
+            FieldName(L.t("bookmarks.address_field"))
             LkTextField(url, { url = it; wrong = false }, Modifier.focusRequester(urlFocus), "ya.ru", KeyboardType.Uri) { save() }
-            if (wrong) Text("Это не похоже на адрес сайта", Modifier.padding(top = 6.dp).appear(1f), style = Lk.sansStyle(13.sp, color = Lk.red))
+            if (wrong) Text(L.t("common.not_an_address"), Modifier.padding(top = 6.dp).appear(1f), style = Lk.sansStyle(13.sp, color = Lk.red))
         }
-        FieldName("Папка")
+        FieldName(L.t("bookmarks.folder_field"))
         Row(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Lk.bg).border(1.dp, Lk.border2, RoundedCornerShape(10.dp))
                 .clickable { choosing = true }.padding(horizontal = 12.dp, vertical = 10.dp),
@@ -94,7 +95,7 @@ fun BookmarkDialog(b: Bookmark) {
             Text(folderName(parent), Modifier.weight(1f).padding(horizontal = 10.dp), style = Lk.sansStyle(15.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
             Icon(Lucide.ChevronRight, null, Modifier.size(18.dp), tint = Lk.muted)
         }
-        DialogButtons(if (new) "Добавить" else "Сохранить", enabled = if (b.isFolder) title.text.isNotBlank() else url.text.isNotBlank(), onCancel = { Ui.bookmark = null }, onDone = ::save)
+        DialogButtons(if (new) L.t("common.add") else L.t("common.save"), enabled = if (b.isFolder) title.text.isNotBlank() else url.text.isNotBlank(), onCancel = { Ui.bookmark = null }, onDone = ::save)
     }
     if (choosing) FolderDialog(b, parent, onDismiss = { choosing = false }) { parent = it; choosing = false }
 }
@@ -105,17 +106,18 @@ fun MoveDialog(b: Bookmark) = FolderDialog(b, AppData.bookmarks.folderOf(b.id), 
     Ui.moving = null
     if (folder != AppData.bookmarks.folderOf(b.id)) {
         AppData.changeBookmarks { all -> all.items[b.id]?.let { all.put(it.copy(parent = folder)) } ?: all }
-        toast("Перемещено в «${folderName(folder)}»")
+        toast(L.t("bookmarks.moved_to", "folder" to folderName(folder)))
     }
 }
 
 @Composable
 fun DeleteFolderDialog(b: Bookmark) {
     val inside = AppData.bookmarks.walk(b.id).toList()
-    ConfirmDialog("Удалить папку «${nameOf(b)}»?", onDismiss = { Ui.deleting = null }) {
+    ConfirmDialog(L.t("bookmarks.delete_folder_title", "name" to nameOf(b)), onDismiss = { Ui.deleting = null }) {
         val folders = inside.count { it.isFolder }
-        Text("Вместе с ней удалится всё, что внутри: закладок — ${inside.size - folders}" + if (folders > 0) ", папок — $folders." else ".", style = Lk.sansStyle(15.sp))
-        DialogButtons("Удалить", onCancel = { Ui.deleting = null }) { Ui.deleting = null; AppData.changeBookmarks { it.remove(b.id) } }
+        val bookmarks = inside.size - folders
+        Text(if (folders > 0) L.t("bookmarks.delete_folder_text_folders", "bookmarks" to bookmarks, "folders" to folders) else L.t("bookmarks.delete_folder_text", "bookmarks" to bookmarks), style = Lk.sansStyle(15.sp))
+        DialogButtons(L.t("common.delete"), onCancel = { Ui.deleting = null }) { Ui.deleting = null; AppData.changeBookmarks { it.remove(b.id) } }
     }
 }
 
@@ -123,9 +125,9 @@ fun DeleteFolderDialog(b: Bookmark) {
 @Composable
 private fun FolderDialog(b: Bookmark, current: String, onDismiss: () -> Unit, onChoose: (String) -> Unit) {
     val all = AppData.bookmarks
-    val folders = remember(all, b.id) { listOf(Bookmark("", BAR) to 0) + all.folders(except = b.id).map { (f, depth) -> f to depth + 1 } }
+    val folders = remember(all, b.id, L.language) { listOf(Bookmark("", BAR) to 0) + all.folders(except = b.id).map { (f, depth) -> f to depth + 1 } }
     val list = rememberLazyListState((folders.indexOfFirst { it.first.id == current } - 3).coerceAtLeast(0))
-    ConfirmDialog("Выберите папку", onDismiss) {
+    ConfirmDialog(L.t("bookmarks.choose_folder"), onDismiss) {
         LazyColumn(Modifier.fillMaxWidth().heightIn(max = 420.dp), list) {
             items(folders, key = { it.first.id }) { (folder, depth) ->
                 val chosen = folder.id == current
@@ -141,7 +143,7 @@ private fun FolderDialog(b: Bookmark, current: String, onDismiss: () -> Unit, on
                 }
             }
         }
-        Row(Modifier.fillMaxWidth().padding(top = 14.dp), Arrangement.End) { PillButton("Отмена", onClick = onDismiss) }
+        Row(Modifier.fillMaxWidth().padding(top = 14.dp), Arrangement.End) { PillButton(L.t("common.cancel"), onClick = onDismiss) }
     }
 }
 

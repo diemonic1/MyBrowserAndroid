@@ -4,6 +4,7 @@ import com.lokal.browser.data.FolderFiles
 import com.lokal.browser.data.ProfileCrypto
 import com.lokal.browser.data.ProfileFiles
 import com.lokal.browser.data.ProfileInfo
+import com.lokal.browser.l10n.L
 import com.lokal.browser.profiles.ProfileVault
 import com.lokal.browser.web.isWebUrl
 import org.json.JSONObject
@@ -190,7 +191,7 @@ class SyncEngine(
             val data = r.data ?: continue
             val manifest = parsed(String(SyncCrypto.open(key, name, data)), SyncManifest::fromJson) ?: throw broken(name)
             if (manifest.format > SyncManifest.FORMAT)
-                throw SyncException("На устройстве «${manifest.name}» более новая версия синхронизации. Обновите MyBrowser на телефоне.")
+                throw SyncException(L.t("sync.error.newer_version", "device" to manifest.name))
             remote.manifest = manifest
             remote.isKnown = true
             remote.etag = r.etag
@@ -206,7 +207,7 @@ class SyncEngine(
         if (files || blobs) published.unfinished = true
     }
 
-    private fun broken(name: String) = SyncException("Файл в облаке испорчен: $name")
+    private fun broken(name: String) = SyncException(L.t("sync.error.cloud_file_broken", "name" to name))
 
     private fun <T> parsed(text: String, read: (String) -> T): T? = try { read(text) } catch (_: JsonError) { null }
 
@@ -333,18 +334,18 @@ class SyncEngine(
     private fun syncProfile(p: ProfileInfo, output: MutableMap<String, Outgoing>) {
         // Its password went with it: sent now, its files would be open to whoever knows the password of the sync.
         if ("profile/${p.id}" in deletedElsewhere("profile/")) {
-            skippedNow[p.id] = "Профиль «${p.name}» удалён на другом устройстве. Он не синхронизируется, пока вы не решите, удалить его и здесь или оставить."
+            skippedNow[p.id] = L.t("sync.skipped.deleted_elsewhere", "name" to p.name)
             return
         }
         // Files in the cloud are closed with the key from the shared data; the profile here might not have caught up.
         val crypto = commonValue("pcrypto/${p.id}")?.let { ProfileCrypto.fromJson(JSONObject(it)) }
         if (crypto != null && p.crypto?.publicKey != crypto.publicKey) {
-            skippedNow[p.id] = "Профилю «${p.name}» задали пароль на другом устройстве. Задайте этот же пароль здесь — и он снова будет синхронизироваться."
+            skippedNow[p.id] = L.t("sync.skipped.password_elsewhere", "name" to p.name)
             return
         }
         // A password here, but no keys in the shared data: the files would be closed only with the password of the sync.
         if (crypto == null && p.hasPassword) {
-            skippedNow[p.id] = "У профиля «${p.name}» пароль есть только на этом телефоне, поэтому он не синхронизируется. Верните пароль на остальные устройства или снимите его и здесь."
+            skippedNow[p.id] = L.t("sync.skipped.password_only_here", "name" to p.name)
             return
         }
         skippedNow.remove(p.id)
@@ -738,7 +739,7 @@ class SyncEngine(
         store.put(name, SyncCrypto.seal(key, name, probe))
         try {
             if (store.get(name).data?.let { SyncCrypto.open(key, name, it) }?.contentEquals(probe) != true)
-                throw SyncException("Пробный файл прочитался не таким, каким был записан.")
+                throw SyncException(L.t("sync.error.probe_differs"))
         } finally {
             store.delete(name)
         }

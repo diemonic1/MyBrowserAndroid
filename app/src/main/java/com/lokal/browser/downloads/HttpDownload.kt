@@ -1,5 +1,6 @@
 package com.lokal.browser.downloads
 
+import com.lokal.browser.l10n.L
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.SocketTimeoutException
@@ -136,17 +137,20 @@ class HttpDownload(
         private const val TRIES = 5
         private const val MAX_REDIRECTS = 15
 
+        internal val FORBIDDEN = setOf(401, 403, 407)
+        internal fun isNoRoom(e: SinkError) = generateSequence<Throwable>(e) { it.cause }.any { "ENOSPC" in it.message.orEmpty() }
+
         /** Why it failed, for the user. */
         fun errorText(e: Exception): String = when {
-            e is HttpError && e.code in setOf(401, 403, 407) -> "Сайт не разрешил скачать файл (${e.code})"
-            e is HttpError && e.code in setOf(404, 410) -> "Файла на сайте нет (${e.code})"
-            e is HttpError -> "Сайт ответил ошибкой ${e.code}"
-            e is SinkError && generateSequence<Throwable>(e) { it.cause }.any { "ENOSPC" in it.message.orEmpty() } -> "На телефоне не хватает места"
-            e is SinkError -> "Не получилось записать файл"
-            e is SSLException -> "Не получилось защитить соединение с сайтом"
-            e is UnknownHostException -> "Нет связи с сайтом"
-            e is SocketTimeoutException -> "Сайт не ответил вовремя"
-            else -> "Связь прервалась"
+            e is HttpError && e.code in FORBIDDEN -> L.t("downloads.error.forbidden", "code" to e.code)
+            e is HttpError && e.code in setOf(404, 410) -> L.t("downloads.error.not_found", "code" to e.code)
+            e is HttpError -> L.t("downloads.error.site_error", "code" to e.code)
+            e is SinkError && isNoRoom(e) -> L.t("downloads.error.no_room")
+            e is SinkError -> L.t("downloads.error.not_written")
+            e is SSLException -> L.t("downloads.error.not_secure")
+            e is UnknownHostException -> L.t("downloads.error.no_connection")
+            e is SocketTimeoutException -> L.t("downloads.error.timeout")
+            else -> L.t("downloads.error.broken_off")
         }
     }
 }

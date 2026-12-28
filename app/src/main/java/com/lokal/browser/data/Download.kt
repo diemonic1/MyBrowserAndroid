@@ -1,5 +1,6 @@
 package com.lokal.browser.data
 
+import com.lokal.browser.l10n.L
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -32,7 +33,7 @@ data class Download(
     companion object {
         const val FILE = "downloads.json"
         const val MAX = 500
-        const val INTERRUPTED = "Загрузка прервалась: браузер был закрыт"
+        val INTERRUPTED: String get() = L.t("downloads.interrupted.browser_closed")
 
         fun listToJson(items: List<Download>): JSONObject = JSONObject().put("Items", JSONArray(items.take(MAX).map { it.toJson() }))
 

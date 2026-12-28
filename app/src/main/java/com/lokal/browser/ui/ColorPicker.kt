@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.sp
 import com.lokal.browser.data.Hsv
 import com.lokal.browser.data.ProfileColor
 import com.lokal.browser.data.ProfileInfo
+import com.lokal.browser.l10n.L
 
 /** The colour of something in a row of a list; a tap changes it. */
 @Composable
@@ -72,7 +73,7 @@ internal fun ColorDialog(p: ProfileInfo, onDismiss: () -> Unit, onSave: (String)
     val first = ProfileColor.of(p)
     var hsv by remember(p.id) { mutableStateOf(Hsv.of(first)) }
     val color = hsv.toColor()
-    ConfirmDialog("Цвет профиля", onDismiss) {
+    ConfirmDialog(L.t("color_picker.title"), onDismiss) {
         // A phone on its side is low.
         val low = LocalConfiguration.current.screenHeightDp < 480
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
@@ -84,7 +85,7 @@ internal fun ColorDialog(p: ProfileInfo, onDismiss: () -> Unit, onSave: (String)
             Shades(hsv, color, Modifier.fillMaxWidth().height(if (low) 110.dp else 190.dp)) { s, v -> hsv = hsv.copy(saturation = s, value = v) }
             Hues(hsv.hue, Modifier.fillMaxWidth().padding(top = 10.dp).height(36.dp)) { hsv = hsv.copy(hue = it) }
         }
-        DialogButtons("Сохранить", onCancel = onDismiss) { if (color == first) onDismiss() else onSave(color) }
+        DialogButtons(L.t("common.save"), onCancel = onDismiss) { if (color == first) onDismiss() else onSave(color) }
     }
 }
 
@@ -94,7 +95,7 @@ private fun Shades(hsv: Hsv, color: String, modifier: Modifier, onChange: (satur
     val finger = rememberFinger { x, y -> onChange(x, 1 - y) }
     val thumb by animateFloatAsState(if (finger.isDown) 1.3f else 1f, Motion.show(), label = "thumb")
     val pure = colorOf(Hsv(hsv.hue, 1f, 1f).toColor())
-    Box(modifier.then(finger.modifier).semantics { contentDescription = "Насыщенность и яркость"; stateDescription = color }) {
+    Box(modifier.then(finger.modifier).semantics { contentDescription = L.t("color_picker.saturation_and_brightness"); stateDescription = color }) {
         Spacer(Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)).drawBehind {
             drawRect(Brush.horizontalGradient(listOf(Color.White, pure)))
             drawRect(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0f), Color.Black)))
@@ -112,7 +113,7 @@ private fun Hues(hue: Float, modifier: Modifier, onChange: (Float) -> Unit) {
     val now by rememberUpdatedState(onChange)
     Box(
         modifier.then(finger.modifier).semantics {
-            contentDescription = "Оттенок"
+            contentDescription = L.t("color_picker.hue")
             progressBarRangeInfo = ProgressBarRangeInfo(hue, 0f..360f)
             setProgress { now(it.coerceIn(0f, 360f)); true }
         },

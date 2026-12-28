@@ -1,16 +1,19 @@
 package com.lokal.browser.sync
 
 import com.lokal.browser.data.ProfileInfo
+import com.lokal.browser.l10n.Russian
 import com.lokal.browser.profiles.ProfileVaultTest
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 
 /** A profile deleted on another device keeps all that belongs to it here until the user answers (SYNC.md, 7.5): picture, colour, password. */
 class ProfileDeletedSyncTest {
+    @get:Rule val russian = Russian()
     private val cloud = TestCloud()
     private val clock = TestDevice.Clock()
     private val keys = ProfileVaultTest.KEYS

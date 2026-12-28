@@ -52,6 +52,7 @@ import androidx.compose.ui.zIndex
 import com.lokal.browser.data.AppData
 import com.lokal.browser.data.HomeButton
 import com.lokal.browser.data.moved
+import com.lokal.browser.l10n.L
 import com.lokal.browser.web.BookmarkIcons
 import com.lokal.browser.web.shortAddress
 import com.lokal.browser.web.siteAddress
@@ -96,17 +97,17 @@ fun EditButtonsScreen() {
 
     Column(Modifier.fillMaxSize().background(Lk.bg).blockTouches().systemBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconBtn(Lucide.ArrowLeft, Ui::back, Modifier.label("Назад"))
-            Text("Кнопки главного экрана", Modifier.weight(1f), style = Lk.sansStyle(18.sp, FontWeight.SemiBold, Lk.white))
-            IconBtn(Lucide.Plus, { Ui.button = HomeButton("", "", "") }, Modifier.label("Добавить"))
+            IconBtn(Lucide.ArrowLeft, Ui::back, Modifier.label(L.t("common.back")))
+            Text(L.t("home_buttons.title"), Modifier.weight(1f), style = Lk.sansStyle(18.sp, FontWeight.SemiBold, Lk.white))
+            IconBtn(Lucide.Plus, { Ui.button = HomeButton("", "", "") }, Modifier.label(L.t("common.add")))
         }
         if (buttons.isEmpty()) {
             Column(Modifier.fillMaxSize().appear().padding(32.dp), Arrangement.Center, Alignment.CenterHorizontally) {
-                Text("Кнопок пока нет", style = Lk.sansStyle(20.sp, FontWeight.Medium, Lk.white))
+                Text(L.t("home_buttons.empty"), style = Lk.sansStyle(20.sp, FontWeight.Medium, Lk.white))
                 Spacer(Modifier.height(10.dp))
-                Text("Добавьте сайты, которые открываете чаще всего", style = Lk.sansStyle(15.sp, color = Lk.muted), textAlign = TextAlign.Center)
+                Text(L.t("home_buttons.empty_hint"), style = Lk.sansStyle(15.sp, color = Lk.muted), textAlign = TextAlign.Center)
                 Spacer(Modifier.height(24.dp))
-                PillButton("Добавить", filled = true) { Ui.button = HomeButton("", "", "") }
+                PillButton(L.t("common.add"), filled = true) { Ui.button = HomeButton("", "", "") }
             }
             return@Column
         }
@@ -152,13 +153,13 @@ private fun ButtonRow(b: HomeButton, modifier: Modifier, grip: Modifier) {
         modifier.fillMaxWidth().height(RowHeight.forText()).appear(1f).clickable { Ui.button = b }.padding(start = 4.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(grip.size(44.dp).label("Переставить"), contentAlignment = Alignment.Center) { Icon(Lucide.GripVertical, null, Modifier.size(20.dp), tint = Lk.muted) }
+        Box(grip.size(44.dp).label(L.t("home_buttons.drag")), contentAlignment = Alignment.Center) { Icon(Lucide.GripVertical, null, Modifier.size(20.dp), tint = Lk.muted) }
         Box(Modifier.size(40.dp).clip(RoundedCornerShape(11.dp)).background(Lk.border), contentAlignment = Alignment.Center) { SiteIcon(b.url, b.name, 30.dp) }
         Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
             Text(b.name.ifEmpty { shortAddress(b.url) }, style = Lk.sansStyle(15.sp, FontWeight.Medium), maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(b.url.substringAfter("://"), style = Lk.sansStyle(13.sp, color = Lk.muted), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        IconBtn(Lucide.Trash2, { AppData.changeHome { all -> all.filter { it.id != b.id } } }, Modifier.label("Удалить"), size = 20.dp)
+        IconBtn(Lucide.Trash2, { AppData.changeHome { all -> all.filter { it.id != b.id } } }, Modifier.label(L.t("common.delete")), size = 20.dp)
     }
 }
 
@@ -180,16 +181,16 @@ fun ButtonDialog(b: HomeButton) {
         AppData.changeHome { all -> if (new) all + done else all.map { if (it.id == b.id) done else it } }
         Ui.button = null
     }
-    ConfirmDialog(if (new) "Новая кнопка" else "Изменить кнопку", onDismiss = { Ui.button = null }) {
-        FieldName("Адрес сайта")
+    ConfirmDialog(if (new) L.t("home_buttons.new_button") else L.t("home_buttons.edit_button"), onDismiss = { Ui.button = null }) {
+        FieldName(L.t("home_buttons.address_field"))
         LkTextField(url, { url = it; wrong = false }, Modifier.focusRequester(focus), "ya.ru", KeyboardType.Uri, ImeAction.Next) { nameFocus.requestFocus() }
-        if (wrong) Text("Это не похоже на адрес сайта", Modifier.padding(top = 6.dp).appear(1f), style = Lk.sansStyle(13.sp, color = Lk.red))
-        FieldName("Подпись")
-        val hint = siteAddress(url.text)?.let(::shortAddress) ?: "Название"
+        if (wrong) Text(L.t("common.not_an_address"), Modifier.padding(top = 6.dp).appear(1f), style = Lk.sansStyle(13.sp, color = Lk.red))
+        FieldName(L.t("home_buttons.caption_field"))
+        val hint = siteAddress(url.text)?.let(::shortAddress) ?: L.t("home_buttons.name_hint")
         LkTextField(name, { name = it }, Modifier.focusRequester(nameFocus), hint) { save() }
         Row(Modifier.fillMaxWidth().padding(top = 18.dp), Arrangement.spacedBy(10.dp, Alignment.End)) {
-            PillButton("Отмена") { Ui.button = null }
-            PillButton(if (new) "Добавить" else "Сохранить", filled = true, enabled = url.text.isNotBlank()) { save() }
+            PillButton(L.t("common.cancel")) { Ui.button = null }
+            PillButton(if (new) L.t("common.add") else L.t("common.save"), filled = true, enabled = url.text.isNotBlank()) { save() }
         }
     }
 }

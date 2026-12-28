@@ -42,6 +42,7 @@ import com.lokal.browser.downloads.Downloads
 import com.lokal.browser.downloads.Downloads.OpenResult
 import com.lokal.browser.downloads.progressText
 import com.lokal.browser.downloads.sizeText
+import com.lokal.browser.l10n.L
 import com.lokal.browser.web.shortAddress
 
 /** Downloaded files and those on their way (docs/PLAN.md, 1.7). */
@@ -50,17 +51,17 @@ fun DownloadsScreen() {
     val all = AppData.downloads
     Column(Modifier.fillMaxSize().background(Lk.bg).blockTouches().statusBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconBtn(Lucide.ArrowLeft, Ui::back, Modifier.label("Назад"))
-            Text("Загрузки", Modifier.weight(1f), style = Lk.sansStyle(18.sp, FontWeight.SemiBold, Lk.white))
+            IconBtn(Lucide.ArrowLeft, Ui::back, Modifier.label(L.t("common.back")))
+            Text(L.t("downloads.title"), Modifier.weight(1f), style = Lk.sansStyle(18.sp, FontWeight.SemiBold, Lk.white))
             AnimatedVisibility(all.any { !it.active }, enter = fadeIn(Motion.show()), exit = fadeOut(Motion.hide())) {
-                IconBtn(Lucide.Trash2, Downloads::forgetAll, Modifier.label("Очистить список"), size = 20.dp)
+                IconBtn(Lucide.Trash2, Downloads::forgetAll, Modifier.label(L.t("downloads.clear_list")), size = 20.dp)
             }
         }
         Crossfade(all.isEmpty(), animationSpec = Motion.show(), label = "empty") { empty ->
             if (empty) Column(Modifier.fillMaxSize().padding(32.dp), Arrangement.Center, Alignment.CenterHorizontally) {
-                Text("Загрузок пока нет", style = Lk.sansStyle(20.sp, FontWeight.Medium, Lk.white))
+                Text(L.t("downloads.empty"), style = Lk.sansStyle(20.sp, FontWeight.Medium, Lk.white))
                 Spacer(Modifier.height(10.dp))
-                Text("Файлы с сайтов попадают в папку «Загрузки» телефона", style = Lk.sansStyle(15.sp, color = Lk.muted), textAlign = TextAlign.Center)
+                Text(L.t("downloads.empty_hint"), style = Lk.sansStyle(15.sp, color = Lk.muted), textAlign = TextAlign.Center)
             } else LazyColumn(Modifier.fillMaxSize().navigationBarsPadding()) {
                 items(all, key = { it.id }) { Box(Modifier.animateItem(Motion.show(), Motion.move(), Motion.hide())) { DownloadRow(it) } }
             }
@@ -83,11 +84,11 @@ private fun DownloadRow(d: Download) {
         Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
             Text(d.name, style = Lk.sansStyle(15.sp, FontWeight.Medium), maxLines = 2, overflow = TextOverflow.Ellipsis)
             val state = when (d.state) {
-                State.Waiting -> "Ждёт очереди"
-                State.Running -> progress?.let(::progressText) ?: "Подключение…"
+                State.Waiting -> L.t("downloads.waiting")
+                State.Running -> progress?.let(::progressText) ?: L.t("downloads.connecting")
                 State.Done -> listOfNotNull(d.size?.let(::sizeText), shortAddress(d.page).takeIf { it.isNotEmpty() }).joinToString(" · ")
                 State.Failed -> d.error.orEmpty()
-                State.Cancelled -> "Отменено"
+                State.Cancelled -> L.t("downloads.cancelled")
             }
             Text(state, style = Lk.sansStyle(13.sp, color = if (d.state == State.Failed) Lk.red else Lk.muted), maxLines = 2, overflow = TextOverflow.Ellipsis)
             AnimatedVisibility(d.active) {
@@ -97,17 +98,17 @@ private fun DownloadRow(d: Download) {
                 }
             }
         }
-        if (d.canRetry) IconBtn(Lucide.RotateCcw, { Downloads.retry(d.id) }, Modifier.label("Повторить"), size = 20.dp)
-        if (d.active) IconBtn(Lucide.X, { Downloads.cancel(d.id) }, Modifier.label("Отменить"), size = 20.dp)
-        else IconBtn(Lucide.X, { Downloads.forget(d.id) }, Modifier.label("Убрать из списка"), tint = Lk.muted, size = 20.dp)
+        if (d.canRetry) IconBtn(Lucide.RotateCcw, { Downloads.retry(d.id) }, Modifier.label(L.t("common.retry")), size = 20.dp)
+        if (d.active) IconBtn(Lucide.X, { Downloads.cancel(d.id) }, Modifier.label(L.t("downloads.cancel")), size = 20.dp)
+        else IconBtn(Lucide.X, { Downloads.forget(d.id) }, Modifier.label(L.t("downloads.remove_from_list")), tint = Lk.muted, size = 20.dp)
     }
 }
 
 private fun openDownload(d: Download) {
     when (Downloads.open(d)) {
         OpenResult.Opened -> Unit
-        OpenResult.Gone -> toast("Файл удалён или перемещён")
-        OpenResult.NoApp -> toast("На телефоне нет программы для таких файлов")
-        OpenResult.Program -> toast("Программы ставятся из приложения «Мои файлы», папка «Загрузки»")
+        OpenResult.Gone -> toast(L.t("downloads.file_gone"))
+        OpenResult.NoApp -> toast(L.t("downloads.no_app"))
+        OpenResult.Program -> toast(L.t("downloads.install_from_files"))
     }
 }

@@ -36,6 +36,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.lokal.browser.data.AppData
+import com.lokal.browser.l10n.L
 import com.lokal.browser.sync.DeviceTabs
 import com.lokal.browser.sync.SharedTab
 import com.lokal.browser.sync.SyncHub
@@ -48,7 +49,7 @@ import com.lokal.browser.web.shortAddress
 /** Devices to choose from besides this one; none, while the sync is off. */
 internal fun otherDevices(): Map<String, DeviceTabs> = if (SyncHub.isEnabled) AppData.otherTabs.shown() else emptyMap()
 
-internal fun ownDeviceName(): String = SyncHub.settings?.deviceName?.ifBlank { null } ?: "Этот телефон"
+internal fun ownDeviceName(): String = SyncHub.settings?.deviceName?.ifBlank { null } ?: L.t("common.this_phone")
 
 /** Whose tabs are shown. */
 @Composable
@@ -67,7 +68,7 @@ internal fun DeviceCapsule(name: String, onClick: () -> Unit) {
 
 /** [chosen] and the argument of [onChoose] — null is this phone. */
 internal fun openDeviceMenu(devices: Map<String, DeviceTabs>, chosen: String?, onChoose: (String?) -> Unit) {
-    Ui.menu = MenuSpec("Вкладки устройства", null, buildList {
+    Ui.menu = MenuSpec(L.t("tabs.device_menu"), null, buildList {
         add(MenuAction(if (chosen == null) Lucide.Check else Lucide.Smartphone, ownDeviceName()) { onChoose(null) })
         for ((id, d) in devices) add(MenuAction(if (chosen == id) Lucide.Check else Lucide.Monitor, "${d.name} — ${d.tabs.size}") { onChoose(id) })
     })
@@ -96,7 +97,7 @@ internal fun OtherCard(tab: SharedTab, onOpen: () -> Unit, onClose: () -> Unit) 
 
 @Composable
 internal fun CardCross(onClose: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
-    Box(modifier.size(48.dp).clickable(remember { MutableInteractionSource() }, null, enabled, onClick = onClose).label("Закрыть вкладку"), contentAlignment = Alignment.Center) {
+    Box(modifier.size(48.dp).clickable(remember { MutableInteractionSource() }, null, enabled, onClick = onClose).label(L.t("tabs.close_tab")), contentAlignment = Alignment.Center) {
         Box(Modifier.size(28.dp).background(Color(0xD9A6A6A6), CircleShape), contentAlignment = Alignment.Center) { Icon(Lucide.X, null, Modifier.size(18.dp), tint = Lk.white) }
     }
 }

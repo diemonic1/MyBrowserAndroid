@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import com.lokal.browser.BrowserApp
 import com.lokal.browser.downloads.SavedFile
+import com.lokal.browser.l10n.L
 import com.lokal.browser.web.BrowserWebView
 import com.lokal.browser.web.Page
 import com.lokal.browser.web.PageShooter
@@ -74,9 +75,9 @@ internal fun takePageShot(page: Page, activity: Activity) {
         } catch (e: CancellationException) {
             throw e
         } catch (_: OutOfMemoryError) {
-            toast("Скриншот не получился: телефону не хватило памяти")
+            toast(L.t("page_shot.no_memory"))
         } catch (_: Exception) {
-            toast("Скриншот не получился. Попробуйте ещё раз")
+            toast(L.t("page_shot.failed"))
         } finally {
             page.cover = null
             page.shooting = false
@@ -121,17 +122,17 @@ internal fun PageShotView(shot: PageShot, onClose: () -> Unit) {
     Column(Modifier.fillMaxSize().background(Lk.bg).blockTouches().safeDrawingPadding()) {
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
-                Text("Скриншот страницы", style = Lk.sansStyle(17.sp, FontWeight.SemiBold, Lk.white))
-                Text("${shot.width} × ${shot.height}" + if (shot.cut) " · страница очень длинная, снято её начало" else "", style = Lk.sansStyle(13.sp, color = Lk.muted))
+                Text(L.t("page_shot.title"), style = Lk.sansStyle(17.sp, FontWeight.SemiBold, Lk.white))
+                Text("${shot.width} × ${shot.height}" + if (shot.cut) " · " + L.t("page_shot.cut") else "", style = Lk.sansStyle(13.sp, color = Lk.muted))
             }
-            IconBtn(Lucide.X, onClose, Modifier.label("Закрыть"))
+            IconBtn(Lucide.X, onClose, Modifier.label(L.t("common.close")))
         }
         LazyColumn(Modifier.weight(1f).fillMaxWidth().background(Color.Black)) {
             items(shot.bands) { band -> Image(remember(band) { band.asImageBitmap() }, null, Modifier.fillMaxWidth().aspectRatio(band.width.toFloat() / band.height), contentScale = ContentScale.FillBounds) }
         }
         Row(Modifier.fillMaxWidth().padding(12.dp), Arrangement.spacedBy(8.dp, Alignment.End)) {
-            PillButton("Копировать", enabled = !busy) { run("Не удалось скопировать") { copy(shot); "Скопировано" } }
-            PillButton("Сохранить", filled = true, enabled = !busy) { run("Не удалось сохранить") { "Сохранено в «Загрузки»: " + save(shot) } }
+            PillButton(L.t("page_shot.copy"), enabled = !busy) { run(L.t("page_shot.copy_failed")) { copy(shot); L.t("common.copied") } }
+            PillButton(L.t("common.save"), filled = true, enabled = !busy) { run(L.t("page_shot.save_failed")) { L.t("page_shot.saved", "file" to save(shot)) } }
         }
     }
 }
@@ -159,5 +160,5 @@ private suspend fun copy(shot: PageShot) {
         file.outputStream().buffered(1 shl 16).use(shot::writePng)
         FileProvider.getUriForFile(app, app.packageName + ".files", file)
     }
-    app.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newUri(app.contentResolver, "Скриншот", uri))
+    app.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newUri(app.contentResolver, L.t("page_shot.clipboard_label"), uri))
 }

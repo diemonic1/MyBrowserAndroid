@@ -2,6 +2,7 @@ package com.lokal.browser.web
 
 import com.lokal.browser.data.City
 import com.lokal.browser.data.stringOrNull
+import com.lokal.browser.l10n.L
 import org.json.JSONException
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
@@ -29,28 +30,28 @@ data class Weather(val celsius: Double, val code: Int, val isDay: Boolean, val a
     }
 
     val text: String get() = when (code) {
-        0 -> "Ясно"
-        1 -> "Почти ясно"
-        2 -> "Переменная облачность"
-        3 -> "Пасмурно"
-        45 -> "Туман"
-        48 -> "Туман с изморозью"
-        51, 53, 55 -> "Морось"
-        56, 57 -> "Ледяная морось"
-        61 -> "Небольшой дождь"
-        63 -> "Дождь"
-        65 -> "Сильный дождь"
-        66, 67 -> "Ледяной дождь"
-        71 -> "Небольшой снег"
-        73 -> "Снег"
-        75 -> "Сильный снег"
-        77 -> "Снежная крупа"
-        80, 81 -> "Ливень"
-        82 -> "Сильный ливень"
-        85, 86 -> "Снегопад"
-        95, 97 -> "Гроза"
-        96, 99 -> "Гроза с градом"
-        else -> "Облачно"
+        0 -> L.t("weather.sky.clear")
+        1 -> L.t("weather.sky.mostly_clear")
+        2 -> L.t("weather.sky.partly_cloudy")
+        3 -> L.t("weather.sky.overcast")
+        45 -> L.t("weather.sky.fog")
+        48 -> L.t("weather.sky.rime_fog")
+        51, 53, 55 -> L.t("weather.sky.drizzle")
+        56, 57 -> L.t("weather.sky.freezing_drizzle")
+        61 -> L.t("weather.sky.light_rain")
+        63 -> L.t("weather.sky.rain")
+        65 -> L.t("weather.sky.heavy_rain")
+        66, 67 -> L.t("weather.sky.freezing_rain")
+        71 -> L.t("weather.sky.light_snow")
+        73 -> L.t("weather.sky.snow")
+        75 -> L.t("weather.sky.heavy_snow")
+        77 -> L.t("weather.sky.snow_grains")
+        80, 81 -> L.t("weather.sky.showers")
+        82 -> L.t("weather.sky.heavy_showers")
+        85, 86 -> L.t("weather.sky.snowfall")
+        95, 97 -> L.t("weather.sky.thunderstorm")
+        96, 99 -> L.t("weather.sky.thunderstorm_hail")
+        else -> L.t("weather.sky.cloudy")
     }
 
     fun degrees(fahrenheit: Boolean): String {
@@ -73,7 +74,7 @@ object OpenMeteo {
     const val SITE = "https://open-meteo.com/"
 
     fun weather(city: City, now: Long): Weather = parseWeather(get(weatherUrl(city)), now)
-    fun cities(name: String): List<City> = parseCities(get("https://geocoding-api.open-meteo.com/v1/search?count=8&language=ru&name=" + URLEncoder.encode(name.trim(), "UTF-8")))
+    fun cities(name: String): List<City> = parseCities(get("https://geocoding-api.open-meteo.com/v1/search?count=8&language=${L.base}&name=" + URLEncoder.encode(name.trim(), "UTF-8")))
 
     /** About a kilometre is enough. */
     fun weatherUrl(city: City): String =

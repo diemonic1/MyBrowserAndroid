@@ -1,5 +1,6 @@
 package com.lokal.browser.sync
 
+import com.lokal.browser.l10n.L
 import org.json.JSONObject
 import java.time.YearMonth
 
@@ -89,7 +90,7 @@ class RequestStats(private val month: () -> String = { YearMonth.now().toString(
     companion object {
         const val FILE = "requests.json"
         val METHODS = listOf("GET", "PUT", "POST", "DELETE")
-        const val OTHER = "Прочие"
+        val OTHER: String get() = L.t("sync.statistics.other_requests")
 
         /** In the order of showing; methods that aren't in [METHODS] go together. */
         fun byKind(all: List<RequestCounts>): List<Pair<String, Long>> =

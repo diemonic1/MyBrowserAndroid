@@ -54,6 +54,7 @@ import com.lokal.browser.data.AppData
 import com.lokal.browser.data.Bookmark
 import com.lokal.browser.data.Bookmarks
 import com.lokal.browser.data.moved
+import com.lokal.browser.l10n.L
 import com.lokal.browser.web.BookmarkIcons
 import com.lokal.browser.web.shortAddress
 import kotlinx.coroutines.Dispatchers
@@ -62,7 +63,7 @@ import kotlinx.coroutines.withContext
 import kotlin.math.abs
 
 private val RowHeight = 60.dp
-internal const val BAR = "Закладки"
+internal val BAR: String get() = L.t("bookmarks.title")
 
 /** What the screen shows: a folder or what was found. */
 private data class Place(val folder: String, val depth: Int, val searching: Boolean)
@@ -85,9 +86,9 @@ fun BookmarksScreen() {
     LaunchedEffect(all, query) { found = query to if (query.isEmpty()) emptyList() else withContext(Dispatchers.Default) { all.search(query) } }
 
     Column(Modifier.fillMaxSize().background(Lk.bg).blockTouches().statusBarsPadding()) {
-        ListHeader(all.items[folder]?.title?.ifBlank { "Папка" } ?: BAR, search, "Поиск по закладкам", canSearch = all.items.isNotEmpty(), onBack = ::back) {
-            IconBtn(Lucide.FolderPlus, { Ui.bookmark = Bookmark(Bookmark.newId(), "", parent = folder) }, Modifier.label("Новая папка"), size = 20.dp)
-            IconBtn(Lucide.Plus, { Ui.bookmark = Bookmark(Bookmark.newId(), "", "", folder) }, Modifier.label("Добавить закладку"))
+        ListHeader(all.items[folder]?.title?.ifBlank { L.t("bookmarks.unnamed_folder") } ?: BAR, search, L.t("bookmarks.search_hint"), canSearch = all.items.isNotEmpty(), onBack = ::back) {
+            IconBtn(Lucide.FolderPlus, { Ui.bookmark = Bookmark(Bookmark.newId(), "", parent = folder) }, Modifier.label(L.t("bookmarks.new_folder")), size = 20.dp)
+            IconBtn(Lucide.Plus, { Ui.bookmark = Bookmark(Bookmark.newId(), "", "", folder) }, Modifier.label(L.t("bookmarks.add_bookmark")))
         }
         AnimatedContent(
             Place(folder, all.path(folder).size, query.isNotEmpty() && found.first.isNotEmpty()), Modifier.fillMaxSize(),
@@ -101,7 +102,7 @@ fun BookmarksScreen() {
 
 @Composable
 private fun FoundList(all: Bookmarks, query: String, found: List<Bookmark>, onFolder: (String) -> Unit) {
-    if (found.isEmpty()) return EmptyList("Ничего не найдено", "Поиск идёт по названиям и адресам во всех папках")
+    if (found.isEmpty()) return EmptyList(L.t("common.nothing_found"), L.t("bookmarks.nothing_found_hint"))
     val haptic = LocalHapticFeedback.current
     val list = rememberLazyListState()
     LaunchedEffect(query) { list.scrollToItem(0) }
@@ -165,7 +166,7 @@ private fun FolderList(all: Bookmarks, folder: String, list: LazyListState, onFo
         }
     }
 
-    if (saved.isEmpty()) return if (folder.isEmpty()) EmptyList("Закладок пока нет", "Откройте сайт и выберите в меню «Добавить в закладки»") else EmptyList("Папка пуста", null)
+    if (saved.isEmpty()) return if (folder.isEmpty()) EmptyList(L.t("bookmarks.empty"), L.t("bookmarks.empty_hint")) else EmptyList(L.t("bookmarks.folder_empty"), null)
     LazyColumn(Modifier.fillMaxSize(), list, contentPadding = WindowInsets.navigationBars.asPaddingValues()) {
         items(shown, key = { it.id }, contentType = { it.isFolder }) { b ->
             val held = dragged == b.id
@@ -218,21 +219,21 @@ private fun BookmarkRow(b: Bookmark, subtitle: String, modifier: Modifier) {
             Text(nameOf(b), style = Lk.sansStyle(15.sp, FontWeight.Medium), maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(subtitle, style = Lk.sansStyle(13.sp, color = Lk.muted), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        IconBtn(Lucide.EllipsisVertical, { openBookmarkMenu(b) }, Modifier.label("Действия"), tint = Lk.muted, size = 20.dp)
+        IconBtn(Lucide.EllipsisVertical, { openBookmarkMenu(b) }, Modifier.label(L.t("bookmarks.actions")), tint = Lk.muted, size = 20.dp)
     }
 }
 
-internal fun nameOf(b: Bookmark) = b.title.ifBlank { b.url?.let(::shortAddress) ?: "Папка" }
+internal fun nameOf(b: Bookmark) = b.title.ifBlank { b.url?.let(::shortAddress) ?: L.t("bookmarks.unnamed_folder") }
 
-private fun countText(n: Int) = if (n == 0) "Пусто" else "Внутри: $n"
+private fun countText(n: Int) = if (n == 0) L.t("bookmarks.folder_count_empty") else L.t("bookmarks.folder_count", "count" to n)
 
 private fun openBookmark(b: Bookmark, onFolder: (String) -> Unit) = if (b.isFolder) onFolder(b.id) else openSaved(b.url!!)
 
 private fun openBookmarkMenu(b: Bookmark) {
     Ui.menu = MenuSpec(nameOf(b), b.url?.let(::shortAddress), listOf(
-        MenuAction(Lucide.Pencil, "Изменить") { Ui.bookmark = AppData.bookmarks.items[b.id] },
-        MenuAction(Lucide.FolderInput, "Переместить") { Ui.moving = AppData.bookmarks.items[b.id] },
-        MenuAction(Lucide.Trash2, "Удалить") {
+        MenuAction(Lucide.Pencil, L.t("common.edit")) { Ui.bookmark = AppData.bookmarks.items[b.id] },
+        MenuAction(Lucide.FolderInput, L.t("bookmarks.move")) { Ui.moving = AppData.bookmarks.items[b.id] },
+        MenuAction(Lucide.Trash2, L.t("common.delete")) {
             if (AppData.bookmarks.inFolder(b.id).isEmpty()) AppData.changeBookmarks { it.remove(b.id) } else Ui.deleting = b
         },
     ))

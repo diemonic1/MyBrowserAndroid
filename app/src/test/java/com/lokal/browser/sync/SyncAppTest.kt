@@ -11,6 +11,7 @@ import com.lokal.browser.data.Profiles
 import com.lokal.browser.data.SearchEngine
 import com.lokal.browser.data.Session
 import com.lokal.browser.data.Settings
+import com.lokal.browser.l10n.Russian
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -19,12 +20,14 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 import java.io.IOException
 import java.util.concurrent.Executors
 
 /** What connects the sync to the app and doesn't need Android: settings and profiles as records, the rhythm, the connection, failures of the disk. */
 class SyncAppTest {
+    @get:Rule val russian = Russian()
     // ───────────────────────────── settings and profiles ─────────────────────────────
 
     private val default = Profiles.fromJson(JSONObject())

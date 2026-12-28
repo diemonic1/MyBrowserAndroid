@@ -1,11 +1,14 @@
 package com.lokal.browser.sync
 
+import com.lokal.browser.l10n.Russian
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
+import org.junit.Rule
 import org.junit.Test
 
 class SyncJournalTest {
+    @get:Rule val russian = Russian()
     private val report = SyncReport(mapOf(SyncKind.Bookmarks to 2, SyncKind.Settings to 1), mapOf("ПК" to mapOf(SyncKind.Tabs to 7)))
 
     @Test fun kindsOfRecords() {

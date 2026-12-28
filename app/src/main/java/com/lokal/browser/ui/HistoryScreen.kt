@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.sp
 import com.lokal.browser.data.AppData
 import com.lokal.browser.data.History
 import com.lokal.browser.data.HistoryEntry
+import com.lokal.browser.l10n.L
 import com.lokal.browser.web.BookmarkIcons
 import com.lokal.browser.web.shortAddress
 import kotlinx.coroutines.Dispatchers
@@ -60,7 +61,7 @@ fun HistoryScreen() {
     BackHandler(enabled = search.open && Ui.nav.current == Screen.History && Ui.menu == null) { search.text = null }
 
     val query = search.query
-    LaunchedEffect(all, query) {
+    LaunchedEffect(all, query, L.language) {
         found = withContext(Dispatchers.Default) { Found(query, History.rows(History.search(all, query), zone, LocalDate.now(zone))) }
     }
     val answered = found.query
@@ -68,13 +69,13 @@ fun HistoryScreen() {
     LaunchedEffect(answered) { if (answered != before) { before = answered; list.scrollToItem(0) } }
 
     Column(Modifier.fillMaxSize().background(Lk.bg).blockTouches().statusBarsPadding()) {
-        ListHeader("История", search, "Поиск по истории", canSearch = all.isNotEmpty(), onBack = Ui::back) {
-            if (all.isNotEmpty()) IconBtn(Lucide.Trash2, { clearing = true }, Modifier.label("Очистить историю"), size = 20.dp)
+        ListHeader(L.t("history.title"), search, L.t("history.search_hint"), canSearch = all.isNotEmpty(), onBack = Ui::back) {
+            if (all.isNotEmpty()) IconBtn(Lucide.Trash2, { clearing = true }, Modifier.label(L.t("history.clear_label")), size = 20.dp)
         }
         Crossfade(if (all.isEmpty()) 0 else if (found.rows.isEmpty()) 1 else 2, animationSpec = Motion.show(), label = "history") { state ->
             when (state) {
-                0 -> EmptyList("История пуста", "Здесь будут страницы, которые вы открывали")
-                1 -> EmptyList("Ничего не найдено", "Поиск идёт по названиям и адресам страниц")
+                0 -> EmptyList(L.t("history.empty"), L.t("history.empty_hint"))
+                1 -> EmptyList(L.t("common.nothing_found"), L.t("history.nothing_found_hint"))
                 else -> LazyColumn(Modifier.fillMaxSize().imePadding(), list, contentPadding = WindowInsets.navigationBars.asPaddingValues()) {
                     items(found.rows, key = { it.key }, contentType = { it is History.Day }) { row ->
                         Box(Modifier.animateItem(Motion.show(), Motion.move(), Motion.hide())) {
@@ -88,9 +89,9 @@ fun HistoryScreen() {
             }
         }
     }
-    if (clearing) ConfirmDialog("Очистить историю?", onDismiss = { clearing = false }) {
-        Text("Удалятся все записи: ${all.size}. Вернуть их будет нельзя.", style = Lk.sansStyle(15.sp))
-        DialogButtons("Очистить", onCancel = { clearing = false }) { clearing = false; search.text = null; AppData.deleteHistory { emptyList() } }
+    if (clearing) ConfirmDialog(L.t("history.clear_title"), onDismiss = { clearing = false }) {
+        Text(L.t("history.clear_text", "count" to all.size), style = Lk.sansStyle(15.sp))
+        DialogButtons(L.t("history.clear_button"), onCancel = { clearing = false }) { clearing = false; search.text = null; AppData.deleteHistory { emptyList() } }
     }
 }
 
@@ -108,6 +109,6 @@ private fun VisitRow(e: HistoryEntry, time: DateTimeFormatter) {
             Text(e.title.ifBlank { site }, style = Lk.sansStyle(15.sp, FontWeight.Medium), maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text("${time.format(Instant.ofEpochMilli(e.time))} · $site", style = Lk.sansStyle(13.sp, color = Lk.muted), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        IconBtn(Lucide.X, { AppData.deleteHistory { all -> all.filter { it.id != e.id } } }, Modifier.label("Удалить из истории"), tint = Lk.muted, size = 20.dp)
+        IconBtn(Lucide.X, { AppData.deleteHistory { all -> all.filter { it.id != e.id } } }, Modifier.label(L.t("history.delete_entry")), tint = Lk.muted, size = 20.dp)
     }
 }

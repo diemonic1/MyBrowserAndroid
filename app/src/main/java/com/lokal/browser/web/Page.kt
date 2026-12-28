@@ -41,6 +41,7 @@ import com.lokal.browser.data.SearchEngine
 import com.lokal.browser.data.SiteAccess
 import com.lokal.browser.ext.Extensions
 import com.lokal.browser.ext.PageExtensions
+import com.lokal.browser.l10n.L
 import com.lokal.browser.profiles.WebProfiles
 import com.lokal.browser.web.Question.Kind
 import com.lokal.browser.web.Question.ScriptType
@@ -308,7 +309,7 @@ class Page(context: Context, val tabId: String, val openerId: String?, desktop: 
         if (step * YANDEX_STEP_MS > (if ("captcha" in url) 300_000 else 60_000)) {
             photo = null
             finishLoading()
-            return events.onMessage(this, "Яндекс не принял картинку. Попробуйте ещё раз или выберите Google в настройках")
+            return events.onMessage(this, L.t("photo_search.yandex_refused"))
         }
         fun next(given: Int) { web.postDelayed({ giveToYandex(search, step + 1, given) }, YANDEX_STEP_MS) }
         if (given % YANDEX_PATIENCE != 0) return next(given + 1)
@@ -417,7 +418,7 @@ class Page(context: Context, val tabId: String, val openerId: String?, desktop: 
                     AppData.changeRecent { it.without(saved.id) }
                     reading = null
                     openFromCache(saved.url, instead.noInternet)
-                } else fail(PageError(saved.url, "Сохранённая страница не открылась", "Её файлы повреждены. Откройте страницу с интернетом и сохраните ещё раз."))
+                } else fail(PageError(saved.url, L.t("page_error.saved_page_title"), L.t("page_error.saved_page_text")))
                 return@launch
             }
             if (silent) withTimeoutOrNull(ERROR_COMES_MS) { errorCame.await() }

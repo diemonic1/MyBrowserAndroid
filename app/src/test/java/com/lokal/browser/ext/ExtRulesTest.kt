@@ -176,7 +176,7 @@ class ExtRulesTest {
                 z.putNextEntry(java.util.zip.ZipEntry(n)); z.write(t.toByteArray()); z.closeEntry()
             }
         }
-        ExtPackage(zip).use { assertEquals(setOf("a.js.map", "data/rules/dnr/AR", "data/rules/dnr/AR.map", "data/rules/abp/AR"), SlimPackage.extra(it, "ru")) }
+        ExtPackage(zip).use { assertEquals(setOf("a.js.map", "data/rules/dnr/AR", "data/rules/dnr/AR.map", "data/rules/abp/AR"), SlimPackage.extra(it, setOf("ru"))) }
     }
 
     /** With the packages from the store, if they are here (.cache/ext/crx): what is left out and how long it takes. */
@@ -187,7 +187,7 @@ class ExtRulesTest {
             val crx = File(cache, "$id.crx").takeIf(File::isFile) ?: continue
             val whole = folder.newFile().also { CrxFile.check(crx, id).writeZip(it) }
             val slim = folder.newFile()
-            val zip = if (SlimPackage.make(whole, slim, "ru")) slim else whole
+            val zip = if (SlimPackage.make(whole, slim, setOf("ru"))) slim else whole
             println("$id rules package ${whole.length() / 1024} KB -> ${zip.length() / 1024} KB")
             ExtPackage(zip).use { p ->
                 val m = ExtManifest.parse(p::read)

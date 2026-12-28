@@ -40,6 +40,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.lokal.browser.l10n.L
 
 /** What is being looked for in a list; null — the search is closed. */
 class ListSearch {
@@ -54,7 +55,7 @@ fun ListHeader(title: String, search: ListSearch, hint: String, canSearch: Boole
     val focus = remember { FocusRequester() }
     val keyboard = LocalFocusManager.current
     Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-        IconBtn(Lucide.ArrowLeft, onBack, Modifier.label("Назад"))
+        IconBtn(Lucide.ArrowLeft, onBack, Modifier.label(L.t("common.back")))
         AnimatedContent(
             search.open, Modifier.weight(1f),
             transitionSpec = {
@@ -73,12 +74,12 @@ fun ListHeader(title: String, search: ListSearch, hint: String, canSearch: Boole
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions { keyboard.clearFocus() },
                         )
                     }
-                    IconBtn(Lucide.X, { search.text = null }, Modifier.label("Закрыть поиск"), tint = Lk.muted, size = 20.dp)
+                    IconBtn(Lucide.X, { search.text = null }, Modifier.label(L.t("common.close_search")), tint = Lk.muted, size = 20.dp)
                 } else {
                     Crossfade(title, Modifier.weight(1f), Motion.show(), label = "title") {
                         Text(it, style = Lk.sansStyle(18.sp, FontWeight.SemiBold, Lk.white), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                    if (canSearch) IconBtn(Lucide.Search, { search.text = "" }, Modifier.label("Поиск"), size = 20.dp)
+                    if (canSearch) IconBtn(Lucide.Search, { search.text = "" }, Modifier.label(L.t("common.search")), size = 20.dp)
                     buttons()
                 }
             }

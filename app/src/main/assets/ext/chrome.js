@@ -138,7 +138,7 @@ const i18n = {
   getMessage(name, subs) {
     name = String(name).toLowerCase();
     if (name === '@@extension_id') return CFG.id;
-    if (name === '@@ui_locale') return 'ru';
+    if (name === '@@ui_locale') return CFG.lang.replace('-', '_');
     if (name === '@@bidi_dir') return 'ltr';
     if (name === '@@bidi_reversed_dir') return 'rtl';
     if (name === '@@bidi_start_edge') return 'left';
@@ -152,8 +152,8 @@ const i18n = {
     for (const k of Object.keys(m.placeholders || {})) holes[k.toLowerCase()] = put(String(m.placeholders[k].content || ''));
     return put(String(m.message).replace(/\$([\w@]+)\$/g, (x, n) => Object.hasOwn(holes, n.toLowerCase()) ? holes[n.toLowerCase()].replace(/\$/g, '$$$$') : x));
   },
-  getUILanguage: () => 'ru',
-  getAcceptLanguages: nothing(['ru', 'en']),
+  getUILanguage: () => CFG.lang,
+  getAcceptLanguages: nothing([...new Set([CFG.lang, 'en'])]),
 };
 
 // ───────── storage ─────────

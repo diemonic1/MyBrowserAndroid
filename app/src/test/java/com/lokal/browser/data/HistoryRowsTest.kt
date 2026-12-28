@@ -1,12 +1,15 @@
 package com.lokal.browser.data
 
+import com.lokal.browser.l10n.Russian
 import org.junit.Assert.assertEquals
+import org.junit.Rule
 import org.junit.Test
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
 
 class HistoryRowsTest {
+    @get:Rule val russian = Russian()
     private val zone = ZoneId.of("Europe/Moscow")
     private val today = LocalDate.of(2026, 12, 23)
     private fun at(id: String, day: LocalDate, hour: Int, minute: Int = 0) =

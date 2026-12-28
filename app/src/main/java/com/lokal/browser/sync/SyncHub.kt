@@ -16,6 +16,7 @@ import com.lokal.browser.data.JsonStore
 import com.lokal.browser.data.ProfileCrypto
 import com.lokal.browser.data.ProfileInfo
 import com.lokal.browser.errors.ErrorReports
+import com.lokal.browser.l10n.L
 import com.lokal.browser.profiles.ProfileManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -149,7 +150,7 @@ object SyncHub {
             loadError = null
         } catch (e: IOException) {
             ErrorReports.report(e, unhandled = false)
-            loadError = "Не получилось прочитать настройки синхронизации. Закройте браузер и откройте снова."
+            loadError = L.t("sync.error.settings_not_read")
         }
     }
 
@@ -448,9 +449,9 @@ object SyncHub {
         rhythm.failed(now())
         error = when (x) {
             is SyncException -> x.message
-            is JsonError -> "Файл синхронизации испорчен."
-            is IOException -> "Не получилось записать данные на телефон. Проверьте, есть ли свободное место."
-            else -> "Что-то сломалось внутри браузера (${x.javaClass.simpleName})."
+            is JsonError -> L.t("sync.error.file_broken")
+            is IOException -> L.t("sync.error.not_written")
+            else -> L.t("sync.error.internal", "type" to x.javaClass.simpleName)
         }
         // Troubles of the network and of the storage are not errors of the app.
         if (x !is SyncException) ErrorReports.report(x, unhandled = false)
@@ -489,7 +490,7 @@ object SyncHub {
     /** Something read from the cloud outside a pass; null — the sync is off, or nobody has it. Waits for the pass going on. */
     private suspend fun <T> ask(action: (SyncEngine) -> T?): T? {
         if (!isEnabled) return null
-        if (engine == null && !create()) throw SyncException(error ?: "Синхронизация сейчас занята. Попробуйте ещё раз.")
+        if (engine == null && !create()) throw SyncException(error ?: L.t("sync.error.busy"))
         gate.lock()
         try {
             val e = engine ?: return null

@@ -3,6 +3,7 @@ package com.lokal.browser.web
 import com.lokal.browser.data.Bookmark
 import com.lokal.browser.data.HistoryEntry
 import com.lokal.browser.data.SearchEngine
+import com.lokal.browser.l10n.L
 import org.json.JSONArray
 import java.net.HttpURLConnection
 import java.net.URL
@@ -69,8 +70,8 @@ object Suggest {
 
     /** Asks the engine; not on the main thread. */
     fun fetch(engine: SearchEngine, typed: String, userAgent: String): List<Suggestion> {
-        val url = (if (engine == SearchEngine.Yandex) "https://suggest.yandex.ru/suggest-ff.cgi?uil=ru&part="
-        else "https://suggestqueries.google.com/complete/search?client=firefox&hl=ru&ie=utf-8&oe=utf-8&q=") + encode(typed.trim())
+        val url = (if (engine == SearchEngine.Yandex) "https://suggest.yandex.ru/suggest-ff.cgi?uil=${L.web}&part="
+        else "https://suggestqueries.google.com/complete/search?client=firefox&hl=${L.web}&ie=utf-8&oe=utf-8&q=") + encode(typed.trim())
         return parse(get(url, userAgent, 4000))
     }
 

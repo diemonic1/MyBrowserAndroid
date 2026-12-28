@@ -44,6 +44,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.zIndex
 import com.lokal.browser.ext.ExtWeb
 import com.lokal.browser.ext.Extensions
+import com.lokal.browser.l10n.L
 
 /** A page of an extension over everything: its small window — a sheet from the bottom, its settings — the whole screen. */
 @Composable
@@ -83,8 +84,8 @@ fun ExtensionWindow() {
 private fun Bar(w: ExtWeb) = Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 4.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
     val name = w.ext.manifest.name
     Text(if (w.popup || w.title.isBlank() || w.title == name) name else "$name — ${w.title}", Modifier.weight(1f), style = Lk.sansStyle(16.sp, FontWeight.SemiBold, Lk.white), maxLines = 1, overflow = TextOverflow.Ellipsis)
-    if (w.popup && w.ext.manifest.options != null) IconBtn(Lucide.Settings, { Extensions.openOptions(w.ext.id) }, Modifier.label("Настройки расширения"), tint = Lk.muted, size = 20.dp)
-    IconBtn(Lucide.X, Extensions::closeWindow, Modifier.label("Закрыть"), size = 20.dp)
+    if (w.popup && w.ext.manifest.options != null) IconBtn(Lucide.Settings, { Extensions.openOptions(w.ext.id) }, Modifier.label(L.t("extensions.settings_label")), tint = Lk.muted, size = 20.dp)
+    IconBtn(Lucide.X, Extensions::closeWindow, Modifier.label(L.t("common.close")), size = 20.dp)
 }
 
 @Composable
@@ -112,8 +113,8 @@ private fun ScriptAsk(w: ExtWeb, ask: ExtWeb.Ask) = key(ask) {
         if (ask.text.isNotEmpty()) Text(ask.text, Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), style = Lk.sansStyle(15.sp))
         if (ask.default != null) { Spacer(Modifier.height(12.dp)); LkTextField(text, { text = it }) { ask.answer(text.text) } }
         DialogButtons {
-            if (ask.canRefuse) PillButton("Отмена") { ask.answer(null) }
-            PillButton("Хорошо", filled = true) { ask.answer(text.text) }
+            if (ask.canRefuse) PillButton(L.t("common.cancel")) { ask.answer(null) }
+            PillButton(L.t("extensions.prompt_ok"), filled = true) { ask.answer(text.text) }
         }
     }
 }

@@ -95,6 +95,7 @@ import com.lokal.browser.data.AppData
 import com.lokal.browser.data.TabCards
 import com.lokal.browser.data.TabState
 import com.lokal.browser.data.matching
+import com.lokal.browser.l10n.L
 import com.lokal.browser.sync.SharedTab
 import com.lokal.browser.web.Browser
 import com.lokal.browser.web.BookmarkIcons
@@ -135,7 +136,7 @@ fun TabsScreen() {
                 if (found.isEmpty()) NothingFound() else OtherCards(found, top, onOpen = { openInNewTab(it.url) }, onClose = { AppData.closeOtherTab(device, it) })
             } else AnimatedContent(if (tabs.isEmpty()) 0 else if (shown.isEmpty()) 1 else 2, transitionSpec = { fadeIn(Motion.show()) togetherWith fadeOut(Motion.hide()) }, label = "tabs") { state ->
                 when (state) {
-                    0 -> Message("Нет открытых вкладок", "Здесь будут открытые вами сайты") { PillButton("Новая вкладка") { Ui.open(Screen.Home) } }
+                    0 -> Message(L.t("tabs.empty"), L.t("tabs.empty_hint")) { PillButton(L.t("tabs.new_tab")) { Ui.open(Screen.Home) } }
                     1 -> NothingFound()
                     else -> Cards(shown, top)
                 }
@@ -155,7 +156,7 @@ fun TabsScreen() {
 }
 
 @Composable
-private fun NothingFound() = Message("Ничего не найдено", "Поиск идёт по названиям и адресам вкладок") {}
+private fun NothingFound() = Message(L.t("common.nothing_found"), L.t("tabs.nothing_found_hint")) {}
 
 @Composable
 private fun Message(title: String, text: String, button: @Composable () -> Unit) {
@@ -280,19 +281,19 @@ private fun SearchField(open: Boolean, query: String, enabled: Boolean, onOpen: 
     val focus = remember { FocusRequester() }
     val keyboard = LocalFocusManager.current
     Row(Modifier.height(46.dp).clip(CircleShape).background(TabsRound), verticalAlignment = Alignment.CenterVertically) {
-        IconBtn(Lucide.Search, { if (open) focus.requestFocus() else onOpen() }, Modifier.label("Поиск по вкладкам"), tint = Lk.white, enabled = enabled)
+        IconBtn(Lucide.Search, { if (open) focus.requestFocus() else onOpen() }, Modifier.label(L.t("tabs.search")), tint = Lk.white, enabled = enabled)
         AnimatedVisibility(open, enter = expandHorizontally(Motion.move()) + fadeIn(Motion.show()), exit = shrinkHorizontally(Motion.show()) + fadeOut(Motion.hide())) {
             LaunchedEffect(Unit) { focus.requestFocus() }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                    if (query.isEmpty()) Text("Поиск по вкладкам", style = Lk.sansStyle(16.sp, color = Lk.muted), maxLines = 1)
+                    if (query.isEmpty()) Text(L.t("tabs.search"), style = Lk.sansStyle(16.sp, color = Lk.muted), maxLines = 1)
                     BasicTextField(
                         query, onType, Modifier.fillMaxWidth().focusRequester(focus), singleLine = true,
                         textStyle = Lk.sansStyle(16.sp, color = Lk.white), cursorBrush = SolidColor(Lk.accent),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions { keyboard.clearFocus() },
                     )
                 }
-                IconBtn(Lucide.X, onClose, Modifier.label("Закрыть поиск"), tint = Lk.muted)
+                IconBtn(Lucide.X, onClose, Modifier.label(L.t("common.close_search")), tint = Lk.muted)
             }
         }
     }
@@ -314,9 +315,9 @@ private fun UndoBar() {
             Modifier.padding(bottom = 10.dp).clip(CircleShape).background(TabsRound).padding(start = 18.dp, end = 6.dp).height(44.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(if (count == 1) "Вкладка закрыта" else "Закрыто вкладок: $count", style = Lk.sansStyle(15.sp))
+            Text(if (count == 1) L.t("tabs.closed_one") else L.t("tabs.closed_count", "count" to count), style = Lk.sansStyle(15.sp))
             Box(Modifier.padding(start = 8.dp).clip(CircleShape).clickable(onClick = Browser::undoClosing).padding(horizontal = 12.dp, vertical = 8.dp)) {
-                Text("Вернуть", style = Lk.sansStyle(15.sp, FontWeight.SemiBold, Lk.accent))
+                Text(L.t("tabs.undo_close"), style = Lk.sansStyle(15.sp, FontWeight.SemiBold, Lk.accent))
             }
         }
     }
@@ -329,12 +330,12 @@ private fun Buttons(searching: Boolean, search: @Composable () -> Unit) {
         // First the others go away: the field grows over their place.
         val others by animateFloatAsState(if (searching) 0f else 1f, if (searching) Motion.hide() else Motion.show(), label = "others")
         if (others > 0f) Row(Modifier.align(Alignment.Center).graphicsLayer { alpha = others }.clip(CircleShape).background(TabsRound).padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            IconBtn(Lucide.Clock, { Ui.open(Screen.History) }, Modifier.label("История"), tint = Lk.white)
-            IconBtn(Lucide.Bookmark, { Ui.open(Screen.Bookmarks) }, Modifier.label("Закладки"), tint = Lk.white)
+            IconBtn(Lucide.Clock, { Ui.open(Screen.History) }, Modifier.label(L.t("history.title")), tint = Lk.white)
+            IconBtn(Lucide.Bookmark, { Ui.open(Screen.Bookmarks) }, Modifier.label(L.t("bookmarks.title")), tint = Lk.white)
         }
         if (others > 0f) IconBtn(
             Lucide.SquarePlus, { Ui.open(Screen.Home) },
-            Modifier.align(Alignment.CenterEnd).graphicsLayer { alpha = others }.clip(CircleShape).background(Color(0xFFEAEAEA)).label("Новая вкладка"), tint = Color.Black,
+            Modifier.align(Alignment.CenterEnd).graphicsLayer { alpha = others }.clip(CircleShape).background(Color(0xFFEAEAEA)).label(L.t("tabs.new_tab")), tint = Color.Black,
         )
         Box(Modifier.align(Alignment.CenterStart)) { search() }
     }

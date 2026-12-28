@@ -3,6 +3,8 @@ package com.lokal.browser.ext
 import com.lokal.browser.data.stringOrNull
 import com.lokal.browser.data.objects
 import com.lokal.browser.data.strings
+import com.lokal.browser.l10n.L
+import com.lokal.browser.l10n.LanguageMatch
 import org.json.JSONException
 import org.json.JSONObject
 import java.io.IOException
@@ -17,22 +19,22 @@ class ContentScripts(val id: String?, val rule: PageRule, val js: List<String>, 
 
 /**
  * A manifest as the browser needs it (PC ExtensionPackage.cs, `ReadInfo`). Optional permissions are given at once, as on the PC. Texts are
- * already in Russian, if the extension has it. Pure, tested in ExtManifestTest.
+ * already in the language of the app, if the extension has it. Pure, tested in ExtManifestTest.
  */
-class ExtManifest(private val json: JSONObject, read: (String) -> ByteArray?) {
+class ExtManifest(private val json: JSONObject, language: String = L.language, read: (String) -> ByteArray?) {
     val version3 = json.optInt("manifest_version", 2) >= 3
     private val action: JSONObject? = json.optJSONObject("action") ?: json.optJSONObject("browser_action") ?: json.optJSONObject("page_action")
 
-    /** Name (lower case) → its record in `messages.json`: English, then the extension's own language, then Russian over them. */
+    /** Name (lower case) → its record in `messages.json`: English, then the extension's own language, then that of the app over them. */
     val messages: Map<String, JSONObject> = LinkedHashMap<String, JSONObject>().apply {
-        for (lang in listOfNotNull("en", json.stringOrNull("default_locale"), "ru").distinct()) {
+        for (lang in LanguageMatch.extensionFolders(json.stringOrNull("default_locale"), language)) {
             val text = read("_locales/$lang/messages.json") ?: continue
             val o = try { JSONObject(clean(text)) } catch (_: JSONException) { continue }
             for (key in o.keys()) o.optJSONObject(key)?.let { put(key.lowercase(), it) }
         }
     }
 
-    val name: String = local("name").ifEmpty { "Расширение" }
+    val name: String = local("name").ifEmpty { L.t("extensions.unnamed") }
     val description: String = local("description")
     val version: String = json.optString("version", "0")
     val key: String? = json.stringOrNull("key")
@@ -121,10 +123,10 @@ class ExtManifest(private val json: JSONObject, read: (String) -> ByteArray?) {
         private val MSG = Regex("__MSG_([\\w@]+)__")
 
         fun parse(read: (String) -> ByteArray?): ExtManifest {
-            val text = read("manifest.json") ?: throw ExtensionError("В пакете нет manifest.json — это не расширение")
-            val json = try { JSONObject(clean(text)) } catch (_: JSONException) { throw ExtensionError("Описание расширения (manifest.json) не читается") }
-            if (json.has("theme") || json.has("app")) throw ExtensionError("Это тема или приложение Chrome, а не расширение")
-            return ExtManifest(json, read)
+            val text = read("manifest.json") ?: throw ExtensionError(L.t("extensions.error.no_manifest"))
+            val json = try { JSONObject(clean(text)) } catch (_: JSONException) { throw ExtensionError(L.t("extensions.error.bad_manifest")) }
+            if (json.has("theme") || json.has("app")) throw ExtensionError(L.t("extensions.error.theme_or_app"))
+            return ExtManifest(json, read = read)
         }
 
         /** Comments are allowed in Chrome's manifests; org.json reads them itself, but not the mark at the beginning. */

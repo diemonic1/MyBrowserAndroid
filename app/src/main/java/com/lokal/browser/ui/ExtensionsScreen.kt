@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.sp
 import com.lokal.browser.data.AppData
 import com.lokal.browser.ext.Extensions
 import com.lokal.browser.ext.WebStore
+import com.lokal.browser.l10n.L
 import com.lokal.browser.sync.SyncHub
 
 /** Extensions of this phone, on or off for the open profile, and those of other devices that can be installed (docs/agents/EXTENSIONS.md). */
@@ -54,21 +55,21 @@ fun ExtensionsScreen() {
     LaunchedEffect(AppData.session) { Extensions.refresh() }
     Column(Modifier.fillMaxSize().background(Lk.bg).blockTouches().statusBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconBtn(Lucide.ArrowLeft, Ui::back, Modifier.label("Назад"))
-            Text("Расширения", Modifier.weight(1f), style = Lk.sansStyle(18.sp, FontWeight.SemiBold, Lk.white))
-            if (Extensions.installed.isNotEmpty()) IconBtn(Lucide.RefreshCw, { Extensions.update(asked = true) }, Modifier.label("Проверить обновления"), size = 20.dp)
-            IconBtn(Lucide.Plus, { Ui.addingExtension = true }, Modifier.label("Добавить расширение"))
+            IconBtn(Lucide.ArrowLeft, Ui::back, Modifier.label(L.t("common.back")))
+            Text(L.t("extensions.title"), Modifier.weight(1f), style = Lk.sansStyle(18.sp, FontWeight.SemiBold, Lk.white))
+            if (Extensions.installed.isNotEmpty()) IconBtn(Lucide.RefreshCw, { Extensions.update(asked = true) }, Modifier.label(L.t("extensions.check_updates")), size = 20.dp)
+            IconBtn(Lucide.Plus, { Ui.addingExtension = true }, Modifier.label(L.t("extensions.add")))
         }
         if (!Extensions.loaded) return@Column
         val mine = Extensions.installed
         val others = Extensions.offered
         if (mine.isEmpty() && others.isEmpty()) return@Column EmptyList(
-            "Расширений пока нет", if (SyncHub.isEnabled) "Добавьте по ссылке из Chrome Web Store кнопкой «+»" else "Включите синхронизацию, чтобы видеть расширения с компьютера, или добавьте по ссылке из Chrome Web Store кнопкой «+»",
+            L.t("extensions.empty"), if (SyncHub.isEnabled) L.t("extensions.empty_hint") else L.t("extensions.empty_hint_no_sync"),
         )
         LazyColumn(Modifier.fillMaxSize(), contentPadding = WindowInsets.navigationBars.asPaddingValues()) {
             items(mine, key = { it.id }) { e -> Box(Modifier.animateItem(Motion.show(), Motion.move(), Motion.hide())) { InstalledRow(e) } }
-            if (mine.isNotEmpty()) item(key = "hint") { Box(Modifier.animateItem(Motion.show(), Motion.move(), Motion.hide())) { Hint("Включаются для открытого профиля. Уже открытую страницу после этого обновите.") } }
-            if (others.isNotEmpty()) item(key = "others") { SectionLabel("С других устройств", Modifier.animateItem(Motion.show(), Motion.move(), Motion.hide()).padding(top = 8.dp)) }
+            if (mine.isNotEmpty()) item(key = "hint") { Box(Modifier.animateItem(Motion.show(), Motion.move(), Motion.hide())) { Hint(L.t("extensions.enabled_hint")) } }
+            if (others.isNotEmpty()) item(key = "others") { SectionLabel(L.t("extensions.from_other_devices"), Modifier.animateItem(Motion.show(), Motion.move(), Motion.hide()).padding(top = 8.dp)) }
             items(others, key = { it.id }) { e -> Box(Modifier.animateItem(Motion.show(), Motion.move(), Motion.hide())) { OfferedRow(e) } }
         }
     }
@@ -81,9 +82,9 @@ private fun InstalledRow(e: Extensions.View) {
         ExtensionIcon(e.icon)
         Column(Modifier.weight(1f).padding(horizontal = 14.dp, vertical = 8.dp), Arrangement.Center) {
             Text(e.name, style = Lk.sansStyle(15.sp, FontWeight.Medium), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(busy ?: "Версия ${e.version}", style = Lk.sansStyle(13.sp, color = if (busy != null) Lk.accent else Lk.muted), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(busy ?: L.t("extensions.version", "version" to e.version), style = Lk.sansStyle(13.sp, color = if (busy != null) Lk.accent else Lk.muted), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        LkSwitch(e.enabled, { Extensions.setEnabled(e.id, it) }, Modifier.label("${if (e.enabled) "Выключить" else "Включить"} ${e.name}"))
+        LkSwitch(e.enabled, { Extensions.setEnabled(e.id, it) }, Modifier.label(if (e.enabled) L.t("extensions.disable_label", "name" to e.name) else L.t("extensions.enable_label", "name" to e.name)))
     }
 }
 
@@ -94,9 +95,9 @@ private fun OfferedRow(e: Extensions.Offered) {
         ExtensionIcon(e.icon)
         Column(Modifier.weight(1f).padding(horizontal = 14.dp, vertical = 8.dp), Arrangement.Center) {
             Text(e.name, style = Lk.sansStyle(15.sp, FontWeight.Medium), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(busy ?: if (e.possible) "Не установлено на телефоне" else "На телефон не ставится", style = Lk.sansStyle(13.sp, color = if (busy != null) Lk.accent else Lk.muted), maxLines = 1)
+            Text(busy ?: if (e.possible) L.t("extensions.not_installed_here") else L.t("extensions.impossible_here"), style = Lk.sansStyle(13.sp, color = if (busy != null) Lk.accent else Lk.muted), maxLines = 1)
         }
-        if (e.possible) PillButton("Установить", enabled = busy == null) { Extensions.install(e.id) }
+        if (e.possible) PillButton(L.t("extensions.install"), enabled = busy == null) { Extensions.install(e.id) }
     }
 }
 
@@ -107,10 +108,10 @@ private fun ExtensionIcon(icon: android.graphics.Bitmap?) = Box(Modifier.size(32
 
 private fun openExtensionMenu(e: Extensions.View) {
     Ui.menu = MenuSpec(e.name, e.description.ifEmpty { null }, buildList {
-        if (e.enabled && e.hasWindow) add(MenuAction(Lucide.Puzzle, "Открыть") { Extensions.press(e.id) })
-        if (e.enabled && e.hasOptions) add(MenuAction(Lucide.Settings, "Настройки") { Extensions.openOptions(e.id) })
-        if (e.fromStore) add(MenuAction(Lucide.ExternalLink, "Страница в Chrome Web Store") { openInNewTab(WebStore.pageOf(e.id)) })
-        add(MenuAction(Lucide.Trash2, "Удалить", divider = size > 0) { Ui.deletingExtension = e })
+        if (e.enabled && e.hasWindow) add(MenuAction(Lucide.Puzzle, L.t("common.open")) { Extensions.press(e.id) })
+        if (e.enabled && e.hasOptions) add(MenuAction(Lucide.Settings, L.t("extensions.menu_settings")) { Extensions.openOptions(e.id) })
+        if (e.fromStore) add(MenuAction(Lucide.ExternalLink, L.t("extensions.store_page")) { openInNewTab(WebStore.pageOf(e.id)) })
+        add(MenuAction(Lucide.Trash2, L.t("common.delete"), divider = size > 0) { Ui.deletingExtension = e })
     })
 }
 
@@ -119,30 +120,30 @@ private fun openExtensionMenu(e: Extensions.View) {
 fun ExtensionQuestions() {
     when (val q = Extensions.question) {
         null -> {}
-        is Extensions.Question.Install -> ConfirmDialog("Установить «${q.name}»?", { q.answer(false) }) {
+        is Extensions.Question.Install -> ConfirmDialog(L.t("extensions.install_title", "name" to q.name), { q.answer(false) }) {
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
-                Text("Версия ${q.version}", style = Lk.sansStyle(13.sp, color = Lk.muted))
+                Text(L.t("extensions.version", "version" to q.version), style = Lk.sansStyle(13.sp, color = Lk.muted))
                 Spacer(Modifier.height(10.dp))
-                Text(if (q.abilities.isEmpty()) "Особых разрешений не просит." else "Расширение сможет:", style = Lk.sansStyle(15.sp))
+                Text(if (q.abilities.isEmpty()) L.t("extensions.no_abilities") else L.t("extensions.abilities"), style = Lk.sansStyle(15.sp))
                 for (a in q.abilities) Text("• $a", Modifier.padding(top = 4.dp), style = Lk.sansStyle(15.sp))
                 Spacer(Modifier.height(10.dp))
-                Text("Останется выключенным, пока вы не включите его сами.", style = Lk.sansStyle(13.sp, color = Lk.muted))
+                Text(L.t("extensions.stays_disabled"), style = Lk.sansStyle(13.sp, color = Lk.muted))
             }
-            DialogButtons { PillButton("Отмена") { q.answer(false) }; PillButton("Установить", filled = true) { q.answer(true) } }
+            DialogButtons { PillButton(L.t("common.cancel")) { q.answer(false) }; PillButton(L.t("extensions.install"), filled = true) { q.answer(true) } }
         }
-        is Extensions.Question.WithoutData -> ConfirmDialog("Включить «${q.name}» без ваших настроек?", { Extensions.answerWithoutData(q, false) }) {
-            Text("Настройки с других устройств получить не удалось: ${q.why} Потом они уже не придут.", style = Lk.sansStyle(15.sp))
-            DialogButtons { PillButton("Отмена") { Extensions.answerWithoutData(q, false) }; PillButton("Включить", filled = true) { Extensions.answerWithoutData(q, true) } }
+        is Extensions.Question.WithoutData -> ConfirmDialog(L.t("extensions.without_settings_title", "name" to q.name), { Extensions.answerWithoutData(q, false) }) {
+            Text(L.t("extensions.without_settings_text", "reason" to q.why), style = Lk.sansStyle(15.sp))
+            DialogButtons { PillButton(L.t("common.cancel")) { Extensions.answerWithoutData(q, false) }; PillButton(L.t("extensions.enable"), filled = true) { Extensions.answerWithoutData(q, true) } }
         }
     }
     Ui.deletingExtension?.let { e ->
         fun close() { Ui.deletingExtension = null }
-        ConfirmDialog("Удалить «${e.name}»?", ::close) {
-            Text("Его настройки на телефоне сотрутся во всех профилях." + if (SyncHub.isEnabled) " «Удалить везде» уберёт расширение и с других устройств." else "", style = Lk.sansStyle(15.sp))
+        ConfirmDialog(L.t("extensions.delete_title", "name" to e.name), ::close) {
+            Text(L.t("extensions.delete_text") + if (SyncHub.isEnabled) " " + L.t("extensions.delete_everywhere_hint") else "", style = Lk.sansStyle(15.sp))
             DialogButtons {
-                PillButton("Отмена", onClick = ::close)
-                if (SyncHub.isEnabled) PillButton("Удалить везде") { close(); Extensions.uninstall(e.id, everywhere = true) }
-                PillButton(if (SyncHub.isEnabled) "Только с телефона" else "Удалить", filled = true) { close(); Extensions.uninstall(e.id, everywhere = !SyncHub.isEnabled) }
+                PillButton(L.t("common.cancel"), onClick = ::close)
+                if (SyncHub.isEnabled) PillButton(L.t("extensions.delete_everywhere")) { close(); Extensions.uninstall(e.id, everywhere = true) }
+                PillButton(if (SyncHub.isEnabled) L.t("extensions.delete_here") else L.t("common.delete"), filled = true) { close(); Extensions.uninstall(e.id, everywhere = !SyncHub.isEnabled) }
             }
         }
     }
@@ -157,17 +158,17 @@ private fun AddDialog(close: () -> Unit) {
     fun add() {
         if (id == null) return
         close()
-        if (Extensions.installed.any { it.id == id }) toast("Это расширение уже установлено") else { toast("Скачиваем расширение…"); Extensions.install(id) }
+        if (Extensions.installed.any { it.id == id }) toast(L.t("extensions.already_installed")) else { toast(L.t("extensions.downloading")); Extensions.install(id) }
     }
-    ConfirmDialog("Добавить расширение", close) {
-        Text("Вставьте ссылку на расширение из Chrome Web Store. На телефоне работают не все.", style = Lk.sansStyle(15.sp))
+    ConfirmDialog(L.t("extensions.add"), close) {
+        Text(L.t("extensions.add_text"), style = Lk.sansStyle(15.sp))
         Spacer(Modifier.height(12.dp))
         LaunchedEffect(Unit) { focus.requestFocus() }
         LkTextField(text, { text = it }, Modifier.focusRequester(focus), "https://chromewebstore.google.com/detail/…", KeyboardType.Uri) { add() }
         DialogButtons {
-            PillButton("Открыть магазин") { close(); openInNewTab("https://chromewebstore.google.com/") }
-            PillButton("Отмена", onClick = close)
-            PillButton("Добавить", filled = true, enabled = id != null) { add() }
+            PillButton(L.t("extensions.open_store")) { close(); openInNewTab("https://chromewebstore.google.com/") }
+            PillButton(L.t("common.cancel"), onClick = close)
+            PillButton(L.t("common.add"), filled = true, enabled = id != null) { add() }
         }
     }
 }

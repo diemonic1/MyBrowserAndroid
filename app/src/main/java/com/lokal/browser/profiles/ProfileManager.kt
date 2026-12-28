@@ -18,6 +18,7 @@ import com.lokal.browser.data.Session
 import com.lokal.browser.downloads.Downloads
 import com.lokal.browser.errors.ErrorReports
 import com.lokal.browser.ext.Extensions
+import com.lokal.browser.l10n.L
 import com.lokal.browser.sync.SyncHub
 import com.lokal.browser.web.Browser
 import kotlinx.coroutines.Dispatchers
@@ -66,28 +67,28 @@ object ProfileManager {
     fun switchTo(id: String, key: ByteArray? = null) {
         val info = AppData.profiles.of(id)
         if (info == null || id == AppData.profile.id || (!info.isDefault && !canOpenOthers())) { key?.fill(0); return }
-        work(info, null, "Не получилось открыть профиль", key) { open(id, key) }
+        work(info, null, L.t("profiles.error.not_opened"), key) { open(id, key) }
     }
 
     /** False — the WebView is too old, the user is told so. */
     fun canOpenOthers(): Boolean {
-        if (!WebProfiles.supported) onMessage("Обновите Android System WebView, чтобы пользоваться профилями")
+        if (!WebProfiles.supported) onMessage(L.t("profiles.webview_too_old"))
         return WebProfiles.supported
     }
 
     fun create(name: String) {
         if (!canOpenOthers()) return
         val new = ProfileInfo(ProfileInfo.newId(), name)
-        work(new, null, "Не получилось создать профиль") {
+        work(new, null, L.t("profiles.error.not_created")) {
             withContext(Dispatchers.IO) { AppData.changeProfiles { it.copy(items = it.items + new) } }
             open(new.id, null)
         }
     }
 
-    fun rename(id: String, name: String) = quick("Не получилось переименовать профиль") { AppData.changeProfiles { all -> all.change(id) { it.copy(name = name) } } }
+    fun rename(id: String, name: String) = quick(L.t("profiles.error.not_renamed")) { AppData.changeProfiles { all -> all.change(id) { it.copy(name = name) } } }
 
     /** Null — back to the one counted from the id. */
-    fun recolor(id: String, color: String?) = quick("Не получилось сохранить цвет") { AppData.changeProfiles { all -> all.change(id) { it.copy(color = color) } } }
+    fun recolor(id: String, color: String?) = quick(L.t("profiles.error.color_not_saved")) { AppData.changeProfiles { all -> all.change(id) { it.copy(color = color) } } }
 
     /** The private key, or null — the password is wrong. */
     suspend fun unlock(info: ProfileInfo, password: String): ByteArray? =
@@ -102,44 +103,44 @@ object ProfileManager {
 
     private fun encrypt(id: String, make: () -> ProfileVault.Keys) {
         val info = AppData.profiles.of(id)?.takeIf { !it.isDefault && !it.hasPassword } ?: return
-        work(info, "Шифруем данные…", "Не получилось зашифровать. Профиль остался без пароля") {
+        work(info, L.t("profiles.busy.encrypting"), L.t("profiles.error.not_encrypted")) {
             val keys = withContext(Dispatchers.Default) { make() }
             convert(id, keys.privateKey) {
                 ProfileSealing.seal(AppData.filesOf(id), keys) {
                     AppData.changeProfiles { all -> all.change(id) { it.copy(crypto = keys.crypto, notifyInBackground = false) } }
                 }
             }
-            onMessage("Пароль задан")
+            onMessage(L.t("profiles.password_set"))
         }
     }
 
     fun changePassword(id: String, key: ByteArray, password: String) {
         val info = AppData.profiles.of(id)?.takeIf { it.hasPassword } ?: return key.fill(0)
-        work(info, "Меняем пароль…", "Не получилось. Действует прежний пароль", key) {
+        work(info, L.t("profiles.busy.changing_password"), L.t("profiles.error.password_not_changed"), key) {
             try {
                 val crypto = withContext(Dispatchers.Default) { ProfileVault.rewrap(info.crypto!!, key, password) }
                 withContext(Dispatchers.IO) { AppData.changeProfiles { all -> all.change(id) { it.copy(crypto = crypto) } } }
             } finally {
                 key.fill(0)
             }
-            onMessage("Пароль изменён")
+            onMessage(L.t("profiles.password_changed"))
         }
     }
 
     fun removePassword(id: String, key: ByteArray) {
         val info = AppData.profiles.of(id)?.takeIf { it.hasPassword } ?: return key.fill(0)
-        work(info, "Расшифровываем данные…", "Не получилось снять пароль. Данные остались зашифрованными", key) {
+        work(info, L.t("profiles.busy.decrypting"), L.t("profiles.error.password_not_removed"), key) {
             convert(id, key) {
                 ProfileSealing.unseal(AppData.filesOf(id), key) { AppData.changeProfiles { all -> all.change(id) { it.copy(crypto = null) } } }
             }
-            onMessage("Пароль снят")
+            onMessage(L.t("profiles.password_removed"))
         }
     }
 
     /** Can't be undone: the user has confirmed it. The WebView's part goes at the next start ([WebProfiles.deleteMarked]). */
     fun delete(id: String) {
         val info = AppData.profiles.of(id)?.takeIf { !it.isDefault } ?: return
-        work(info, "Удаляем профиль…", "Не получилось удалить профиль") {
+        work(info, L.t("profiles.busy.deleting"), L.t("profiles.error.not_deleted")) {
             Downloads.stopOf(id)
             if (AppData.profile.id == id) open(ProfileInfo.DEFAULT_ID, null)
             withContext(Dispatchers.IO) {
@@ -149,7 +150,7 @@ object ProfileManager {
                     AppData.deleteFolder(id)
                 }
             }
-            onMessage("Профиль «${info.name}» удалён")
+            onMessage(L.t("profiles.deleted", "name" to info.name))
         }
     }
 

@@ -78,6 +78,8 @@ androidComponents {
 // The result goes to a file: the script shows it, Gradle's own output spoils Russian letters.
 val isServiceCheck = gradle.startParameter.taskNames.any { it.substringAfterLast(':') == "checkServices" }
 tasks.withType<Test>().configureEach {
+    // The tests read the language files themselves: a changed one must not leave the old result standing.
+    inputs.dir("src/main/assets/locales").withPathSensitivity(PathSensitivity.RELATIVE)
     if (isServiceCheck) {
         filter.includeTestsMatching("*.LiveServicesTest")
         outputs.upToDateWhen { false }

@@ -1,5 +1,6 @@
 package com.lokal.browser.downloads
 
+import com.lokal.browser.l10n.Russian
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -7,6 +8,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import java.io.ByteArrayOutputStream
 import java.io.IOException
@@ -17,6 +19,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.concurrent.thread
 
 class HttpDownloadTest {
+    @get:Rule val russian = Russian()
     private val content = ByteArray(200_000) { (it * 7).toByte() }
     private val requests = CopyOnWriteArrayList<Map<String, String>>()
     /** Path and headers of the request → the raw answer: head, body. */

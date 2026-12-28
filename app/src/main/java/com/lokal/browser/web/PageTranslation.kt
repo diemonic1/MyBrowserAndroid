@@ -10,6 +10,7 @@ import androidx.webkit.JavaScriptReplyProxy
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewOutcomeReceiver
 import com.lokal.browser.BrowserApp
+import com.lokal.browser.l10n.L
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -26,7 +27,7 @@ import org.json.JSONObject
 import java.io.IOException
 
 /**
- * Translation of one page into Russian (PC PageTranslation.cs). Text goes to the translator only after the user asked and only
+ * Translation of one page into the language of the app (PC PageTranslation.cs). Text goes to the translator only after the user asked and only
  * what is on the screen or near it, the rest — while scrolling. The script (assets/page-translate.js) lives in a world of its own: the
  * site doesn't see it and can't forbid it; the requests are the app's. Main thread only.
  */
@@ -47,6 +48,8 @@ class PageTranslation(web: WebView, private val tell: (String) -> Unit) {
     private var answer: CompletableDeferred<String>? = null
     private var asked = 0
     private val cache = HashMap<List<TextPart>, List<String>>()
+    /** The language of what is in [cache]. */
+    private var target = ""
 
     init { if (PageFiles.isSupported) attach(web) }
 
@@ -82,9 +85,10 @@ class PageTranslation(web: WebView, private val tell: (String) -> Unit) {
     fun close() = scope.cancel()
 
     fun start() {
-        if (!PageFiles.isSupported) return tell("Обновите Android System WebView, чтобы переводить страницы")
-        val page = frame ?: return tell("Страница ещё не открылась")
+        if (!PageFiles.isSupported) return tell(L.t("page.translation.webview_too_old"))
+        val page = frame ?: return tell(L.t("page.not_opened_yet"))
         job?.cancel()
+        if (target != L.web) { target = L.web; cache.clear() }
         state = State.Working
         stripShown = true
         job = scope.launch {
@@ -110,7 +114,7 @@ class PageTranslation(web: WebView, private val tell: (String) -> Unit) {
         val chunks = sample.getJSONArray("chunks").let { a -> (0 until a.length()).map(a::getString) }
         val lang = withContext(Dispatchers.Default) { PageLanguage.of(chunks, sample.optString("lang"), detect = PageLanguage::detect) }
         if (lang !is PageLanguage.Answer.Foreign) {
-            tell(if (lang == PageLanguage.Answer.Own) "Страница уже на русском" else "На странице нет текста для перевода")
+            tell(if (lang == PageLanguage.Answer.Own) L.t("page.translation.already_own_language") else L.t("page.translation.no_text"))
             state = State.None
             stripShown = false
             return
@@ -142,7 +146,7 @@ class PageTranslation(web: WebView, private val tell: (String) -> Unit) {
         }
         val missing = phrases.filter { it !in cache }.distinct()
         if (missing.isNotEmpty()) {
-            val texts = withContext(Dispatchers.IO) { Translator.translate(missing, from, PageLanguage.OWN, BrowserIdentity.userAgent) }
+            val texts = withContext(Dispatchers.IO) { Translator.translate(missing, from, target, BrowserIdentity.userAgent) }
             if (cache.size > 20_000) cache.clear()
             missing.forEachIndexed { i, phrase -> cache[phrase] = texts[i] }
         }

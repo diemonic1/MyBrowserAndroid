@@ -7,6 +7,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.lokal.browser.BrowserApp
 import com.lokal.browser.data.Session
+import com.lokal.browser.l10n.L
+import com.lokal.browser.l10n.LanguageMatch
 import com.lokal.browser.sync.JsonText
 import org.json.JSONArray
 import org.json.JSONObject
@@ -67,7 +69,7 @@ class RunningExtension private constructor(
     fun bootstrap(kind: String, popup: Boolean = false, nonce: String? = null): String {
         val content = kind == "content"
         val config = JsonText.of(
-            "id" to JsonText.quote(id), "base" to JsonText.quote(base), "port" to "\"$PORT\"", "kind" to "\"$kind\"",
+            "id" to JsonText.quote(id), "base" to JsonText.quote(base), "port" to "\"$PORT\"", "kind" to "\"$kind\"", "lang" to JsonText.quote(language),
             "manifest" to manifestText, "messages" to messagesText, "permissions" to JsonText.list(manifest.permissions),
             "hosts" to if (content) null else JsonText.list(manifest.hosts.map { it.text }),
             "hostRules" to if (content) null else JsonText.list(manifest.hosts.map { it.regex }),
@@ -78,6 +80,7 @@ class RunningExtension private constructor(
         return "$script($config)"
     }
 
+    private val language = LanguageMatch.chrome(L.language)
     /** As strings: they are parsed on the page only when asked for. */
     private val manifestText = JsonText.quote(manifest.toJson())
     private val messagesText = JsonText.quote(JSONObject().also { all ->

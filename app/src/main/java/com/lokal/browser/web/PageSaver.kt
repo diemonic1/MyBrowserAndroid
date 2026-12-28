@@ -18,6 +18,7 @@ import com.lokal.browser.data.ProfileInfo
 import com.lokal.browser.data.SavedPage
 import com.lokal.browser.data.SealedFolder
 import com.lokal.browser.data.strings
+import com.lokal.browser.l10n.L
 import com.lokal.browser.profiles.WebProfiles
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -89,7 +90,7 @@ class PageSaver(web: WebView, private val events: Events) {
                 if (isMain) {
                     frames.clear()
                     if (quiet) cancel()
-                    if (state is State.Working) fail("Страница открылась заново, сохранение прервано")
+                    if (state is State.Working) fail(L.t("page.saving.interrupted"))
                 }
                 frames += frame
             } else if (frame == working) message.data?.let {
@@ -103,9 +104,9 @@ class PageSaver(web: WebView, private val events: Events) {
     }
 
     fun start() {
-        if (!isSupported) return events.onMessage("Обновите Android System WebView, чтобы сохранять страницы")
+        if (!isSupported) return events.onMessage(L.t("page.saving.webview_too_old"))
         if (state is State.Working) return
-        if (frames.isEmpty()) return events.onMessage("Страница ещё не открылась")
+        if (frames.isEmpty()) return events.onMessage(L.t("page.not_opened_yet"))
         if (quiet) cancel()
         state = State.Working(0, 0)
         job = scope.launch {
@@ -126,9 +127,9 @@ class PageSaver(web: WebView, private val events: Events) {
                 delay(DONE_MS)
                 if (state is State.Done) state = State.None
             } catch (e: NoRoom) {
-                failed("На телефоне не хватает места")
+                failed(L.t("page.saving.no_room"))
             } catch (e: IOException) {
-                failed("Не получилось сохранить страницу")
+                failed(L.t("page.saving.failed"))
             } finally {
                 if (!saved) Thread { folder.deleteRecursively() }.start()
             }

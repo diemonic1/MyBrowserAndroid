@@ -1,5 +1,6 @@
 package com.lokal.browser.data
 
+import com.lokal.browser.l10n.L
 import org.json.JSONArray
 import org.json.JSONObject
 import java.time.Instant
@@ -80,7 +81,7 @@ data class Profiles(
                     ProfileColor.normal(it.stringOrNull("Color")),
                 )
             }.distinctBy { it.id }
-            val default = read.firstOrNull { it.isDefault }?.copy(crypto = null) ?: ProfileInfo(ProfileInfo.DEFAULT_ID, "Основной")
+            val default = read.firstOrNull { it.isDefault }?.copy(crypto = null) ?: ProfileInfo(ProfileInfo.DEFAULT_ID, L.t("profiles.default_name"))
             val deleted = o.optJSONArray("Deleted").strings()
                 .filter { ProfileInfo.isValidId(it) && it != ProfileInfo.DEFAULT_ID }.toSet()
             return Profiles(listOf(default) + read.filterNot { it.isDefault }, o.stringOrNull("Last") ?: ProfileInfo.DEFAULT_ID, deleted)

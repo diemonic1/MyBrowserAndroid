@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import com.lokal.browser.R
+import com.lokal.browser.l10n.L
 import com.lokal.browser.web.Browser
 import com.lokal.browser.web.Page
 import kotlin.math.roundToInt
@@ -119,7 +120,7 @@ class VideoWindow(private val activity: ComponentActivity) {
                 val place = Rect((p[0] * web.width).toInt(), (p[1] * web.height).toInt(), ((p[0] + p[2]) * web.width).toInt(), ((p[1] + p[3]) * web.height).toInt())
                 if (place.intersect(0, 0, web.width, web.height)) setSourceRectHint(place.apply { offset(at[0], at[1]) })
             }
-            val name = if (video.going) "Пауза" else "Продолжить"
+            val name = if (video.going) L.t("video.pause") else L.t("video.resume")
             val icon = Icon.createWithResource(activity, if (video.going) R.drawable.ic_pause else R.drawable.ic_play)
             val press = PendingIntent.getBroadcast(activity, 0, Intent(BUTTON).setPackage(activity.packageName), PendingIntent.FLAG_IMMUTABLE)
             setActions(listOf(RemoteAction(icon, name, name, press)))

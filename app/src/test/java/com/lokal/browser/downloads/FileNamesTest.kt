@@ -1,11 +1,14 @@
 package com.lokal.browser.downloads
 
+import com.lokal.browser.l10n.Russian
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Rule
 import org.junit.Test
 
 class FileNamesTest {
+    @get:Rule val russian = Russian()
     private fun guess(url: String, disposition: String? = null, given: String? = null, mime: String? = null) =
         FileNames.guess(url, disposition, given, mime) { mapOf("application/pdf" to "pdf", "text/plain" to "txt", "image/png" to "png")[it] }
 

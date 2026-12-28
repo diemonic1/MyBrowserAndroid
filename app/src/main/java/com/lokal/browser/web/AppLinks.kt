@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import com.lokal.browser.BrowserApp
+import com.lokal.browser.l10n.L
 import java.net.URISyntaxException
 import java.net.URLDecoder
 
@@ -60,21 +61,36 @@ object AppLinks {
         val rest = address.substringAfter(':').removePrefix("//").substringBefore('?')
         val to = runCatching { URLDecoder.decode(rest.replace("+", "%2B"), "UTF-8") }.getOrDefault(rest).filterNot { it.isISOControl() }.take(100)
         return when (scheme) {
-            "tel" -> Question.Kind.OpenApp("Позвонить?", to, "Позвонить")
-            "sms", "smsto" -> Question.Kind.OpenApp("Написать сообщение?", to, "Написать")
-            "mailto" -> Question.Kind.OpenApp("Написать письмо?", to, "Написать")
-            "geo" -> Question.Kind.OpenApp("Открыть карту?", "Место откроется в другой программе.", "Открыть")
-            "market" -> Question.Kind.OpenApp("Открыть магазин приложений?", "Сайт хочет показать страницу программы.", "Открыть")
+            "tel" -> Question.Kind.OpenApp(L.t("app_link.call_title"), to, L.t("app_link.call"))
+            "sms", "smsto" -> Question.Kind.OpenApp(L.t("app_link.message_title"), to, L.t("app_link.write"))
+            "mailto" -> Question.Kind.OpenApp(L.t("app_link.mail_title"), to, L.t("app_link.write"))
+            "geo" -> Question.Kind.OpenApp(L.t("app_link.map_title"), L.t("app_link.map_text"), L.t("common.open"))
+            "market" -> Question.Kind.OpenApp(L.t("app_link.store_title"), L.t("app_link.store_text"), L.t("common.open"))
             else -> {
-                val name = KNOWN[scheme] ?: APPS.entries.firstOrNull { app?.startsWith(it.key) == true }?.value
-                Question.Kind.OpenApp(if (name != null) "Открыть $name?" else "Открыть другую программу?", app ?: "Ссылка вида «${scheme.take(40)}:»", "Открыть")
+                val name = nameOf(scheme, app)
+                Question.Kind.OpenApp(if (name != null) L.t("app_link.open_title", "app" to name) else L.t("app_link.open_other_title"), app ?: L.t("app_link.link_kind", "scheme" to scheme.take(40)), L.t("common.open"))
             }
         }
     }
 
-    private val KNOWN = mapOf("tg" to "Telegram", "whatsapp" to "WhatsApp", "viber" to "Viber", "vk" to "ВКонтакте", "steam" to "Steam", "zoomus" to "Zoom", "skype" to "Skype")
-    private val APPS = mapOf(
-        "org.telegram" to "Telegram", "com.whatsapp" to "WhatsApp", "ru.yandex.yandexmaps" to "Яндекс Карты", "com.google.android.apps.maps" to "Google Карты",
-        "com.google.android.youtube" to "YouTube", "com.vkontakte" to "ВКонтакте", "com.valvesoftware.android" to "Steam",
-    )
+    private fun nameOf(scheme: String, app: String?): String? {
+        fun isApp(id: String) = app?.startsWith(id) == true
+        return when {
+            scheme == "tg" -> "Telegram"
+            scheme == "whatsapp" -> "WhatsApp"
+            scheme == "viber" -> "Viber"
+            scheme == "vk" -> L.t("app_link.app.vkontakte")
+            scheme == "steam" -> "Steam"
+            scheme == "zoomus" -> "Zoom"
+            scheme == "skype" -> "Skype"
+            isApp("org.telegram") -> "Telegram"
+            isApp("com.whatsapp") -> "WhatsApp"
+            isApp("ru.yandex.yandexmaps") -> L.t("app_link.app.yandex_maps")
+            isApp("com.google.android.apps.maps") -> L.t("app_link.app.google_maps")
+            isApp("com.google.android.youtube") -> "YouTube"
+            isApp("com.vkontakte") -> L.t("app_link.app.vkontakte")
+            isApp("com.valvesoftware.android") -> "Steam"
+            else -> null
+        }
+    }
 }

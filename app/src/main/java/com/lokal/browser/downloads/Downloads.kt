@@ -18,6 +18,7 @@ import com.lokal.browser.data.AppData
 import com.lokal.browser.data.Download
 import com.lokal.browser.data.HistoryEntry
 import com.lokal.browser.errors.ErrorReports
+import com.lokal.browser.l10n.L
 import com.lokal.browser.profiles.WebProfiles
 import com.lokal.browser.web.AppLinks
 import com.lokal.browser.web.BrowserIdentity
@@ -82,7 +83,7 @@ object Downloads {
     /** The profile is being closed for good or locked: its list can't be written after that. */
     fun stopOf(profile: String) {
         for ((id, k) in known.entries.toList()) if (k.profile == profile) {
-            if (k.item.active) stop(id) { it.copy(state = Download.State.Failed, error = "Загрузка прервалась: профиль закрылся", file = null) }
+            if (k.item.active) stop(id) { it.copy(state = Download.State.Failed, error = L.t("downloads.interrupted.profile_closed"), file = null) }
             known.remove(id)
         }
     }
@@ -139,7 +140,7 @@ object Downloads {
 
     /** Android doesn't let the service work any longer. */
     fun stopBySystem() = recent.filter { it.active }.forEach { d ->
-        stop(d.id) { it.copy(state = Download.State.Failed, error = "Android остановил долгую загрузку", file = null) }
+        stop(d.id) { it.copy(state = Download.State.Failed, error = L.t("downloads.interrupted.by_android"), file = null) }
     }
 
     private fun stop(id: String, result: (Download) -> Download) {
@@ -266,14 +267,14 @@ object Downloads {
 
 /** "3,4 МБ" */
 fun sizeText(bytes: Long): String = when {
-    bytes < 1024 -> "$bytes Б"
-    bytes < 1024 * 1024 -> "${bytes / 1024} КБ"
-    bytes < 1024L * 1024 * 1024 -> "%.1f МБ".format(RU, bytes / 1048576.0)
-    else -> "%.2f ГБ".format(RU, bytes / 1073741824.0)
+    bytes < 1024 -> L.t("size.bytes", "size" to bytes)
+    bytes < 1024 * 1024 -> L.t("size.kilobytes", "size" to bytes / 1024)
+    bytes < 1024L * 1024 * 1024 -> L.t("size.megabytes", "size" to L.number(bytes / 1048576.0, 1))
+    else -> L.t("size.gigabytes", "size" to L.number(bytes / 1073741824.0, 2))
 }
 
 fun progressText(p: Downloads.Progress): String =
-    (if (p.size != null) "${sizeText(p.got)} из ${sizeText(p.size)}" else sizeText(p.got)) + if (p.speed > 0) " · ${sizeText(p.speed)}/с" else ""
+    (if (p.size != null) L.t("downloads.progress_of", "got" to sizeText(p.got), "total" to sizeText(p.size)) else sizeText(p.got)) + if (p.speed > 0) " · " + L.t("downloads.speed", "size" to sizeText(p.speed)) else ""
 
 /** All running downloads as one, 0–100; null — not known. */
 fun overallPercent(all: List<Downloads.Progress>, waiting: Int): Int? {
@@ -282,4 +283,3 @@ fun overallPercent(all: List<Downloads.Progress>, waiting: Int): Int? {
     return if (size <= 0) null else (all.sumOf { it.got } * 100 / size).toInt().coerceIn(0, 100)
 }
 
-private val RU = java.util.Locale("ru")

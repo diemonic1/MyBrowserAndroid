@@ -14,6 +14,7 @@ import com.lokal.browser.BrowserApp
 import com.lokal.browser.R
 import com.lokal.browser.data.AppData
 import com.lokal.browser.errors.ErrorReports
+import com.lokal.browser.l10n.L
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -66,7 +67,7 @@ object Backgrounds {
             } catch (e: Exception) {
                 // Broken or unknown pictures come in many kinds of exceptions.
                 if (e !is IOException) ErrorReports.report(e, unhandled = false)
-                toast("Не получилось открыть эту картинку")
+                toast(L.t("images.not_opened"))
             }
         }
     }

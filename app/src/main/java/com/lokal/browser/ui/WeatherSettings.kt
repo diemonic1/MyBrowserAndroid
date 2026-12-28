@@ -39,6 +39,7 @@ import com.lokal.browser.data.AppData
 import com.lokal.browser.data.City
 import com.lokal.browser.data.Settings
 import com.lokal.browser.data.WeatherSite
+import com.lokal.browser.l10n.L
 import com.lokal.browser.web.OpenMeteo
 import com.lokal.browser.web.WeatherNow
 import com.lokal.browser.web.isWebUrl
@@ -65,50 +66,50 @@ internal fun KeepWeather(city: City?, again: Int = 0) {
 private class CitiesFound(val cities: List<City>?)
 
 @Composable
-fun WeatherSettings() = SettingsPage("Погода") {
+fun WeatherSettings() = SettingsPage(L.t("weather.title")) {
     val settings = AppData.settings
     val city = settings.weatherCity
-    SwitchRow("Показывать на главном экране", settings.weatherOn) { on -> AppData.change { it.copy(weatherOn = on) } }
+    SwitchRow(L.t("weather.show"), settings.weatherOn) { on -> AppData.change { it.copy(weatherOn = on) } }
 
-    SectionLabel("Город", Modifier.padding(top = 12.dp))
+    SectionLabel(L.t("weather.city"), Modifier.padding(top = 12.dp))
     CitySearch { chosen -> AppData.change { it.copy(weatherCity = chosen) } }
     // Written down only when the finger lets go.
     var size by remember(settings.weatherSize) { mutableIntStateOf(settings.weatherSize) }
-    if (city == null) Hint("Введите название и выберите свой город из списка") else CityWeather(city, size)
+    if (city == null) Hint(L.t("weather.city_hint")) else CityWeather(city, size)
 
-    SectionLabel("Температура", Modifier.padding(top = 12.dp))
-    ChoiceRow("Градусы Цельсия, °C", !settings.weatherFahrenheit) { AppData.change { it.copy(weatherFahrenheit = false) } }
-    ChoiceRow("Градусы Фаренгейта, °F", settings.weatherFahrenheit) { AppData.change { it.copy(weatherFahrenheit = true) } }
-    SectionLabel("Значок", Modifier.padding(top = 12.dp))
-    ChoiceRow("Цветной", settings.weatherColored) { AppData.change { it.copy(weatherColored = true) } }
-    ChoiceRow("Одноцветный", !settings.weatherColored) { AppData.change { it.copy(weatherColored = false) } }
+    SectionLabel(L.t("weather.temperature"), Modifier.padding(top = 12.dp))
+    ChoiceRow(L.t("weather.celsius"), !settings.weatherFahrenheit) { AppData.change { it.copy(weatherFahrenheit = false) } }
+    ChoiceRow(L.t("weather.fahrenheit"), settings.weatherFahrenheit) { AppData.change { it.copy(weatherFahrenheit = true) } }
+    SectionLabel(L.t("weather.icon"), Modifier.padding(top = 12.dp))
+    ChoiceRow(L.t("weather.icon_colored"), settings.weatherColored) { AppData.change { it.copy(weatherColored = true) } }
+    ChoiceRow(L.t("weather.icon_plain"), !settings.weatherColored) { AppData.change { it.copy(weatherColored = false) } }
 
-    SectionLabel("Размер на главном экране: $size %", Modifier.padding(top = 12.dp))
+    SectionLabel(L.t("weather.size", "percent" to size), Modifier.padding(top = 12.dp))
     Slider(
-        size.toFloat(), { size = (it / 5).roundToInt() * 5 }, Modifier.padding(horizontal = 16.dp).label("Размер погоды"),
+        size.toFloat(), { size = (it / 5).roundToInt() * 5 }, Modifier.padding(horizontal = 16.dp).label(L.t("weather.size_label")),
         valueRange = Settings.WEATHER_SIZES.first.toFloat()..Settings.WEATHER_SIZES.last.toFloat(),
         onValueChangeFinished = { AppData.change { it.copy(weatherSize = size) } },
         colors = SliderDefaults.colors(thumbColor = Lk.accent, activeTrackColor = Lk.accent, inactiveTrackColor = Lk.border2),
     )
 
-    SectionLabel("По нажатию на погоду открывать", Modifier.padding(top = 12.dp))
-    for ((site, name) in listOf(WeatherSite.Yandex to "Яндекс Погода", WeatherSite.Gismeteo to "Gismeteo, Санкт-Петербург", WeatherSite.Other to "Другой сайт"))
+    SectionLabel(L.t("weather.tap_opens"), Modifier.padding(top = 12.dp))
+    for ((site, name) in listOf(WeatherSite.Yandex to L.t("weather.site.yandex"), WeatherSite.Gismeteo to L.t("weather.site.gismeteo"), WeatherSite.Other to L.t("weather.site.other")))
         ChoiceRow(name, settings.weatherSite == site) { AppData.change { it.copy(weatherSite = site) } }
     if (settings.weatherSite == WeatherSite.Other) {
         var typed by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue(settings.weatherSiteUrl)) }
         val focus = LocalFocusManager.current
         LkTextField(
             typed, { new -> typed = new; if (new.text != settings.weatherSiteUrl) AppData.change { it.copy(weatherSiteUrl = new.text) } },
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), "Адрес сайта", KeyboardType.Uri,
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), L.t("weather.site.address"), KeyboardType.Uri,
         ) { focus.clearFocus() }
-        if (siteAddress(typed.text)?.let(::isWebUrl) != true) Hint("Пока адреса нет, открывается Яндекс Погода")
+        if (siteAddress(typed.text)?.let(::isWebUrl) != true) Hint(L.t("weather.site.no_address_hint"))
     }
 
-    SectionLabel("Источник", Modifier.padding(top = 12.dp))
-    SourceLink("Данные о погоде: Open-Meteo.com", OpenMeteo.SITE)
-    SourceLink("Лицензия данных: CC BY 4.0", "https://creativecommons.org/licenses/by/4.0/")
-    SourceLink("Список городов: GeoNames", "https://www.geonames.org/")
-    Hint("Температура округлена до целых градусов. Обновляется раз в полчаса, пока открыт главный экран; Open-Meteo получает только название при поиске и координаты выбранного города.")
+    SectionLabel(L.t("weather.source"), Modifier.padding(top = 12.dp))
+    SourceLink(L.t("weather.source.data"), OpenMeteo.SITE)
+    SourceLink(L.t("weather.source.license"), "https://creativecommons.org/licenses/by/4.0/")
+    SourceLink(L.t("weather.source.cities"), "https://www.geonames.org/")
+    Hint(L.t("weather.source.hint"))
 }
 
 @Composable
@@ -130,12 +131,12 @@ private fun CitySearch(onChoose: (City) -> Unit) {
         found = try { CitiesFound(withContext(Dispatchers.IO) { OpenMeteo.cities(name) }) } catch (_: IOException) { CitiesFound(null) }
     }
     Column(Modifier.animateContentSize(Motion.move())) {
-        LkTextField(typed, { typed = it }, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), "Найти город", action = ImeAction.Search) { focus.clearFocus() }
+        LkTextField(typed, { typed = it }, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), L.t("weather.find_city"), action = ImeAction.Search) { focus.clearFocus() }
         val answer = found ?: return@Column
         val cities = answer.cities
         when {
-            cities == null -> Hint("Не удалось найти: нет связи с Open-Meteo")
-            cities.isEmpty() -> Hint("Такого города не нашлось. Попробуйте полное название")
+            cities == null -> Hint(L.t("weather.cities_no_connection"))
+            cities.isEmpty() -> Hint(L.t("weather.cities_not_found"))
             else -> for (c in cities) Column(
                 Modifier.fillMaxWidth().clickable {
                     typed = TextFieldValue()
@@ -170,13 +171,13 @@ private fun CityWeather(city: City, size: Int) {
                     WeatherIcon(weather.sky, weather.isDay, settings.weatherColored, Lk.white, 38.dp * (size / 100f))
                 }
                 Text(weather.text, style = Lk.sansStyle(15.sp), modifier = Modifier.padding(top = 6.dp))
-                Text("Получено в " + TIME.format(Instant.ofEpochMilli(weather.at).atZone(ZoneId.systemDefault())), style = Lk.sansStyle(13.sp, color = Lk.muted))
+                Text(L.t("weather.received_at", "time" to (TIME.format(Instant.ofEpochMilli(weather.at).atZone(ZoneId.systemDefault())))), style = Lk.sansStyle(13.sp, color = Lk.muted))
             }
             WeatherNow.failed -> {
-                Text("Не удалось получить погоду. Проверьте интернет.", style = Lk.sansStyle(14.sp, color = Lk.muted), modifier = Modifier.padding(vertical = 10.dp))
-                Box { PillButton("Повторить") { again++ } }
+                Text(L.t("weather.not_received"), style = Lk.sansStyle(14.sp, color = Lk.muted), modifier = Modifier.padding(vertical = 10.dp))
+                Box { PillButton(L.t("common.retry")) { again++ } }
             }
-            else -> Text("Узнаём погоду…", style = Lk.sansStyle(14.sp, color = Lk.muted), modifier = Modifier.padding(top = 10.dp))
+            else -> Text(L.t("weather.loading"), style = Lk.sansStyle(14.sp, color = Lk.muted), modifier = Modifier.padding(top = 10.dp))
         }
     }
 }

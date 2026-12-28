@@ -5,6 +5,7 @@ import com.lokal.browser.data.SavedPage
 import com.lokal.browser.data.SiteAccess
 import com.lokal.browser.data.AppData
 import com.lokal.browser.ext.Extensions
+import com.lokal.browser.l10n.L
 import com.lokal.browser.profiles.ProfileManager
 import com.lokal.browser.web.Browser
 import com.lokal.browser.web.FileChooser
@@ -25,7 +26,7 @@ fun openInput(text: String) {
 
 /** From the history and bookmarks: in the page they were opened over, as on the PC; over the main screen — in a new tab. */
 fun openSaved(url: String) {
-    if (!isWebUrl(url)) return toast("Такой адрес на телефоне не открывается")
+    if (!isWebUrl(url)) return toast(L.t("browser.address_not_for_phone"))
     val page = Browser.current.takeIf { Screen.Page in Ui.nav.screens }
     if (page != null) page.load(url) else Browser.openTab(url)
     Ui.open(Screen.Page)
@@ -87,13 +88,13 @@ fun connectBrowser() {
     Extensions.onShowTab = { Extensions.closeWindow(); showTab(it) }
     Extensions.onCloseTab = ::closeTab
     FileChooser.onChoose = ::openFileSourceMenu
-    SiteRequests.onLocationOff = { toast("На телефоне выключена геолокация") }
+    SiteRequests.onLocationOff = { toast(L.t("sites.location_off")) }
     SiteRequests.onBlockedByAndroid = onBlocked@{
         toast(
             when (it) {
-                SiteAccess.Camera -> "Камера для MyBrowser запрещена в настройках телефона"
-                SiteAccess.Microphone -> "Микрофон для MyBrowser запрещён в настройках телефона"
-                SiteAccess.Location -> "Местоположение для MyBrowser запрещено в настройках телефона"
+                SiteAccess.Camera -> L.t("sites.camera_forbidden")
+                SiteAccess.Microphone -> L.t("sites.microphone_forbidden")
+                SiteAccess.Location -> L.t("sites.location_forbidden")
                 SiteAccess.ProtectedVideo -> return@onBlocked // Android never asks about it
             },
         )

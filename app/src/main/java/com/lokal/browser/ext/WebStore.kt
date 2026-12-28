@@ -4,6 +4,7 @@ import com.lokal.browser.downloads.FileSink
 import com.lokal.browser.downloads.HttpDownload
 import com.lokal.browser.downloads.HttpError
 import com.lokal.browser.downloads.SinkError
+import com.lokal.browser.l10n.L
 import org.w3c.dom.Element
 import java.io.File
 import java.io.IOException
@@ -35,22 +36,29 @@ object WebStore {
         val none = object : HttpDownload.Cookies { override fun get(url: String): String? = null; override fun set(url: String, cookie: String) {} }
         try {
             HttpDownload(url, agent, { null }, none, { Thread.currentThread().isInterrupted }).run({ head ->
-                if (!head.url.startsWith("https://")) throw ExtensionError("Магазин ответил по незащищённому адресу")
+                if (!head.url.startsWith("https://")) throw ExtensionError(L.t("extensions.error.store_not_secure"))
                 object : FileSink {
                     private var got = 0L
                     override fun reset() { got = 0; to.writeBytes(ByteArray(0)) }
                     override fun write(bytes: ByteArray, count: Int) {
                         got += count
-                        if (got > MAX_PACKAGE) throw SinkError(ExtensionError("Расширение слишком большое"))
+                        if (got > MAX_PACKAGE) throw SinkError(ExtensionError(L.t("extensions.error.too_big")))
                         try { java.io.FileOutputStream(to, true).use { it.write(bytes, 0, count) } } catch (e: IOException) { throw SinkError(e) }
                     }
                 }.also { it.reset() }
             }, onProgress)
         } catch (e: IOException) {
             throw if (e is ExtensionError) e else (e.cause as? ExtensionError)
-                ?: ExtensionError(if (e is HttpError && e.code in setOf(204, 404)) "Такого расширения в Chrome Web Store нет" else HttpDownload.errorText(e).replace("файл", "расширение"))
+                ?: ExtensionError(if (e is HttpError && e.code in setOf(204, 404)) L.t("extensions.error.not_in_store") else errorText(e))
         }
-        if (to.length() == 0L) throw ExtensionError("Магазин не отдал это расширение")
+        if (to.length() == 0L) throw ExtensionError(L.t("extensions.error.store_gave_nothing"))
+    }
+
+    /** As of any download, but what speaks of the file speaks of the extension. */
+    private fun errorText(e: IOException): String = when {
+        e is HttpError && e.code in HttpDownload.FORBIDDEN -> L.t("extensions.error.forbidden", "code" to e.code)
+        e is SinkError && !HttpDownload.isNoRoom(e) -> L.t("extensions.error.not_written")
+        else -> HttpDownload.errorText(e)
     }
 
     /** Which of the extensions ([installed]: id → version) have a newer version in the store. */

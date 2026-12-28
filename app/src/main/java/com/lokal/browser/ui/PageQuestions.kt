@@ -35,6 +35,7 @@ import com.lokal.browser.data.AppData
 import com.lokal.browser.data.SiteAccess
 import com.lokal.browser.downloads.Downloads
 import com.lokal.browser.downloads.sizeText
+import com.lokal.browser.l10n.L
 import com.lokal.browser.web.Answer
 import com.lokal.browser.web.Browser
 import com.lokal.browser.web.DefaultBrowser
@@ -52,36 +53,43 @@ fun PageQuestions() {
     key(question) {
         when (val kind = question.kind) {
             is Kind.Script -> ScriptQuestion(kind, ::answer)
-            Kind.Leave -> Ask("Покинуть страницу?", "Внесённые изменения могут не сохраниться.", ::answer) {
-                PillButton("Остаться") { answer(null) }
-                PillButton("Покинуть", filled = true) { answer(Answer()) }
+            Kind.Leave -> Ask(L.t("site_question.leave_title"), L.t("site_question.leave_text"), ::answer) {
+                PillButton(L.t("site_question.stay")) { answer(null) }
+                PillButton(L.t("site_question.leave"), filled = true) { answer(Answer()) }
             }
             is Kind.Login -> LoginQuestion(kind, ::answer)
             is Kind.Access -> Ask(accessTitle(kind), accessText(kind), ::answer) {
-                PillButton("Запретить") { answer(Answer(other = true)) }
-                PillButton("Разрешить", filled = true) { answer(Answer()) }
+                PillButton(L.t("site_question.forbid")) { answer(Answer(other = true)) }
+                PillButton(L.t("site_question.allow"), filled = true) { answer(Answer()) }
             }
             is Kind.OpenApp -> Ask(kind.title, kind.text, ::answer) {
-                PillButton("Отмена") { answer(null) }
+                PillButton(L.t("common.cancel")) { answer(null) }
                 PillButton(kind.button, filled = true) { answer(Answer()) }
             }
         }
     }
 }
 
-private fun accessTitle(q: Kind.Access): String = "Разрешить ${q.site} " + when {
-    SiteAccess.Location in q.wanted -> "узнать, где вы находитесь?"
-    q.wanted == setOf(SiteAccess.ProtectedVideo) -> "показывать защищённое видео?"
-    else -> listOfNotNull(
-        "камеру".takeIf { SiteAccess.Camera in q.wanted },
-        "микрофон".takeIf { SiteAccess.Microphone in q.wanted },
-        "защищённое видео".takeIf { SiteAccess.ProtectedVideo in q.wanted },
-    ).joinToString(" и ") + "?"
+private fun accessTitle(q: Kind.Access): String {
+    val site = q.site
+    val camera = SiteAccess.Camera in q.wanted
+    val microphone = SiteAccess.Microphone in q.wanted
+    val video = SiteAccess.ProtectedVideo in q.wanted
+    return when {
+        SiteAccess.Location in q.wanted -> L.t("site_question.allow_location", "site" to site)
+        camera && microphone && video -> L.t("site_question.allow_camera_microphone_video", "site" to site)
+        camera && microphone -> L.t("site_question.allow_camera_microphone", "site" to site)
+        camera && video -> L.t("site_question.allow_camera_video", "site" to site)
+        microphone && video -> L.t("site_question.allow_microphone_video", "site" to site)
+        camera -> L.t("site_question.allow_camera", "site" to site)
+        microphone -> L.t("site_question.allow_microphone", "site" to site)
+        else -> L.t("site_question.allow_video", "site" to site)
+    }
 }
 
 private fun accessText(q: Kind.Access): String = listOfNotNull(
-    "Для этого сайт сможет узнать идентификатор телефона.".takeIf { SiteAccess.ProtectedVideo in q.wanted },
-    if (q.inside != null) "Он открыт внутри страницы ${q.inside}." else "Ответ запомнится для этого сайта, изменить его можно в настройках.",
+    L.t("site_question.video_hint").takeIf { SiteAccess.ProtectedVideo in q.wanted },
+    if (q.inside != null) L.t("site_question.inside_page", "site" to q.inside) else L.t("site_question.answer_kept"),
 ).joinToString(" ")
 
 @Composable
@@ -106,7 +114,7 @@ internal fun DialogButtons(content: @Composable () -> Unit) {
 @Composable
 private fun ScriptQuestion(kind: Kind.Script, answer: (Answer?) -> Unit) {
     var text by remember { mutableStateOf(TextFieldValue(kind.default, TextRange(0, kind.default.length))) }
-    ConfirmDialog((if (kind.type == ScriptType.Alert) "Сообщение от " else "Вопрос от ") + kind.site, onDismiss = { answer(null) }) {
+    ConfirmDialog(if (kind.type == ScriptType.Alert) L.t("site_question.message_from", "site" to kind.site) else L.t("site_question.question_from", "site" to kind.site), onDismiss = { answer(null) }) {
         Body(kind.text)
         if (kind.type == ScriptType.Prompt) {
             Spacer(Modifier.height(12.dp))
@@ -115,9 +123,9 @@ private fun ScriptQuestion(kind: Kind.Script, answer: (Answer?) -> Unit) {
             LkTextField(text, { text = it }, Modifier.focusRequester(focus)) { answer(Answer(text.text)) }
         }
         DialogButtons {
-            if (kind.canMute) PillButton("Больше не показывать") { answer(Answer(other = true)) }
-            if (kind.type != ScriptType.Alert) PillButton("Отмена") { answer(null) }
-            PillButton("ОК", filled = true) { answer(Answer(text.text)) }
+            if (kind.canMute) PillButton(L.t("site_question.mute")) { answer(Answer(other = true)) }
+            if (kind.type != ScriptType.Alert) PillButton(L.t("common.cancel")) { answer(null) }
+            PillButton(L.t("common.ok"), filled = true) { answer(Answer(text.text)) }
         }
     }
 }
@@ -129,15 +137,15 @@ private fun LoginQuestion(kind: Kind.Login, answer: (Answer?) -> Unit) {
     val focus = remember { FocusRequester() }
     val next = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
-    ConfirmDialog("Вход на ${kind.site}", onDismiss = { answer(null) }) {
-        if (kind.again) Text("Неверный логин или пароль", Modifier.padding(bottom = 6.dp).appear(1f), style = Lk.sansStyle(13.sp, color = Lk.red))
-        if (!kind.secure) Text("Соединение не защищено: пароль могут увидеть другие в этой сети.", Modifier.padding(bottom = 6.dp), style = Lk.sansStyle(13.sp, color = Lk.muted))
-        LkTextField(login, { login = it }, Modifier.focusRequester(focus), "Логин", action = ImeAction.Next) { next.requestFocus() }
+    ConfirmDialog(L.t("site_question.login_title", "site" to kind.site), onDismiss = { answer(null) }) {
+        if (kind.again) Text(L.t("site_question.login_wrong"), Modifier.padding(bottom = 6.dp).appear(1f), style = Lk.sansStyle(13.sp, color = Lk.red))
+        if (!kind.secure) Text(L.t("site_question.login_not_secure"), Modifier.padding(bottom = 6.dp), style = Lk.sansStyle(13.sp, color = Lk.muted))
+        LkTextField(login, { login = it }, Modifier.focusRequester(focus), L.t("site_question.login_field"), action = ImeAction.Next) { next.requestFocus() }
         Spacer(Modifier.height(10.dp))
-        LkTextField(password, { password = it }, Modifier.focusRequester(next), "Пароль", KeyboardType.Password) { answer(Answer(login.text, password.text)) }
+        LkTextField(password, { password = it }, Modifier.focusRequester(next), L.t("common.password"), KeyboardType.Password) { answer(Answer(login.text, password.text)) }
         DialogButtons {
-            PillButton("Отмена") { answer(null) }
-            PillButton("Войти", filled = true, enabled = login.text.isNotEmpty()) { answer(Answer(login.text, password.text)) }
+            PillButton(L.t("common.cancel")) { answer(null) }
+            PillButton(L.t("site_question.login_button"), filled = true, enabled = login.text.isNotEmpty()) { answer(Answer(login.text, password.text)) }
         }
     }
 }
@@ -147,19 +155,19 @@ private fun LoginQuestion(kind: Kind.Login, answer: (Answer?) -> Unit) {
 fun DownloadQuestion() {
     val offers = Downloads.offers
     if (offers.isEmpty()) return
-    ConfirmDialog(if (offers.size == 1) "Скачать файл?" else "Скачать файлы: ${offers.size}?", onDismiss = Browser::refuseOffers) {
+    ConfirmDialog(if (offers.size == 1) L.t("downloads.offer.title_file") else L.t("downloads.offer.title_count", "count" to offers.size), onDismiss = Browser::refuseOffers) {
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
             for (o in offers) Column {
                 Text(o.name ?: shortAddress(o.url), style = Lk.sansStyle(15.sp, color = Lk.white))
                 Text(listOfNotNull(o.size?.let(::sizeText), shortAddress(o.page).takeIf { it.isNotEmpty() }).joinToString(" · "), style = Lk.sansStyle(13.sp, color = Lk.muted))
             }
             if (offers.any { it.name?.endsWith(".apk", true) == true }) {
-                Text("Это программа для Android. Ставьте её, только если доверяете сайту.", style = Lk.sansStyle(13.sp, color = Lk.red))
+                Text(L.t("downloads.offer.apk_warning"), style = Lk.sansStyle(13.sp, color = Lk.red))
             }
         }
         DialogButtons {
-            PillButton("Отмена", onClick = Browser::refuseOffers)
-            PillButton("Скачать", filled = true) { Downloads.answerOffers(true); toast("Загрузка началась") }
+            PillButton(L.t("common.cancel"), onClick = Browser::refuseOffers)
+            PillButton(L.t("downloads.offer.download"), filled = true) { Downloads.answerOffers(true); toast(L.t("downloads.started")) }
         }
     }
 }
@@ -176,11 +184,11 @@ fun DefaultBrowserQuestion() {
         show = false
         AppData.change { it.copy(defaultBrowserOffered = true) }
     }
-    ConfirmDialog("Сделать MyBrowser браузером по умолчанию?", onDismiss = ::close) {
-        Body("Ссылки из мессенджеров и других программ будут открываться здесь. Изменить это можно в настройках.")
+    ConfirmDialog(L.t("default_browser.question_title"), onDismiss = ::close) {
+        Body(L.t("default_browser.question_text"))
         DialogButtons {
-            PillButton("Не сейчас", onClick = ::close)
-            PillButton("Сделать", filled = true) { close(); DefaultBrowser.ask() }
+            PillButton(L.t("common.not_now"), onClick = ::close)
+            PillButton(L.t("default_browser.question_button"), filled = true) { close(); DefaultBrowser.ask() }
         }
     }
 }

@@ -1,12 +1,15 @@
 package com.lokal.browser.ui
 
+import com.lokal.browser.l10n.Russian
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 import java.time.LocalDateTime
 
 class ClockFaceTest {
+    @get:Rule val russian = Russian()
     private val at = LocalDateTime.of(2026, 12, 24, 0, 5, 59, 250_000_000)
 
     @Test fun saysTheTimeAndTheDate() {

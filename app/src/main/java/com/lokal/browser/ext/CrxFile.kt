@@ -1,5 +1,6 @@
 package com.lokal.browser.ext
 
+import com.lokal.browser.l10n.L
 import java.io.EOFException
 import java.io.File
 import java.io.RandomAccessFile
@@ -43,11 +44,11 @@ class CrxFile private constructor(val id: String, val publicKey: String, private
         } catch (_: EOFException) {
             throw broken()
         } catch (_: GeneralSecurityException) {
-            throw ExtensionError("Подпись расширения не сошлась — оно не установлено")
+            throw ExtensionError(L.t("extensions.error.bad_signature"))
         }
 
-        private fun broken() = ExtensionError("Это не пакет расширения или он испорчен")
-        private fun unsigned() = ExtensionError("Подпись расширения не сошлась — оно не установлено")
+        private fun broken() = ExtensionError(L.t("extensions.error.not_a_package"))
+        private fun unsigned() = ExtensionError(L.t("extensions.error.bad_signature"))
 
         private fun read(f: RandomAccessFile, file: File, id: String, store: Boolean): CrxFile {
             val start = ByteArray(12).also(f::readFully)
@@ -63,7 +64,7 @@ class CrxFile private constructor(val id: String, val publicKey: String, private
             }
             val data = signed ?: throw broken()
             val crxId = fields(data).toMap()[1]?.takeIf { it.size == 16 }?.let(ExtensionId::text) ?: throw broken()
-            if (crxId != id) throw ExtensionError("Пришло другое расширение — оно не установлено")
+            if (crxId != id) throw ExtensionError(L.t("extensions.error.another_came"))
             if (proofs.isEmpty()) throw unsigned()
 
             val signatures = proofs.map { (kind, key, _) ->

@@ -1,11 +1,14 @@
 package com.lokal.browser.sync
 
+import com.lokal.browser.l10n.Russian
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Rule
 import org.junit.Test
 
 class RequestStatsTest {
+    @get:Rule val russian = Russian()
     private var month = "2026-12"
     private val stats = RequestStats { month }
     private fun saved(s: RequestStats) = JSONObject(s.toSave()!!.toString())

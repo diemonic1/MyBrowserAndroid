@@ -17,6 +17,7 @@ import com.lokal.browser.data.AppData
 import com.lokal.browser.data.JsonStore
 import com.lokal.browser.data.Session
 import com.lokal.browser.errors.ErrorReports
+import com.lokal.browser.l10n.L
 import com.lokal.browser.profiles.WebProfiles
 import com.lokal.browser.sync.SyncHub
 import com.lokal.browser.web.SavedCopy
@@ -228,18 +229,18 @@ object Extensions {
             setState(id, state.copy(enabled = false))
             return refresh()
         }
-        if (!isSupported) return onMessage("Обновите Android System WebView, чтобы пользоваться расширениями")
+        if (!isSupported) return onMessage(L.t("extensions.webview_too_old"))
         if (id in running) return
         scope.launch {
             work.withLock {
-                val ext = doing(id, "Включаем…") {
+                val ext = doing(id, L.t("extensions.busy.enabling")) {
                     withContext(Dispatchers.IO) { openOrNull(e, s) }?.also { x -> if (x.rules != null) withContext(rulesWork.asCoroutineDispatcher()) { } }
-                } ?: return@launch onMessage("Не получилось включить расширение: его пакет испорчен")
+                } ?: return@launch onMessage(L.t("extensions.not_enabled_broken"))
                 var next = state.copy(enabled = true)
                 // Settings made on another device come once, before the first start (SYNC.md, 5.4); never over what is already here.
                 if (!state.seeded && !withoutData && SyncHub.isEnabled && !AppData.profile.hasPassword && ext.storage.all("local").isEmpty() && ext.storage.all("sync").isEmpty()) {
                     try {
-                        doing(id, "Забираем настройки с других устройств…") {
+                        doing(id, L.t("extensions.busy.getting_settings")) {
                             val found = SyncHub.extensionData(s.id, id)?.let { withContext(Dispatchers.Default) { ProfileExtension.readShared(it) } }
                             for ((area, items) in found.orEmpty()) { ext.storage.load(area, items); ext.saveStorage(area) }
                         }
@@ -304,7 +305,7 @@ object Extensions {
             if (described) AppData.onEdit(false)
             val others = withContext(Dispatchers.IO) {
                 library.known.filterKeys { id -> library.installed.none { it.id == id } }.map { (id, v) ->
-                    Offered(id, SharedExtension.nameIn(v) ?: KNOWN[id] ?: "Расширение $id", SharedExtension.iconIn(v)?.let(IconFetch::decode), SharedExtension.parse(id, v) != null)
+                    Offered(id, SharedExtension.nameIn(v) ?: KNOWN[id] ?: L.t("extensions.unnamed_with_id", "id" to id), SharedExtension.iconIn(v)?.let(IconFetch::decode), SharedExtension.parse(id, v) != null)
                 }.sortedBy { it.name.lowercase() }
             }
             if (session !== s) return@launch
@@ -316,10 +317,16 @@ object Extensions {
         }
     }
 
+    /** Names and descriptions in the list; a running extension takes the new language when it starts next. */
+    fun languageChanged() {
+        infos.clear()
+        refresh()
+    }
+
     private fun infoOf(pack: File, e: InstalledExtension): Info = try {
         ExtPackage(pack).use { p -> ExtManifest.parse(p::read).let { Info(it.name, it.description, RunningExtension.iconOf(p, it), it.hasAction, it.options != null) } }
     } catch (_: IOException) {
-        Info(KNOWN[e.id] ?: "Расширение", "Пакет испорчен. Удалите расширение и установите снова", null, false, false, broken = true)
+        Info(KNOWN[e.id] ?: L.t("extensions.unnamed"), L.t("extensions.broken_reinstall"), null, false, false, broken = true)
     }
 
     /** Small enough for the shared list; null — couldn't make it so. */
@@ -339,13 +346,13 @@ object Extensions {
     /** The user has pressed "Установить". */
     fun install(id: String) {
         if (id in busy || AppData.extensions.installed.any { it.id == id }) return
-        if (!isSupported) return onMessage("Обновите Android System WebView, чтобы пользоваться расширениями")
+        if (!isSupported) return onMessage(L.t("extensions.webview_too_old"))
         scope.launch {
             try {
-                val got = doing(id, "Скачиваем…") { withContext(Dispatchers.IO) { AppData.extensions }; get(id, AppData.extensions.known[id]) }
+                val got = doing(id, L.t("extensions.busy.downloading")) { withContext(Dispatchers.IO) { AppData.extensions }; get(id, AppData.extensions.known[id]) }
                 question = Question.Install(got.name, got.icon, got.version, got.abilities) { yes ->
                     question = null
-                    if (!yes) got.zip.delete() else scope.launch { try { put(id, got); onMessage("Установлено. Включите расширение, когда понадобится") } catch (e: IOException) { failed(e) } }
+                    if (!yes) got.zip.delete() else scope.launch { try { put(id, got); onMessage(L.t("extensions.installed_hint")) } catch (e: IOException) { failed(e) } }
                 }
             } catch (e: IOException) {
                 failed(e)
@@ -353,23 +360,23 @@ object Extensions {
         }
     }
 
-    private fun failed(e: IOException) = onMessage((e as? ExtensionError)?.message ?: (e as? com.lokal.browser.sync.SyncException)?.message ?: "Не получилось записать расширение на телефон")
+    private fun failed(e: IOException) = onMessage((e as? ExtensionError)?.message ?: (e as? com.lokal.browser.sync.SyncException)?.message ?: L.t("extensions.error.not_written_to_phone"))
 
     /** A checked package that waits to be installed. */
     private class Got(val zip: File, val fromStore: Boolean, val version: String, val hash: String?, val name: String, val icon: Bitmap?, val abilities: List<String>)
 
     /** [record] — of the shared list; null — from the store. */
     private suspend fun get(id: String, record: String?): Got {
-        val shared = if (record == null) SharedExtension(id, true, null, null) else SharedExtension.parse(id, record) ?: throw ExtensionError("Это расширение на телефон не установить")
+        val shared = if (record == null) SharedExtension(id, true, null, null) else SharedExtension.parse(id, record) ?: throw ExtensionError(L.t("extensions.error.not_for_phone"))
         val zip = File.createTempFile("ext", ".zip", BrowserApp.instance.cacheDir)
         try {
             if (!shared.fromStore) {
-                val data = SyncHub.commonFile(shared.hash!!) ?: throw ExtensionError(if (SyncHub.isEnabled) "Пакета этого расширения в облаке пока нет" else "Это расширение приходит с других устройств: включите синхронизацию")
+                val data = SyncHub.commonFile(shared.hash!!) ?: throw ExtensionError(if (SyncHub.isEnabled) L.t("extensions.error.not_in_cloud") else L.t("extensions.error.needs_sync"))
                 withContext(Dispatchers.IO) { zip.writeBytes(data) }
             } else withContext(Dispatchers.IO) {
                 val crx = File.createTempFile("ext", ".crx", BrowserApp.instance.cacheDir)
                 try {
-                    WebStore.download(id, engine, com.lokal.browser.web.BrowserIdentity.userAgent, crx) { got, size -> size?.takeIf { it > 0 }?.let { all -> main.post { if (id in busy) busy = busy + (id to "Скачиваем: ${got * 100 / all}%") } } }
+                    WebStore.download(id, engine, com.lokal.browser.web.BrowserIdentity.userAgent, crx) { got, size -> size?.takeIf { it > 0 }?.let { all -> main.post { if (id in busy) busy = busy + (id to L.t("extensions.busy.downloading_percent", "percent" to (got * 100 / all))) } } }
                     CrxFile.check(crx, id).writeZip(zip)
                     val slim = File(zip.path + ".slim")
                     try { if (SlimPackage.make(zip, slim) && !slim.renameTo(zip)) throw IOException("Can't keep the package") } finally { slim.delete() }
@@ -411,7 +418,7 @@ object Extensions {
                     withContext(Dispatchers.IO) { AppData.extensions.uninstall(id, everywhere); cleanRules(AppData.extensions) }
                 } catch (e: IOException) {
                     ErrorReports.report(e, unhandled = false)
-                    onMessage("Не получилось удалить расширение")
+                    onMessage(L.t("extensions.error.not_deleted"))
                 }
             }
             if (everywhere) AppData.onEdit(false)
@@ -433,7 +440,7 @@ object Extensions {
             val record = library.known[e.id] ?: continue
             val new = SharedExtension.parse(e.id, record) ?: continue
             if (new.fromStore || new.hash == e.hash || e.id in busy) continue
-            try { doing(e.id, "Обновляем…") { put(e.id, get(e.id, record)) } } catch (_: IOException) { } // the next time
+            try { doing(e.id, L.t("extensions.busy.updating")) { put(e.id, get(e.id, record)) } } catch (_: IOException) { } // the next time
         }
     }
 
@@ -448,13 +455,13 @@ object Extensions {
             try {
                 if (asked) updateShared()
                 val newer = if (mine.isEmpty()) emptySet() else withContext(Dispatchers.IO) { WebStore.newer(mine, engine, com.lokal.browser.web.BrowserIdentity.userAgent) }
-                for (id in newer) if (id !in busy) doing(id, "Обновляем…") { put(id, get(id, null)) }
+                for (id in newer) if (id !in busy) doing(id, L.t("extensions.busy.updating")) { put(id, get(id, null)) }
                 withContext(Dispatchers.IO) { library.checked() }
-                if (asked) onMessage(if (newer.isEmpty()) "Новых версий нет" else "Расширения обновлены")
+                if (asked) onMessage(if (newer.isEmpty()) L.t("extensions.no_updates") else L.t("extensions.updated"))
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
                 if (e !is IOException && e !is org.xml.sax.SAXException) throw e
-                if (asked) onMessage((e as? ExtensionError)?.message ?: "Не получилось проверить обновления")
+                if (asked) onMessage((e as? ExtensionError)?.message ?: L.t("extensions.error.updates_not_checked"))
             }
         }
     }

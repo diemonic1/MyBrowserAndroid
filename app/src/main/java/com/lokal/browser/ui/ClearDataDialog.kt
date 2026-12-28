@@ -23,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.lokal.browser.data.AppData
+import com.lokal.browser.l10n.L
 import com.lokal.browser.web.Browser
 
 /** "Clear data": nothing is chosen beforehand, because it can't be brought back. */
@@ -32,21 +33,21 @@ fun ClearDataDialog(onClose: () -> Unit) {
     var sites by rememberSaveable { mutableStateOf(false) }
     var cache by rememberSaveable { mutableStateOf(false) }
     // Only of the open profile.
-    ConfirmDialog(if (AppData.profiles.items.size > 1) "Что удалить из «${AppData.profile.name}»?" else "Что удалить?", onDismiss = onClose) {
+    ConfirmDialog(if (AppData.profiles.items.size > 1) L.t("clear_data.title_of_profile", "name" to AppData.profile.name) else L.t("clear_data.title"), onDismiss = onClose) {
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
-            CheckRow("Историю", "Все открытые страницы и их копии для чтения без интернета. Закладки и загрузки останутся", history) { history = it }
-            CheckRow("Данные сайтов", "Cookie и всё, что сайты хранят на телефоне. На всех сайтах придётся войти заново", sites) { sites = it }
-            CheckRow("Кеш", "Картинки, файлы и копии страниц для чтения без интернета. Сайты скачают их снова", cache) { cache = it }
-            Text("Вернуть удалённое нельзя.", Modifier.padding(top = 6.dp), style = Lk.sansStyle(13.sp, color = Lk.muted))
+            CheckRow(L.t("clear_data.history"), L.t("clear_data.history_hint"), history) { history = it }
+            CheckRow(L.t("clear_data.sites"), L.t("clear_data.sites_hint"), sites) { sites = it }
+            CheckRow(L.t("clear_data.cache"), L.t("clear_data.cache_hint"), cache) { cache = it }
+            Text(L.t("clear_data.no_undo"), Modifier.padding(top = 6.dp), style = Lk.sansStyle(13.sp, color = Lk.muted))
         }
         Spacer(Modifier.height(14.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            PillButton("Удалить", filled = true, enabled = history || sites || cache) {
+            PillButton(L.t("common.delete"), filled = true, enabled = history || sites || cache) {
                 onClose()
                 if (history) AppData.deleteHistory { emptyList() }
-                if (sites || cache) Browser.clearSiteData(sites, cache) { toast("Удалено") } else toast("Удалено")
+                if (sites || cache) Browser.clearSiteData(sites, cache) { toast(L.t("clear_data.done")) } else toast(L.t("clear_data.done"))
             }
-            PillButton("Отмена", onClick = onClose)
+            PillButton(L.t("common.cancel"), onClick = onClose)
         }
     }
 }

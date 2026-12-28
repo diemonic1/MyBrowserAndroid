@@ -23,6 +23,7 @@ import com.lokal.browser.downloads.Downloads
 import com.lokal.browser.downloads.FileNames
 import com.lokal.browser.errors.ErrorReports
 import com.lokal.browser.ext.Extensions
+import com.lokal.browser.l10n.L
 import com.lokal.browser.profiles.WebProfiles
 
 /**
@@ -109,7 +110,7 @@ object Browser : Page.Events {
             return true
         }
         page.openCopy(saved, silent = true)
-        onMessage(page, "Сайт недоступен — открыта сохранённая страница")
+        onMessage(page, L.t("browser.saved_copy_opened"))
         return true
     }
 
@@ -382,10 +383,10 @@ object Browser : Page.Events {
             Downloads.Offer(file.url, address, FileNames.guess(file.url, file.disposition, given, mime, Downloads::extensionOf), mime, size, source),
         )
         when (file.url.substringBefore(':').lowercase()) {
-            "data" -> DataUrl.parse(file.url)?.let { offer(it.mime, it.bytes.size.toLong(), Downloads.Source.Bytes(it.bytes)) } ?: onMessage("Не получилось скачать файл")
+            "data" -> DataUrl.parse(file.url)?.let { offer(it.mime, it.bytes.size.toLong(), Downloads.Source.Bytes(it.bytes)) } ?: onMessage(L.t("downloads.not_downloaded"))
             "blob" -> findBlob(from, file.url) { blob ->
                 if (blob != null) offer(blob.mime, blob.size, Downloads.Source.Page(blob))
-                else onMessage(if (PageFiles.isSupported) "Страница уже удалила этот файл" else "Обновите Android System WebView, чтобы скачивать такие файлы")
+                else onMessage(if (PageFiles.isSupported) L.t("downloads.page_deleted_file") else L.t("downloads.webview_too_old"))
             }
             else -> offer(file.mime, file.size)
         }
@@ -406,7 +407,7 @@ object Browser : Page.Events {
 
     override fun onMessage(page: Page, text: String) { if (current === page) onMessage(text) }
 
-    override fun onNoApp() = onMessage("На телефоне нет программы для такой ссылки")
+    override fun onNoApp() = onMessage(L.t("browser.no_app_for_link"))
 
     override fun onIcon(page: Page, url: String, icon: Bitmap) {
         SiteIcons.fromPage(url, icon)

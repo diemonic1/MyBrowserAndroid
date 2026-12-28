@@ -1,5 +1,6 @@
 package com.lokal.browser.ext
 
+import com.lokal.browser.l10n.L
 import java.io.Closeable
 import java.io.File
 import java.io.IOException
@@ -51,7 +52,7 @@ class ExtPackage(private val file: File) : Closeable {
     private val entries: Map<String, ZipEntry>
 
     init {
-        zip = try { ZipFile(file) } catch (_: IOException) { throw ExtensionError("Пакет расширения испорчен") }
+        zip = try { ZipFile(file) } catch (_: IOException) { throw ExtensionError(L.t("extensions.error.package_broken")) }
         try {
             entries = read()
         } catch (e: IOException) {
@@ -65,11 +66,11 @@ class ExtPackage(private val file: File) : Closeable {
         var total = 0L
         for (e in zip.entries()) {
             if (e.isDirectory) continue
-            if (all.size >= MAX_FILES) throw ExtensionError("В пакете расширения слишком много файлов")
+            if (all.size >= MAX_FILES) throw ExtensionError(L.t("extensions.error.too_many_files"))
             // Such a package was made to do harm: Chrome doesn't take it either.
-            if (e.name.startsWith("/") || e.name.split('/').any { it == ".." } || PackagePath.of(e.name) != e.name) throw ExtensionError("В пакете расширения недопустимые имена файлов")
+            if (e.name.startsWith("/") || e.name.split('/').any { it == ".." } || PackagePath.of(e.name) != e.name) throw ExtensionError(L.t("extensions.error.bad_file_names"))
             total += e.size.coerceAtLeast(0)
-            if (total > MAX_TOTAL) throw ExtensionError("Расширение слишком большое")
+            if (total > MAX_TOTAL) throw ExtensionError(L.t("extensions.error.too_big"))
             all[e.name] = e
         }
         if (MANIFEST in all) return all
@@ -89,7 +90,7 @@ class ExtPackage(private val file: File) : Closeable {
     /** The whole file; one that turns out longer than it says, or than [limit], isn't read. */
     fun read(path: String, limit: Int = MAX_FILE): ByteArray? {
         val e = entries[path] ?: return null
-        if (e.size > limit) throw ExtensionError("Файл расширения слишком большой: $path")
+        if (e.size > limit) throw ExtensionError(L.t("extensions.error.file_too_big", "path" to path))
         return zip.getInputStream(e).use { it.limited(limit, path) }
     }
 
@@ -109,7 +110,7 @@ class ExtPackage(private val file: File) : Closeable {
             while (true) {
                 val n = read(part)
                 if (n < 0) return out.toByteArray()
-                if (out.size() + n > limit) throw ExtensionError("Файл расширения слишком большой: $path")
+                if (out.size() + n > limit) throw ExtensionError(L.t("extensions.error.file_too_big", "path" to path))
                 out.write(part, 0, n)
             }
         }

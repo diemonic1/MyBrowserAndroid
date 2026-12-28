@@ -35,6 +35,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.lokal.browser.R
 import com.lokal.browser.data.AppData
+import com.lokal.browser.l10n.L
 import com.lokal.browser.web.Weather
 import kotlinx.coroutines.delay
 import java.time.LocalDateTime
@@ -44,10 +45,9 @@ import java.util.Locale
 /** What the clock of the main screen says and in which colour. Pure. */
 object ClockFace {
     private val TIME = DateTimeFormatter.ofPattern("HH:mm", Locale.ROOT)
-    private val DATE = DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.forLanguageTag("ru"))
 
     fun time(at: LocalDateTime): String = TIME.format(at)
-    fun date(at: LocalDateTime): String = DATE.format(at)
+    fun date(at: LocalDateTime): String = L.date("dates.home_clock").format(at)
     /** Until the next minute, ms. */
     fun untilNext(at: LocalDateTime): Long = 60_000L - at.second * 1000L - at.nano / 1_000_000
 

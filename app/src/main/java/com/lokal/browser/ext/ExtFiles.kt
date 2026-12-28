@@ -3,6 +3,7 @@ package com.lokal.browser.ext
 import android.net.Uri
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
+import com.lokal.browser.l10n.L
 import java.io.ByteArrayInputStream
 import java.io.InputStream
 
@@ -75,9 +76,11 @@ object ExtFiles {
 
     /** The page itself is forbidden: the user has to know by whom. */
     fun blockedPage(ext: RunningExtension): WebResourceResponse {
-        val name = android.text.TextUtils.htmlEncode(ext.manifest.name)
-        val page = "<!doctype html><html lang=ru><meta charset=utf-8><meta name=viewport content='width=device-width'><title>Страница заблокирована</title><style>body{background:#111;color:#ddd;font:17px/1.5 sans-serif;" +
-            "margin:30vh auto 0;padding:0 28px;max-width:480px}h1{font-size:22px;color:#fff}</style><h1>Страница заблокирована</h1><p>Её не пускает расширение «$name». Чтобы всё-таки открыть её, выключите расширение в меню и обновите страницу."
+        fun html(text: String) = android.text.TextUtils.htmlEncode(text)
+        val title = html(L.t("extensions.blocked_page.title"))
+        val text = html(L.t("extensions.blocked_page.text", "name" to ext.manifest.name))
+        val page = "<!doctype html><html lang=${L.language}><meta charset=utf-8><meta name=viewport content='width=device-width'><title>$title</title><style>body{background:#111;color:#ddd;font:17px/1.5 sans-serif;" +
+            "margin:30vh auto 0;padding:0 28px;max-width:480px}h1{font-size:22px;color:#fff}</style><h1>$title</h1><p>$text"
         return answer(403, "Forbidden", "text/html", mapOf("Cache-Control" to "no-store", "Content-Security-Policy" to "default-src 'none'; style-src 'unsafe-inline'"), page.byteInputStream())
     }
 

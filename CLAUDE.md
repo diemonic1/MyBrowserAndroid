@@ -18,6 +18,9 @@ Android WebView. С пользователем общаться **по-русс�
   `../MyBrowserWindows/docs/SYNC.md`.
 - Инструменты и кеши — в стандартных местах (ниже), ничего из Unity не брать. `.cache/` в проекте — только для снимков, пакетов и файлов проверок.
 - Не коммитить `.cache/`, `build/`, `local.properties`, `keystore.properties`, ключи, `*.apk`.
+- **Закончил правку — сразу коммит и `git push` в `origin`**, без вопроса пользователю и не копя: тесты прошли, `assembleDebug` собрался. В коммит входит
+  `build-number.json`; сообщение — по-английски, что изменилось для пользователя, с номером версии (как в истории). Ставить на телефон не обязательно.
+  Пуш не прошёл — сказать пользователю, `--force` не использовать.
 
 ## Сборка
 Обычный Gradle-проект: `gradlew.bat` в корне (Gradle Wrapper 8.13). Всё лежит в стандартных местах, общих для всех проектов:
@@ -46,6 +49,7 @@ app/src/main/java/com/lokal/browser/
   data/      данные: AppData (состояние для экранов), JsonStore, ProfileFiles, ProfileColor (цвет профиля), модели — docs/agents/APPDATA.md;
              Bookmarks, History, Find (поиск в списках) — docs/agents/BOOKMARKS.md; SavedPages, SealedFolder (большие зашифрованные файлы) — docs/agents/SAVED_PAGES.md
   errors/    отчёты об ошибках — docs/agents/ERRORS.md
+  l10n/      L (тексты и язык программы), LanguageMatch, Plurals, TextFile, AssetTexts — docs/LOCALIZATION.md
   web/       Browser (вкладки и их страницы), Snapshots (снимки для карточек), Page, BrowserWebView, PageError, PanelRules, Detours (обход адресов, которые не открываются) — docs/agents/TABS.md;
              Address («адрес или поиск», короткий адрес), Suggest (подсказки), Services (популярные сервисы), BrowserIdentity (как представляемся сайтам, план 1.14)
              SiteIcons, IconFetch, LocalNetwork (значки сайтов) — docs/agents/HOME.md
@@ -71,11 +75,12 @@ app/src/main/java/com/lokal/browser/
              SavedPagesScreen, VideoWindow (картинка в картинке) — docs/agents/SAVED_PAGES.md;
              Browsing (действия с вкладками), AddressEditor (ввод адреса), BottomPanel, Menu (нижний лист), ErrorConsent, Components (кнопки, окно-вопрос, toast), Theme (Lk), Lucide
 app/src/debug/                     проверки по adb: TestErrorActivity (пробная ошибка, пропажа движка), TestPhotoActivity (поиск по своей картинке), TestSiteDataActivity (очистка на отдельном профиле), TestProfilesActivity (шифрование и аватарка), TestSyncActivity (ядро синхронизации и его скорость), TestRulesActivity (скорость правил блокировки), TestLookActivity (окно на боку и крупный шрифт без настроек телефона), TestViewsActivity (виды с выдуманными данными: чужие вкладки, капсулы, журнал, скриншот, цвета профилей), TestShotActivity (скриншот всей страницы), TestIconsActivity (значки страниц одного сайта)
+app/src/main/assets/locales/       тексты программы, файл на язык; `ru.json` — исходный
 app/src/main/assets/page-translate.js  скрипт перевода, копия с ПК
 app/src/main/assets/page-save.js  скрипт сохранения страницы
 app/src/main/assets/site-icon.js  значок для сайта без своего, копия с ПК (`DomainIcon.cs`)
 app/src/main/assets/ext/chrome.js  `chrome.*` для расширений
-app/src/test/                      тесты на JVM: data, downloads, errors, ext, profiles, sync, ui, web; `resources/sync-vectors.json` — копия с ПК
+app/src/test/                      тесты на JVM: data, downloads, errors, ext, l10n, profiles, sync, ui, web; `resources/sync-vectors.json` — копия с ПК
 docs/agents/WEBVIEW.md             что умеет WebView, числа и обходы — читать перед работой со страницами
 docs/SOURCES_NOTES.md              где в образцах лежит нужное каждому этапу
 docs/checks/                       что проверить руками: ACCEPTANCE.md — общий список, stage-<N>.md — подробно по этапам
@@ -86,5 +91,6 @@ tools/ext_check/                   тестовые расширения и ст
 tools/lucide2kt.mjs                значки: список внутри, создаёт ui/Lucide.kt; сами значки — `node_modules/lucide-react/dist/esm/icons` видеоплеера для ПК
 tools/make_icon.py                 иконка приложения из ../MyBrowserWindows/Assets/app.ico
 ```
+**Видимого текста в коде нет** — только через ключ: `L.t("…")`, сам текст в `ru.json`; файлы других языков не трогать (`docs/LOCALIZATION.md`).
 Вопросы пользователю — только своим окном (`ConfirmDialog`).
 Высота строки с текстом — `dp.forText()` (`Components`), иначе крупный шрифт телефона обрежется.

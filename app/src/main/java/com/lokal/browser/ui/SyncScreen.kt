@@ -39,6 +39,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.lokal.browser.errors.ErrorReports
+import com.lokal.browser.l10n.L
 import com.lokal.browser.sync.SyncException
 import com.lokal.browser.sync.SyncHub
 import com.lokal.browser.sync.SyncQuestion
@@ -84,7 +85,7 @@ private object SyncActions {
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
                 failed = true
-                result = if (e is SyncException) e.message else "Не получилось: ошибка на телефоне. Проверьте, есть ли свободное место."
+                result = if (e is SyncException) e.message else L.t("sync.error.on_phone")
                 if (e !is SyncException) ErrorReports.report(e, unhandled = false)
             } finally {
                 busy = null
@@ -95,7 +96,7 @@ private object SyncActions {
     /** Leaving the screen. */
     fun save() {
         if (busy == null && SyncHub.settings != null) scope.launch {
-            try { keep() } catch (e: IOException) { ErrorReports.report(e, unhandled = false); toast("Настройки синхронизации не записались") }
+            try { keep() } catch (e: IOException) { ErrorReports.report(e, unhandled = false); toast(L.t("sync.error.settings_not_saved")) }
         }
     }
 
@@ -108,17 +109,17 @@ private object SyncActions {
         if (password.text == p) password = TextFieldValue()
     }
 
-    fun connect(workFolderAgreed: Boolean = false, repeated: Boolean = false) = run("Проверяем связь…") {
+    fun connect(workFolderAgreed: Boolean = false, repeated: Boolean = false) = run(L.t("sync.busy.checking")) {
         val s = SyncHub.settings ?: return@run
         if (!s.isTestFolder && !workFolderAgreed) { ask = Ask.WorkFolder(s.folder.trim().trim('/')); return@run }
         val others = SyncHub.test()
         // The first device: there is nothing to check the password against, and a slip would close the copy in the cloud for good.
         if (others.isEmpty() && !repeated) { ask = Ask.Repeat; return@run }
-        busy = "Считаем размер…"
+        busy = L.t("sync.busy.measuring")
         ask = Ask.Consent(
-            SyncTexts.connected(others) + "\n\nК отправке. " + SyncHub.measure() + "\n\n" +
-                if (others.isEmpty()) "Это первое устройство: в облако уйдёт копия его данных."
-                else "Данные этого телефона объединятся с облачными: одинаковые закладки не удвоятся, а настройки возьмутся из облака.",
+            SyncTexts.connected(others) + "\n\n" + L.t("sync.consent.to_send", "size" to SyncHub.measure()) + "\n\n" +
+                if (others.isEmpty()) L.t("sync.consent.first_device")
+                else L.t("sync.consent.joins"),
         )
     }
 }
@@ -130,8 +131,8 @@ fun SyncScreen() {
     DisposableEffect(Unit) { onDispose { SyncActions.save(); SyncActions.result = null } }
     Column(Modifier.fillMaxSize().background(Lk.bg).blockTouches().systemBarsPadding().imePadding()) {
         Row(Modifier.padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconBtn(Lucide.ArrowLeft, Ui::back, Modifier.label("Назад"))
-            Text("Синхронизация", style = Lk.sansStyle(18.sp, FontWeight.SemiBold, Lk.white))
+            IconBtn(Lucide.ArrowLeft, Ui::back, Modifier.label(L.t("common.back")))
+            Text(L.t("sync.title"), style = Lk.sansStyle(18.sp, FontWeight.SemiBold, Lk.white))
         }
         SyncHub.loadError?.let { Hint(it) }
         val s = SyncHub.settings ?: return@Column
@@ -151,10 +152,10 @@ fun SyncScreen() {
 private fun Connected(s: SyncSettings) {
     SyncState()
 
-    SectionLabel("Хранилище", Modifier.padding(top = 12.dp))
-    SyncDevice("${s.bucket.trim()}/${s.folder.trim().trim('/')}", s.endpoint.trim() + ". Чтобы изменить подключение, отключите синхронизацию.")
-    if (s.isTestFolder) Hint("Это тестовая папка: проверьте обмен, потом отключите синхронизацию и подключите рабочую папку.")
-    SyncButtons { PillButton(SyncActions.busy ?: "Отключить…", enabled = SyncActions.busy == null) { SyncActions.ask = Ask.Disconnect } }
+    SectionLabel(L.t("sync.setup.storage"), Modifier.padding(top = 12.dp))
+    SyncDevice("${s.bucket.trim()}/${s.folder.trim().trim('/')}", L.t("sync.setup.connected_hint", "address" to s.endpoint.trim()))
+    if (s.isTestFolder) Hint(L.t("sync.setup.connected_test_hint"))
+    SyncButtons { PillButton(SyncActions.busy ?: L.t("sync.disconnect.start"), enabled = SyncActions.busy == null) { SyncActions.ask = Ask.Disconnect } }
     Result()
 }
 
@@ -163,36 +164,36 @@ private fun Connected(s: SyncSettings) {
 @Composable
 private fun Connecting(s: SyncSettings) {
     val enabled = SyncActions.busy == null
-    SectionLabel("Хранилище")
-    Field("Адрес", "Сервер S3. У Cloud.ru — https://s3.cloud.ru", s.endpoint, enabled, KeyboardType.Uri) { v -> SyncHub.edit { it.copy(endpoint = v) } }
-    Field("Регион", "У Cloud.ru — ru-central-1", s.region, enabled, KeyboardType.Uri) { v -> SyncHub.edit { it.copy(region = v) } }
-    Field("Tenant ID", "Есть только у Cloud.ru. Для другого S3 оставьте пустым", s.tenantId, enabled, KeyboardType.Uri) { v -> SyncHub.edit { it.copy(tenantId = v) } }
-    Field("Бакет", "Название бакета. Он должен быть приватным", s.bucket, enabled, KeyboardType.Uri) { v -> SyncHub.edit { it.copy(bucket = v) } }
+    SectionLabel(L.t("sync.setup.storage"))
+    Field(L.t("sync.setup.address"), L.t("sync.setup.address_hint"), s.endpoint, enabled, KeyboardType.Uri) { v -> SyncHub.edit { it.copy(endpoint = v) } }
+    Field(L.t("sync.setup.region"), L.t("sync.setup.region_hint"), s.region, enabled, KeyboardType.Uri) { v -> SyncHub.edit { it.copy(region = v) } }
+    Field("Tenant ID", L.t("sync.setup.tenant_hint"), s.tenantId, enabled, KeyboardType.Uri) { v -> SyncHub.edit { it.copy(tenantId = v) } }
+    Field(L.t("sync.setup.bucket"), L.t("sync.setup.bucket_hint"), s.bucket, enabled, KeyboardType.Uri) { v -> SyncHub.edit { it.copy(bucket = v) } }
     Field(
-        "Папка", if (s.isTestFolder) "Папка внутри бакета. Сейчас — тестовая: ваших данных с ПК в ней нет. Рабочая обычно называется ${SyncSettings.WORK_FOLDER}"
-        else "Папка внутри бакета. Это не тестовая папка ${SyncSettings.TEST_FOLDER}: здесь могут быть ваши настоящие данные",
+        L.t("sync.setup.folder"), if (s.isTestFolder) L.t("sync.setup.folder_test_hint", "folder" to SyncSettings.WORK_FOLDER)
+        else L.t("sync.setup.folder_hint", "folder" to SyncSettings.TEST_FOLDER),
         s.folder, enabled, KeyboardType.Uri,
     ) { v -> SyncHub.edit { it.copy(folder = v) } }
-    Field("Key ID", "Ключ доступа. У других S3 называется Access Key", s.keyId, enabled, KeyboardType.Uri) { v -> SyncHub.edit { it.copy(keyId = v) } }
-    Secret("Key Secret", "Секретный ключ. Хранится на телефоне зашифрованным", s.secret != null, SyncActions.secret, enabled) { SyncActions.secret = it }
+    Field("Key ID", L.t("sync.setup.key_id_hint"), s.keyId, enabled, KeyboardType.Uri) { v -> SyncHub.edit { it.copy(keyId = v) } }
+    Secret("Key Secret", L.t("sync.setup.key_secret_hint"), s.secret != null, SyncActions.secret, enabled) { SyncActions.secret = it }
 
-    SectionLabel("Этот телефон", Modifier.padding(top = 12.dp))
-    Field("Название", "Под этим именем его увидят другие устройства", s.deviceName, enabled) { v -> SyncHub.edit { it.copy(deviceName = v) } }
+    SectionLabel(L.t("common.this_phone"), Modifier.padding(top = 12.dp))
+    Field(L.t("sync.setup.device_name"), L.t("sync.setup.device_name_hint"), s.deviceName, enabled) { v -> SyncHub.edit { it.copy(deviceName = v) } }
     Secret(
-        "Пароль синхронизации", "Тот же, что на других устройствах; если их нет — придумайте, не короче 8 символов. Им шифруются данные до отправки. Забудете — копию в облаке не открыть, данные на устройствах останутся",
+        L.t("sync.setup.password"), L.t("sync.setup.password_hint"),
         s.password != null, SyncActions.password, enabled, last = true,
     ) { SyncActions.password = it }
 
     Column(Modifier.padding(top = 8.dp).animateContentSize(Motion.move())) {
         val focus = LocalFocusManager.current
         SyncButtons {
-            PillButton("Включить…", filled = true, enabled = enabled) { focus.clearFocus(); SyncActions.connect() }
-            PillButton("Проверить связь", enabled = enabled) { focus.clearFocus(); SyncActions.run("Проверяем связь…") { SyncActions.result = SyncTexts.connected(SyncHub.test()) } }
-            PillButton("Посчитать размер", enabled = enabled) { focus.clearFocus(); SyncActions.run("Считаем размер…") { SyncActions.result = SyncHub.measure() } }
+            PillButton(L.t("sync.setup.enable_start"), filled = true, enabled = enabled) { focus.clearFocus(); SyncActions.connect() }
+            PillButton(L.t("sync.setup.check"), enabled = enabled) { focus.clearFocus(); SyncActions.run(L.t("sync.busy.checking")) { SyncActions.result = SyncTexts.connected(SyncHub.test()) } }
+            PillButton(L.t("sync.setup.measure"), enabled = enabled) { focus.clearFocus(); SyncActions.run(L.t("sync.busy.measuring")) { SyncActions.result = SyncHub.measure() } }
         }
         SyncActions.busy?.let { Hint(it) }
         Result()
-        Hint("Проверка записывает в вашу папку маленький пробный файл, читает его и удаляет. Данные отправляются только после вашего согласия.")
+        Hint(L.t("sync.setup.check_hint"))
     }
 }
 
@@ -210,7 +211,7 @@ private fun Field(title: String, hint: String, value: String, enabled: Boolean, 
 @Composable
 private fun Secret(title: String, hint: String, saved: Boolean, value: TextFieldValue, enabled: Boolean, last: Boolean = false, onChange: (TextFieldValue) -> Unit) {
     FieldBox(title, hint) {
-        LkTextField(value, { if (enabled) onChange(it) }, Modifier.label(title), if (saved) "сохранён" else "", KeyboardType.Password, if (last) ImeAction.Done else ImeAction.Next)
+        LkTextField(value, { if (enabled) onChange(it) }, Modifier.label(title), if (saved) L.t("sync.setup.secret_saved") else "", KeyboardType.Password, if (last) ImeAction.Done else ImeAction.Next)
     }
 }
 
@@ -225,11 +226,11 @@ private fun FieldBox(title: String, hint: String, content: @Composable ColumnSco
 
 @Composable
 private fun WhatIsSynced() {
-    SectionLabel("Что синхронизируется", Modifier.padding(top = 16.dp))
-    Hint("Профили и аватарки, закладки, история, значки сайтов, поисковик и поиск по картинке. Вкладки видны на других устройствах и закрываются оттуда. Приложения и остальные настройки ПК телефон хранит и передаёт дальше, но не показывает.")
-    Hint("Не переносятся: входы на сайты, загрузки, кнопки и фон главного экрана.")
-    Hint("Профиль с паролем сверяется, только пока он открыт, и в облаке закрыт ещё и своим паролем.")
-    Hint("Синхронизация идёт, пока браузер на экране, и один раз, когда вы из него выходите. История и вкладки отправляются через 5 минут после изменения, остальное — почти сразу.")
+    SectionLabel(L.t("sync.about.title"), Modifier.padding(top = 16.dp))
+    Hint(L.t("sync.about.what"))
+    Hint(L.t("sync.about.not_synced"))
+    Hint(L.t("sync.about.password"))
+    Hint(L.t("sync.about.when"))
 }
 
 // ───────────────────────────── windows ─────────────────────────────
@@ -239,36 +240,36 @@ private fun Questions() {
     fun close() { SyncActions.ask = null }
     when (val q = SyncActions.ask) {
         null -> Unit
-        is Ask.WorkFolder -> ConfirmDialog("Подключить рабочую папку?", ::close) {
+        is Ask.WorkFolder -> ConfirmDialog(L.t("sync.work_folder.title"), ::close) {
+            val folder = q.folder.ifEmpty { L.t("sync.work_folder.unnamed") }
             Paragraph(
-                "Папка «${q.folder.ifEmpty { "без названия" }}» — не тестовая. Если в ней синхронизируется ПК, закладки, история и профили телефона объединятся с настоящими, " +
-                    "а удалённое на телефоне удалится и там.\n\nСначала проверьте обмен в папке ${SyncSettings.TEST_FOLDER}.",
+                L.t("sync.work_folder.text", "folder" to folder, "test_folder" to SyncSettings.TEST_FOLDER),
             )
-            DialogButtons("Подключить рабочую", onCancel = ::close) { close(); SyncActions.connect(workFolderAgreed = true) }
+            DialogButtons(L.t("sync.work_folder.connect"), onCancel = ::close) { close(); SyncActions.connect(workFolderAgreed = true) }
         }
         Ask.Repeat -> RepeatPassword(::close)
-        is Ask.Consent -> ConfirmDialog("Включить синхронизацию?", ::close) {
+        is Ask.Consent -> ConfirmDialog(L.t("sync.enable.title"), ::close) {
             Paragraph(q.text)
-            DialogButtons("Включить", onCancel = ::close) { close(); SyncActions.run("Включаем…") { SyncHub.enable() } }
+            DialogButtons(L.t("sync.enable.button"), onCancel = ::close) { close(); SyncActions.run(L.t("sync.busy.enabling")) { SyncHub.enable() } }
         }
-        Ask.Disconnect -> ConfirmDialog("Отключить синхронизацию?", ::close) {
-            Paragraph("Данные на телефоне останутся. Копию этого телефона в облаке можно оставить или удалить; копии других устройств не изменятся.")
+        Ask.Disconnect -> ConfirmDialog(L.t("sync.disconnect.title"), ::close) {
+            Paragraph(L.t("sync.disconnect.text"))
             Column(Modifier.padding(top = 16.dp), Arrangement.spacedBy(8.dp)) {
-                PillButton("Отключить", filled = true) { close(); disconnect(false) }
-                PillButton("Отключить и удалить копию") { close(); disconnect(true) }
-                PillButton("Отмена", onClick = ::close)
+                PillButton(L.t("sync.disconnect.button"), filled = true) { close(); disconnect(false) }
+                PillButton(L.t("sync.disconnect.button_delete")) { close(); disconnect(true) }
+                PillButton(L.t("common.cancel"), onClick = ::close)
             }
         }
     }
 }
 
-private fun disconnect(deleteCopy: Boolean) = SyncActions.run("Отключаем…") {
+private fun disconnect(deleteCopy: Boolean) = SyncActions.run(L.t("sync.busy.disconnecting")) {
     try {
         SyncHub.disable(deleteCopy)
-        toast(if (deleteCopy) "Синхронизация отключена, копия в облаке удалена" else "Синхронизация отключена")
+        toast(if (deleteCopy) L.t("sync.disconnect.done_deleted") else L.t("sync.disconnect.done"))
     } catch (e: SyncException) {
-        toast("Отключена, но копия в облаке не удалилась")
-        throw SyncException("Синхронизация отключена, но копия в облаке не удалилась: ${e.message}")
+        toast(L.t("sync.disconnect.not_deleted_toast"))
+        throw SyncException(L.t("sync.disconnect.not_deleted", "error" to e.message))
     }
 }
 
@@ -282,11 +283,11 @@ private fun RepeatPassword(close: () -> Unit) {
     fun check() {
         scope.launch { if (SyncHub.isPassword(text.text)) { close(); SyncActions.connect(workFolderAgreed = true, repeated = true) } else wrong = true }
     }
-    ConfirmDialog("Повторите пароль синхронизации", close) {
-        Paragraph("Других устройств в облаке пока нет, сверить пароль пока не с чем.")
-        LkTextField(text, { text = it; wrong = false }, Modifier.padding(top = 12.dp).focusRequester(focus), "Пароль", KeyboardType.Password) { check() }
-        if (wrong) Text("Не совпадает с введённым", Modifier.padding(top = 6.dp).appear(1f), style = Lk.sansStyle(13.sp, color = Lk.red))
-        DialogButtons("Дальше", enabled = text.text.isNotEmpty(), onCancel = close) { check() }
+    ConfirmDialog(L.t("sync.repeat_password.title"), close) {
+        Paragraph(L.t("sync.repeat_password.text"))
+        LkTextField(text, { text = it; wrong = false }, Modifier.padding(top = 12.dp).focusRequester(focus), L.t("common.password"), KeyboardType.Password) { check() }
+        if (wrong) Text(L.t("sync.repeat_password.wrong"), Modifier.padding(top = 6.dp).appear(1f), style = Lk.sansStyle(13.sp, color = Lk.red))
+        DialogButtons(L.t("common.next"), enabled = text.text.isNotEmpty(), onCancel = close) { check() }
     }
 }
 
@@ -299,23 +300,22 @@ fun SyncQuestions() {
     val q = SyncHub.questions.firstOrNull { it.key !in SyncHub.putOff } ?: return
     val name = q.profile.name
     val (title, text) = when (q) {
-        is SyncQuestion.MassDelete -> "Пропало много закладок" to
-            "В профиле «$name» с прошлой синхронизации пропало закладок: ${q.count}. Если вы удалили их сами, они удалятся и на других устройствах. Если нет — вернутся из облака."
-        is SyncQuestion.DeletedElsewhere -> "Профиль «$name» удалён на другом устройстве" to
-            "Удалить его и здесь — со всеми вкладками, входами на сайты, закладками и историей? Вернуть их нельзя. Если оставить, профиль вернётся и на другие устройства."
-        is SyncQuestion.LostPassword -> "Пароль профиля «$name» есть только здесь" to
-            "На других устройствах этот профиль без пароля: его там сняли, или профиль удаляли, а потом вернули. Чтобы данные не ушли в облако без пароля профиля, здесь он не синхронизируется.\n\n" +
-            "Вернуть пароль на все устройства? Там попросят ввести его. Если пароль больше не нужен, снимите его и здесь: «Настройки» → «Профили»."
+        is SyncQuestion.MassDelete -> L.t("sync.question.mass_delete_title") to
+            L.t("sync.question.mass_delete_text", "name" to name, "count" to q.count)
+        is SyncQuestion.DeletedElsewhere -> L.t("sync.question.deleted_elsewhere_title", "name" to name) to
+            L.t("sync.question.deleted_elsewhere_text")
+        is SyncQuestion.LostPassword -> L.t("sync.question.password_only_here_title", "name" to name) to
+            L.t("sync.question.password_only_here_text")
     }
     ConfirmDialog(title, onDismiss = { SyncHub.putOff(q) }) {
         Paragraph(text)
         Row(Modifier.fillMaxWidth().padding(top = 18.dp), Arrangement.spacedBy(10.dp, Alignment.End)) {
-            if (q is SyncQuestion.LostPassword) PillButton("Не сейчас") { SyncHub.putOff(q) }
-            else PillButton(if (q is SyncQuestion.MassDelete) "Удалить везде" else "Удалить") { SyncHub.answer(q, delete = true) }
+            if (q is SyncQuestion.LostPassword) PillButton(L.t("common.not_now")) { SyncHub.putOff(q) }
+            else PillButton(if (q is SyncQuestion.MassDelete) L.t("sync.question.delete_everywhere") else L.t("common.delete")) { SyncHub.answer(q, delete = true) }
             PillButton(when (q) {
-                is SyncQuestion.MassDelete -> "Вернуть"
-                is SyncQuestion.DeletedElsewhere -> "Оставить"
-                is SyncQuestion.LostPassword -> "Вернуть пароль"
+                is SyncQuestion.MassDelete -> L.t("sync.question.restore_bookmarks")
+                is SyncQuestion.DeletedElsewhere -> L.t("sync.question.keep_profile")
+                is SyncQuestion.LostPassword -> L.t("sync.question.restore_password")
             }, filled = true) { SyncHub.answer(q, delete = false) }
         }
     }

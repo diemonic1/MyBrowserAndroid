@@ -1,5 +1,6 @@
 package com.lokal.browser.sync
 
+import com.lokal.browser.l10n.Russian
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -7,6 +8,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 import java.io.IOException
 import java.net.InetAddress
@@ -19,6 +21,7 @@ import kotlin.concurrent.thread
 
 /** The client against a small S3 on this computer; signatures are checked by SyncVectorsTest on the PC's examples, here — that they reach the server unchanged. */
 class S3ClientTest {
+    @get:Rule val russian = Russian()
     private class Request(val method: String, val target: String, val headers: Map<String, String>, val body: ByteArray)
     private class Reply(val status: Int, val body: ByteArray = ByteArray(0), val headers: String = "", val length: Int = body.size)
 

@@ -4,13 +4,16 @@ import com.lokal.browser.data.Download
 import com.lokal.browser.data.SearchEngine
 import com.lokal.browser.data.SiteAccess
 import com.lokal.browser.data.SiteAnswers
+import com.lokal.browser.l10n.Russian
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 
 class SiteRulesTest {
+    @get:Rule val russian = Russian()
     private fun accept(vararg types: String) = Accept.of(arrayOf(*types)) { mapOf("jpg" to "image/jpeg", "pdf" to "application/pdf")[it] }
 
     @Test fun whatAFieldTakes() {

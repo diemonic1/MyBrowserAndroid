@@ -8,6 +8,7 @@ import android.os.Build
 import android.util.Base64
 import com.lokal.browser.BrowserApp
 import com.lokal.browser.data.SearchEngine
+import com.lokal.browser.l10n.L
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.nio.ByteBuffer
@@ -36,7 +37,7 @@ document.querySelector('input').files=data.files;document.querySelector('form').
         const val GOOGLE = "https://lens.google.com/"
         const val YANDEX = "https://yandex.ru/images/"
         /** As it stands in the page: with `&amp;`. */
-        internal const val GOOGLE_FORM = "https://lens.google.com/v3/upload?ep=ccm&amp;re=dcsp&amp;s=4&amp;hl=ru&amp;st="
+        internal val GOOGLE_FORM get() = "https://lens.google.com/v3/upload?ep=ccm&amp;re=dcsp&amp;s=4&amp;hl=${L.web}&amp;st="
         /** The engines look at a smaller one anyway, and it is sent faster. */
         private const val MAX_SIDE = 1600
         private const val PICTURE = "%picture%"

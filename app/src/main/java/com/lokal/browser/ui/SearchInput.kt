@@ -5,6 +5,7 @@ import android.net.Uri
 import android.speech.RecognizerIntent
 import com.lokal.browser.data.AppData
 import com.lokal.browser.errors.ErrorReports
+import com.lokal.browser.l10n.L
 import com.lokal.browser.web.Browser
 import com.lokal.browser.web.FileChooser
 import com.lokal.browser.web.PhotoSearch
@@ -18,9 +19,9 @@ import java.io.IOException
 // Other ways to search than typing: a picture ("+") and the voice.
 
 fun openPhotoMenu() {
-    Ui.menu = MenuSpec("Поиск по фото", null, listOf(
-        MenuAction(Lucide.Camera, "Сделать фото") { FileChooser.photo { if (it != null) searchPhoto(it) } },
-        MenuAction(Lucide.Image, "Выбрать из галереи") { FileChooser.picture { if (it != null) searchPhoto(it) } },
+    Ui.menu = MenuSpec(L.t("photo_search.title"), null, listOf(
+        MenuAction(Lucide.Camera, L.t("file_source.take_photo")) { FileChooser.photo { if (it != null) searchPhoto(it) } },
+        MenuAction(Lucide.Image, L.t("file_source.gallery")) { FileChooser.picture { if (it != null) searchPhoto(it) } },
     ))
 }
 
@@ -32,13 +33,13 @@ fun searchPhoto(uri: Uri) {
             val engine = AppData.settings.imageSearchEngine
             val search = withContext(Dispatchers.IO) { PhotoSearch.read(uri, engine).also { FileChooser.forget(uri) } }
             // The engine takes its time, and all that is seen meanwhile is its usual page.
-            toast("Отправляем картинку…")
+            toast(L.t("photo_search.sending"))
             Browser.openPhotoSearch(search)
             Ui.open(Screen.Page)
         } catch (e: Exception) {
             // Broken or unknown pictures come in many kinds of exceptions.
             if (e !is IOException) ErrorReports.report(e, unhandled = false)
-            toast("Не получилось открыть эту картинку")
+            toast(L.t("images.not_opened"))
         }
     }
 }
@@ -47,9 +48,9 @@ fun searchPhoto(uri: Uri) {
 fun openVoiceSearch(action: String = RecognizerIntent.ACTION_RECOGNIZE_SPEECH) {
     val intent = Intent(action)
         .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_WEB_SEARCH)
-        .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ru-RU").putExtra(RecognizerIntent.EXTRA_PROMPT, "Говорите")
+        .putExtra(RecognizerIntent.EXTRA_LANGUAGE, L.regional).putExtra(RecognizerIntent.EXTRA_PROMPT, L.t("voice.prompt"))
         .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
-    SystemAsk.open(intent, onNoApp = { toast("На телефоне нет программы для распознавания речи") }) { result ->
+    SystemAsk.open(intent, onNoApp = { toast(L.t("voice.no_app")) }) { result ->
         result?.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.let(::openInput)
     }
 }

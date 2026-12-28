@@ -20,6 +20,7 @@ import androidx.core.content.ContextCompat
 import com.lokal.browser.MainActivity
 import com.lokal.browser.R
 import com.lokal.browser.data.Download
+import com.lokal.browser.l10n.L
 
 /** Keeps downloads going with the app in the background (VideoPlayer_Android data/DownloadService.kt): one notification for all of them. */
 class DownloadService : Service() {
@@ -43,7 +44,7 @@ class DownloadService : Service() {
     @SuppressLint("WakelockTimeout")
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == CANCEL) Downloads.cancelAll()
-        manager.createNotificationChannel(NotificationChannel(CHANNEL, "Загрузки", NotificationManager.IMPORTANCE_LOW))
+        createChannel(manager)
         try {
             if (Build.VERSION.SDK_INT >= 29) startForeground(PROGRESS, progress(), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC) else startForeground(PROGRESS, progress())
         } catch (_: IllegalStateException) {
@@ -92,22 +93,22 @@ class DownloadService : Service() {
         val active = Downloads.recent.filter { it.active }
         val known = active.mapNotNull { Downloads.progress[it.id] }
         val percent = overallPercent(known, active.size - known.size)
-        val text = if (known.isEmpty()) "Подключение…" else progressText(
+        val text = if (known.isEmpty()) L.t("downloads.connecting") else progressText(
             Downloads.Progress(known.sumOf { it.got }, if (percent == null) null else known.sumOf { it.size ?: 0 }, known.sumOf { it.speed }),
         )
         val cancel = PendingIntent.getService(this, 1, Intent(this, DownloadService::class.java).setAction(CANCEL), PendingIntent.FLAG_IMMUTABLE)
-        return base(active.singleOrNull()?.let { if (Downloads.nameless(it.id)) "Скачивается файл" else it.name } ?: "Скачиваются файлы: ${active.size}", text)
+        return base(active.singleOrNull()?.let { if (Downloads.nameless(it.id)) L.t("downloads.notification.running_file") else it.name } ?: L.t("downloads.notification.running_count", "count" to active.size), text)
             .setProgress(100, percent ?: 0, percent == null).setOngoing(true).setOnlyAlertOnce(true)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
-            .addAction(0, if (active.size > 1) "Отменить все" else "Отменить", cancel).build()
+            .addAction(0, if (active.size > 1) L.t("downloads.cancel_all") else L.t("downloads.cancel"), cancel).build()
     }
 
     private fun result(over: List<Download>): Notification {
         val failed = over.count { it.state == Download.State.Failed }
         val title = when {
-            failed == 0 -> if (over.size == 1) "Файл скачан" else "Файлы скачаны: ${over.size}"
-            over.size == 1 -> "Файл не скачался"
-            else -> "Не скачались: $failed из ${over.size}"
+            failed == 0 -> if (over.size == 1) L.t("downloads.notification.done_file") else L.t("downloads.notification.done_count", "count" to over.size)
+            over.size == 1 -> L.t("downloads.notification.failed_file")
+            else -> L.t("downloads.notification.failed_count", "count" to failed, "total" to over.size)
         }
         return base(title, over.filterNot { Downloads.nameless(it.id) }.joinToString(", ") { it.name }).setAutoCancel(true).build()
     }
@@ -118,6 +119,15 @@ class DownloadService : Service() {
         private const val RESULT = 2
         private const val CANCEL = "com.lokal.browser.CANCEL_DOWNLOADS"
         private var isRunning = false
+
+        private fun createChannel(manager: NotificationManager) =
+            manager.createNotificationChannel(NotificationChannel(CHANNEL, L.t("downloads.title"), NotificationManager.IMPORTANCE_LOW))
+
+        /** The channel's name is seen in the phone's settings; the notification of a running download renews itself every second. */
+        fun languageChanged(context: Context) {
+            val manager = context.getSystemService(NotificationManager::class.java)
+            if (manager.getNotificationChannel(CHANNEL) != null) createChannel(manager)
+        }
 
         fun start(context: Context) {
             if (isRunning) return

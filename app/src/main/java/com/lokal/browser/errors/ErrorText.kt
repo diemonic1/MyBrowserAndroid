@@ -8,8 +8,8 @@ object ErrorText {
     private val rules = listOf(
         // Addresses.
         Regex("$I[a-z][a-z0-9+.-]*://[^\\s\"'«»<>]+|$I(?:data|blob|mailto|about|javascript|intent|tel|file|content):[^\\s\"'«»<>]+", RegexOption.IGNORE_CASE) to "<адрес>",
-        // Names in quotes.
-        Regex("«[^»]*»|\"[^\"\\r\\n]*\"|'[^'\\r\\n]*'|“[^”]*”") to "<…>",
+        // Names in quotes, of any language of the app.
+        Regex("«[^»]*»|\"[^\"\\r\\n]*\"|'[^'\\r\\n]*'|“[^”]*”|„[^“”]*[“”]|‚[^‘’]*[‘’]|「[^」]*」|『[^』]*』") to "<…>",
         // A path without quotes may have spaces: it goes with the rest of the line.
         Regex("$I[a-z]:[\\\\/][^\\r\\n]*|\\\\\\\\[^\\r\\n]*", RegexOption.IGNORE_CASE) to "<путь>",
         Regex("(?<![\\p{L}\\d_/<.-])/[^\\s/]+/[^\\r\\n]*") to "<путь>",

@@ -2,6 +2,7 @@ package com.lokal.browser.web
 
 import android.net.http.SslError
 import android.webkit.WebViewClient
+import com.lokal.browser.l10n.L
 
 /** Why a page isn't shown, in words for the user. [url] — what was being opened. */
 data class PageError(val url: String, val title: String, val text: String, val kind: Kind = Kind.Network) {
@@ -11,38 +12,38 @@ data class PageError(val url: String, val title: String, val text: String, val k
         fun network(url: String, code: Int, description: String): PageError {
             val site = shortAddress(url)
             val (title, text) = when {
-                "INTERNET_DISCONNECTED" in description -> "Нет интернета" to "Проверьте Wi-Fi или мобильную сеть и обновите страницу."
-                "ADDRESS_CHANGED" in description || "NETWORK_CHANGED" in description -> "Сеть переключилась" to "Обновите страницу."
+                "INTERNET_DISCONNECTED" in description -> L.t("page_error.no_internet_title") to L.t("page_error.no_internet_text")
+                "ADDRESS_CHANGED" in description || "NETWORK_CHANGED" in description -> L.t("page_error.network_changed_title") to L.t("page_error.network_changed_text")
                 "TOO_MANY_REDIRECTS" in description || code == WebViewClient.ERROR_REDIRECT_LOOP ->
-                    "Сайт перенаправляет по кругу" to "Страница $site без конца отправляет на другой адрес."
-                code == WebViewClient.ERROR_HOST_LOOKUP -> "Сайт не найден" to "Нет сайта с адресом $site. Проверьте, нет ли опечатки и работает ли интернет."
-                code == WebViewClient.ERROR_CONNECT -> "Сайт не отвечает" to "Не получилось соединиться с $site. Возможно, сайт временно не работает."
-                code == WebViewClient.ERROR_TIMEOUT -> "Сайт отвечает слишком долго" to "Сайт $site не ответил вовремя. Попробуйте позже."
-                code == WebViewClient.ERROR_FAILED_SSL_HANDSHAKE -> "Нет защищённого соединения" to "Сайт $site не смог установить защищённое соединение."
-                code == WebViewClient.ERROR_UNSAFE_RESOURCE -> "Опасный сайт" to "Google считает, что сайт $site может навредить: украсть пароли или установить вредоносную программу."
-                else -> "Страница не открылась" to "Не получилось загрузить страницу с сайта $site."
+                    L.t("page_error.redirects_title") to L.t("page_error.redirects_text", "site" to site)
+                code == WebViewClient.ERROR_HOST_LOOKUP -> L.t("page_error.not_found_title") to L.t("page_error.not_found_text", "site" to site)
+                code == WebViewClient.ERROR_CONNECT -> L.t("page_error.no_connection_title") to L.t("page_error.no_connection_text", "site" to site)
+                code == WebViewClient.ERROR_TIMEOUT -> L.t("page_error.timeout_title") to L.t("page_error.timeout_text", "site" to site)
+                code == WebViewClient.ERROR_FAILED_SSL_HANDSHAKE -> L.t("page_error.no_secure_connection_title") to L.t("page_error.no_secure_connection_text", "site" to site)
+                code == WebViewClient.ERROR_UNSAFE_RESOURCE -> L.t("page_error.dangerous_title") to L.t("page_error.dangerous_text", "site" to site)
+                else -> L.t("page_error.other_title") to L.t("page_error.other_text", "site" to site)
             }
             val name = Regex("ERR_[A-Z0-9_]+").find(description)?.value
             return PageError(url, title, if (name == null) text else "$text\n\n$name")
         }
 
         fun certificate(url: String, primaryError: Int): PageError {
+            val site = shortAddress(url)
             val why = when (primaryError) {
-                SslError.SSL_EXPIRED -> "срок действия его сертификата истёк"
-                SslError.SSL_NOTYETVALID -> "его сертификат ещё не начал действовать (проверьте дату на телефоне)"
-                SslError.SSL_DATE_INVALID -> "срок действия его сертификата истёк или на телефоне неверная дата"
-                SslError.SSL_IDMISMATCH -> "его сертификат выдан другому сайту"
-                SslError.SSL_UNTRUSTED -> "его сертификат выдан неизвестно кем"
-                else -> "с его сертификатом что-то не так"
+                SslError.SSL_EXPIRED -> L.t("page_error.certificate.expired", "site" to site)
+                SslError.SSL_NOTYETVALID -> L.t("page_error.certificate.not_yet_valid", "site" to site)
+                SslError.SSL_DATE_INVALID -> L.t("page_error.certificate.date_invalid", "site" to site)
+                SslError.SSL_IDMISMATCH -> L.t("page_error.certificate.another_site", "site" to site)
+                SslError.SSL_UNTRUSTED -> L.t("page_error.certificate.unknown_issuer", "site" to site)
+                else -> L.t("page_error.certificate.other", "site" to site)
             }
             return PageError(
-                url, "Соединение не защищено",
-                "Сайт ${shortAddress(url)} не смог подтвердить, что он настоящий: $why. " +
-                    "Кто-то может выдавать себя за этот сайт, чтобы украсть пароли и другие данные.",
+                url, L.t("page_error.certificate.title"),
+                "$why " + L.t("page_error.certificate.warning"),
                 Kind.Certificate,
             )
         }
 
-        fun crash(url: String) = PageError(url, "Страница закрылась из-за ошибки", "Обновите её. Другие вкладки не пострадали.", Kind.Crash)
+        fun crash(url: String) = PageError(url, L.t("page_error.crash_title"), L.t("page_error.crash_text"), Kind.Crash)
     }
 }

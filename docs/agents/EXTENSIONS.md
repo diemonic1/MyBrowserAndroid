@@ -5,7 +5,7 @@
 ## Устройство (`ext/`)
 | Файл | Что |
 |---|---|
-| `CrxFile`, `ExtPackage`, `ExtManifest`, `MatchPattern`, `PermissionText` | пакет, id, пути, manifest, `matches`, права по-русски |
+| `CrxFile`, `ExtPackage`, `ExtManifest`, `MatchPattern`, `PermissionText` | пакет, id, пути, manifest, `matches`, права словами; тексты — на языке программы, если он есть у расширения |
 | `WebStore`, `ExtensionLibrary` | скачивание из магазина; пакеты телефона и общий список `ext/<id>` |
 | `ExtStorage`, `LevelDb` | `chrome.storage` профиля; чтение данных с ПК (`x-…`) |
 | `Extensions` | всё вместе: профиль, установка, вкл/выкл, обновление, вкладки, будильники |

@@ -88,6 +88,7 @@ import com.lokal.browser.data.AppData
 import com.lokal.browser.data.HomeButton
 import com.lokal.browser.data.Settings
 import com.lokal.browser.data.moved
+import com.lokal.browser.l10n.L
 import com.lokal.browser.web.BookmarkIcons
 import com.lokal.browser.web.shortAddress
 import kotlinx.coroutines.CoroutineScope
@@ -140,7 +141,7 @@ fun HomeScreen() {
         // White icons are to be seen over a light picture too.
         val shade = 0.2f + 0.35f * (Backgrounds.current?.bottomLight ?: 0f)
         BottomPanel(
-            address = null, leftIcon = Lucide.Plus, leftLabel = "Поиск по фото", onLeft = ::openPhotoMenu, onField = { Ui.editing = "" },
+            address = null, leftIcon = Lucide.Plus, leftLabel = L.t("photo_search.title"), onLeft = ::openPhotoMenu, onField = { Ui.editing = "" },
             modifier = Modifier.align(Alignment.BottomCenter).onSizeChanged { panel = it.height }.pulls(state).then(glass.pane(shade) { state.shift; state.finger }),
         )
 
@@ -333,7 +334,7 @@ private fun Buttons(state: HomeState, buttons: List<HomeButton>, tile: Dp, capsu
     ) {
         if (buttons.isEmpty()) {
             Tile(
-                "Добавить", null, tile, capsule, state.grid, { Offset(0f, state.line + state.grid.y(0)) }, Modifier.appear(),
+                L.t("common.add"), null, tile, capsule, state.grid, { Offset(0f, state.line + state.grid.y(0)) }, Modifier.appear(),
                 onClick = { Ui.button = HomeButton("", "", "") },
             ) { Icon(Lucide.Plus, null, Modifier.size(it / 1.7f), tint = FieldIcon) }
         }
@@ -463,8 +464,8 @@ private fun openButtonMenu(b: HomeButton, onDelete: () -> Unit) {
     Ui.menu = MenuSpec(
         b.name.ifEmpty { shortAddress(b.url) }, shortAddress(b.url),
         listOf(
-            MenuAction(Lucide.Pencil, "Изменить") { Ui.button = b },
-            MenuAction(Lucide.Trash2, "Удалить", onClick = onDelete),
+            MenuAction(Lucide.Pencil, L.t("common.edit")) { Ui.button = b },
+            MenuAction(Lucide.Trash2, L.t("common.delete"), onClick = onDelete),
         ),
     )
 }
@@ -472,11 +473,11 @@ private fun openButtonMenu(b: HomeButton, onDelete: () -> Unit) {
 /** Holding the background. */
 private fun openHomeMenu(onPicture: () -> Unit) {
     Ui.menu = MenuSpec(
-        "Главный экран", null,
+        L.t("home.title"), null,
         listOfNotNull(
-            MenuAction(Lucide.Image, "Сменить фон", onClick = onPicture),
-            if (AppData.settings.homeBackground == null) null else MenuAction(Lucide.RotateCcw, "Вернуть стандартный фон") { Backgrounds.reset() },
-            MenuAction(Lucide.Pencil, "Изменить кнопки") { Ui.open(Screen.EditButtons) },
+            MenuAction(Lucide.Image, L.t("home.change_background"), onClick = onPicture),
+            if (AppData.settings.homeBackground == null) null else MenuAction(Lucide.RotateCcw, L.t("home.reset_background")) { Backgrounds.reset() },
+            MenuAction(Lucide.Pencil, L.t("home.edit_buttons")) { Ui.open(Screen.EditButtons) },
         ),
     ) { ColumnsRow() }
 }
@@ -487,14 +488,14 @@ internal fun ColumnsRow() {
     Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 14.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(Lucide.LayoutGrid, null, Modifier.size(20.dp), tint = Lk.text)
         Spacer(Modifier.width(16.dp))
-        Text("Столбиков", Modifier.weight(1f), style = Lk.sansStyle(16.sp))
+        Text(L.t("home.columns"), Modifier.weight(1f), style = Lk.sansStyle(16.sp))
         Row(Modifier.clip(CircleShape).background(Lk.bg).padding(3.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
             for (n in Settings.COLUMNS) {
                 val on = AppData.settings.homeColumns == n
                 val fill by animateFloatAsState(if (on) 1f else 0f, Motion.show(), label = "choice")
                 Box(
                     Modifier.width(48.dp).height(36.dp).clip(CircleShape).background(Lk.accent.copy(alpha = fill)).clickable { AppData.change { it.copy(homeColumns = n) } }
-                        .label("Столбиков: $n"),
+                        .label(L.t("home.columns_label", "count" to n)),
                     contentAlignment = Alignment.Center,
                 ) { Text("$n", style = Lk.sansStyle(15.sp, FontWeight.SemiBold, if (on) Lk.onAccent else Lk.text)) }
             }

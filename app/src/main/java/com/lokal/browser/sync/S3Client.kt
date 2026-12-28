@@ -1,5 +1,6 @@
 package com.lokal.browser.sync
 
+import com.lokal.browser.l10n.L
 import org.w3c.dom.Document
 import org.xml.sax.InputSource
 import org.xml.sax.SAXException
@@ -91,7 +92,7 @@ class S3Client(
             token?.let { query["continuation-token"] = it }
             val r = send("GET", "", query)
             r.check()
-            val doc = xml(r.body) ?: throw S3Exception("Сервер ответил не как S3-хранилище. Проверьте адрес.", r.status, details = r.what)
+            val doc = xml(r.body) ?: throw S3Exception(L.t("sync.storage_error.not_s3"), r.status, details = r.what)
             val contents = doc.elements("Contents")
             for (c in contents) for (i in 0 until c.childNodes.length) c.childNodes.item(i).let { if (it.nodeName.substringAfterLast(':') == "Key") found += it.textContent }
             token = if (doc.text("IsTruncated") == "true") doc.text("NextContinuationToken") else null
@@ -108,14 +109,14 @@ class S3Client(
             val code = errorCode()
             val message = error?.text("Message").orEmpty()
             val text = when {
-                code == "InvalidAccessKeyId" -> "Хранилище не знает такого ключа. Проверьте tenant ID и Key ID."
-                code == "SignatureDoesNotMatch" -> "Не подошёл секретный ключ (Key Secret). Проверьте, что он скопирован целиком."
-                code == "NoSuchBucket" -> "Такого бакета нет. Проверьте его название."
-                code == "RequestTimeTooSkewed" -> "Часы телефона сильно отличаются от часов хранилища. Включите в настройках телефона автоматическую установку времени."
-                code == "AccessDenied" -> "Хранилище не пускает: у ключа нет прав на этот бакет. Если права выданы только что, подождите: они доходят до всех серверов не сразу."
-                code == "QuotaExceeded" -> "В хранилище закончилось место."
-                status == 403 -> "Хранилище не пускает: проверьте ключи и права на бакет."
-                else -> "Хранилище ответило ошибкой $status" + (if (code.isEmpty()) "" else " $code") + (if (message.isEmpty()) "" else ": $message") + "."
+                code == "InvalidAccessKeyId" -> L.t("sync.storage_error.unknown_key")
+                code == "SignatureDoesNotMatch" -> L.t("sync.storage_error.wrong_secret")
+                code == "NoSuchBucket" -> L.t("sync.storage_error.no_bucket")
+                code == "RequestTimeTooSkewed" -> L.t("sync.storage_error.wrong_clock")
+                code == "AccessDenied" -> L.t("sync.storage_error.access_denied")
+                code == "QuotaExceeded" -> L.t("sync.storage_error.full")
+                status == 403 -> L.t("sync.storage_error.forbidden")
+                else -> L.t("sync.storage_error.other", "error" to ("$status" + (if (code.isEmpty()) "" else " $code") + (if (message.isEmpty()) "" else ": $message")))
             }
             // Not the whole answer: to a wrong signature the server replies with the access key in it.
             throw S3Exception(text, status, code, "$what; $status $code; request ${requestId ?: "-"}")
@@ -140,7 +141,7 @@ class S3Client(
             } catch (e: IOException) {
                 if (isCancelled()) throw CancellationException()
                 if (attempt >= ATTEMPTS) throw S3Exception(
-                    if (e is SocketTimeoutException) "Хранилище не ответило вовремя." else "Нет связи с хранилищем.", code = "Network", details = "$method $key; ${e.javaClass.simpleName}", cause = e,
+                    if (e is SocketTimeoutException) L.t("sync.storage_error.timeout") else L.t("sync.storage_error.no_connection"), code = "Network", details = "$method $key; ${e.javaClass.simpleName}", cause = e,
                 )
             }
             rest(1500L * attempt++)

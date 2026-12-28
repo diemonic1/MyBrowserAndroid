@@ -29,6 +29,7 @@ import com.lokal.browser.data.AppData
 import com.lokal.browser.data.ProfileColor
 import com.lokal.browser.data.ProfileInfo
 import com.lokal.browser.errors.ErrorReports
+import com.lokal.browser.l10n.L
 import com.lokal.browser.profiles.ProfileSealing
 import com.lokal.browser.web.IconFetch
 import kotlinx.coroutines.Dispatchers
@@ -75,7 +76,7 @@ object Avatars {
             } catch (e: Exception) {
                 // Broken or unknown pictures come in many kinds of exceptions.
                 if (e !is IOException) ErrorReports.report(e, unhandled = false)
-                toast("Не получилось открыть эту картинку")
+                toast(L.t("images.not_opened"))
             }
         }
     }

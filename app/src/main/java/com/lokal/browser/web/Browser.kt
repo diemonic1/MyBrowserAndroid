@@ -386,7 +386,7 @@ object Browser : Page.Events {
             old?.web?.onPause()
             old?.let(::saveState)
             current = page
-            if (!page.incognito) Extensions.tabShown(page.tabId)
+            Extensions.tabShown(page.tabId, page.incognito)
         }
         pages[page.tabId] // marks as the last used
         page.showPanel()

@@ -126,7 +126,7 @@ class ExtWeb(context: Context, val ext: RunningExtension, private val kind: ExtC
             val url = request.url.toString()
             if (url.startsWith(ext.base)) return false
             if (!request.isForMainFrame) return !isWebUrl(url)
-            if (isWebUrl(url)) Extensions.onOpenTab(url)
+            if (isWebUrl(url)) Extensions.openTab(ext, url)
             return true
         }
 
@@ -151,7 +151,7 @@ class ExtWeb(context: Context, val ext: RunningExtension, private val kind: ExtC
             fun go(url: String) {
                 if (found || url == "about:blank") return
                 found = true
-                if (url.startsWith(ext.base)) Extensions.openPage(ext, url.removePrefix(ext.base)) else if (isWebUrl(url)) Extensions.onOpenTab(url)
+                if (url.startsWith(ext.base)) Extensions.openPage(ext, url.removePrefix(ext.base)) else if (isWebUrl(url)) Extensions.openTab(ext, url)
                 Extensions.main.post { probe.destroy() }
             }
             probe.webViewClient = object : WebViewClient() {

@@ -18,6 +18,7 @@ import com.lokal.browser.data.JsonStore
 import com.lokal.browser.data.Session
 import com.lokal.browser.errors.ErrorReports
 import com.lokal.browser.l10n.L
+import com.lokal.browser.profiles.Incognito
 import com.lokal.browser.profiles.OpenTrace
 import com.lokal.browser.profiles.WebProfiles
 import com.lokal.browser.sync.SyncHub
@@ -56,9 +57,9 @@ object Extensions {
 
     // ───────────────────────────── what the screen shows ─────────────────────────────
 
-    class View(
+    data class View(
         val id: String, val name: String, val description: String, val version: String, val fromStore: Boolean, val icon: Bitmap?,
-        val enabled: Boolean, val hasWindow: Boolean, val hasOptions: Boolean,
+        val enabled: Boolean, val hasWindow: Boolean, val hasOptions: Boolean, /** Its author lets it work in incognito, the user does. */ val mayIncognito: Boolean, val incognito: Boolean,
     )
     /** On other devices, but not here. */
     class Offered(val id: String, val name: String, val icon: Bitmap?, val possible: Boolean)
@@ -86,7 +87,8 @@ object Extensions {
         private set
 
     var onMessage: (String) -> Unit = {}
-    var onOpenTab: (String) -> Unit = {}
+    /** The address and whether to open it in incognito; null — as the user browses now. */
+    var onOpenTab: (String, Boolean?) -> Unit = { _, _ -> }
     var onShowTab: (String) -> Unit = {}
     var onCloseTab: (String) -> Unit = {}
 
@@ -147,17 +149,18 @@ object Extensions {
     /** The profile is about to be closed: everything stops, nothing stays in memory. What has changed is written with the profile's files. */
     fun close() {
         session = null
+        // What waits stays: a page of incognito goes on, those of the profile are closed and won't do anything.
         ready = false
-        waiting.clear()
         question = null
         closeWindow()
-        pages.toList().forEach(PageExtensions::close)
+        // Pages of incognito outlive the profile, but not its extensions.
+        pages.toList().forEach { if (it.incognito) it.detachAll() else it.close() }
         running.values.toList().forEach(RunningExtension::close)
         running.clear()
         files = emptyMap()
         lastFrames.evictAll()
         states = emptyMap()
-        numbers.clear()
+        known.forgetProfile()
         main.removeCallbacks(ring)
         installed = emptyList()
         loaded = false
@@ -182,6 +185,9 @@ object Extensions {
     }
 
     private fun begin(ext: RunningExtension) {
+        ext.incognito = ext.manifest.mayIncognito && states[ext.id]?.incognito == true
+        // Otherwise the return from incognito would look like a change of tabs.
+        if (!ext.incognito && Browser.current?.incognito == true) ext.shownTab = tabs(ext).firstOrNull { it.active }?.number
         if (ext.rules != null) WebProfiles.watchWorkers(AppData.profile.id, workers)
         running[ext.id] = ext
         files = running.toMap()
@@ -193,7 +199,7 @@ object Extensions {
         val was = state.version
         val now = ext.installed.version
         if (was != now) {
-            setState(ext.id, state.copy(version = now))
+            setState(ext.id, (states[ext.id] ?: state).copy(version = now))
             ext.event("runtime.onInstalled", if (was.isEmpty()) "[{\"reason\":\"install\"}]" else "[{\"reason\":\"update\",\"previousVersion\":\"$was\"}]", wake = true)
         }
         if (start) ext.event("runtime.onStartup", "[]", wake = true)
@@ -238,7 +244,7 @@ object Extensions {
                 val ext = doing(id, L.t("extensions.busy.enabling")) {
                     withContext(Dispatchers.IO) { openOrNull(e, s) }?.also { x -> if (x.rules != null) withContext(rulesWork.asCoroutineDispatcher()) { } }
                 } ?: return@launch onMessage(L.t("extensions.not_enabled_broken"))
-                var next = state.copy(enabled = true)
+                val next = state.copy(enabled = true, seeded = true)
                 // Settings made on another device come once, before the first start (SYNC.md, 5.4); never over what is already here.
                 if (!state.seeded && !withoutData && SyncHub.isEnabled && !AppData.profile.hasPassword && ext.storage.all("local").isEmpty() && ext.storage.all("sync").isEmpty()) {
                     try {
@@ -252,14 +258,36 @@ object Extensions {
                         return@launch
                     }
                 }
-                next = next.copy(seeded = true)
                 if (session !== s || id in running) return@launch ext.close()
-                setState(id, next)
+                // It may have been let into incognito meanwhile.
+                setState(id, next.copy(incognito = states[id]?.incognito == true))
                 begin(ext)
                 greet(ext, next, start = false)
                 alarmsChanged()
             }
             refresh()
+        }
+    }
+
+    /**
+     * Lets the extension into incognito or out of it, for this profile on this phone only. Off — at once: its scripts there are cut off, it hears of
+     * nothing more. On — from the next page, as when it is turned on.
+     */
+    fun setIncognito(id: String, on: Boolean) {
+        if (session == null) return
+        val e = AppData.extensions.installed.firstOrNull { it.id == id } ?: return
+        val view = installed.firstOrNull { it.id == id }
+        if (on && view?.mayIncognito != true) return
+        setState(id, (states[id] ?: ProfileExtension(false, e.stamp, "")).copy(incognito = on))
+        installed = installed.map { if (it.id == id) it.copy(incognito = on) else it }
+        val ext = running[id] ?: return
+        ext.incognito = on && ext.manifest.mayIncognito
+        val secret = pages.filter { it.incognito }
+        if (ext.incognito) secret.forEach { it.attach(ext) }
+        else {
+            secret.forEach { it.detach(id) }
+            ext.forgetTabs(ExtTabs::isIncognito)
+            if (Browser.current?.incognito == true) ext.shownTab = tabs(ext).firstOrNull { it.active }?.number
         }
     }
 
@@ -290,7 +318,7 @@ object Extensions {
 
     // ───────────────────────────── the list ─────────────────────────────
 
-    private class Info(val name: String, val description: String, val icon: Bitmap?, val hasWindow: Boolean, val hasOptions: Boolean, val broken: Boolean = false)
+    private class Info(val name: String, val description: String, val icon: Bitmap?, val hasWindow: Boolean, val hasOptions: Boolean, val mayIncognito: Boolean, val broken: Boolean = false)
     /** By the file of the package. */
     private val infos = ConcurrentHashMap<String, Info>()
 
@@ -312,7 +340,7 @@ object Extensions {
             }
             if (session !== s) return@launch
             installed = library.installed.mapNotNull { e -> infos[e.file]?.let { i ->
-                View(e.id, i.name, i.description, e.version, e.fromStore, i.icon, states[e.id].let { it?.enabled == true && it.stamp == e.stamp }, i.hasWindow, i.hasOptions)
+                View(e.id, i.name, i.description, e.version, e.fromStore, i.icon, states[e.id].let { it?.enabled == true && it.stamp == e.stamp }, i.hasWindow, i.hasOptions, i.mayIncognito, i.mayIncognito && states[e.id].let { it?.incognito == true && it.stamp == e.stamp })
             } }.sortedBy { it.name.lowercase() }
             offered = others
             loaded = true
@@ -326,9 +354,9 @@ object Extensions {
     }
 
     private fun infoOf(pack: File, e: InstalledExtension): Info = try {
-        ExtPackage(pack).use { p -> ExtManifest.parse(p::read).let { Info(it.name, it.description, RunningExtension.iconOf(p, it), it.hasAction, it.options != null) } }
+        ExtPackage(pack).use { p -> ExtManifest.parse(p::read).let { Info(it.name, it.description, RunningExtension.iconOf(p, it), it.hasAction, it.options != null, it.mayIncognito) } }
     } catch (_: IOException) {
-        Info(KNOWN[e.id] ?: L.t("extensions.unnamed"), L.t("extensions.broken_reinstall"), null, false, false, broken = true)
+        Info(KNOWN[e.id] ?: L.t("extensions.unnamed"), L.t("extensions.broken_reinstall"), null, false, false, false, broken = true)
     }
 
     /** Small enough for the shared list; null — couldn't make it so. */
@@ -473,10 +501,11 @@ object Extensions {
     /** WebView needs an activity for its lists; the last one that was on the screen. */
     var context: Context? = null
 
-    /** The user has pressed the extension: its window, or what it does instead of it. */
-    fun press(id: String) {
+    /** The user has pressed the extension: its window, or what it does instead of it. In [incognito] — only if it is allowed there: it would work with the page under it. */
+    fun press(id: String, incognito: Boolean) {
         val ext = running[id] ?: return
-        val tab = tabs().firstOrNull { it.active }
+        if (incognito && !ext.incognito) return onMessage(L.t("extensions.incognito.not_allowed_now"))
+        val tab = tabs(ext).firstOrNull { it.active }
         ext.activeTab = tab?.let { it.number to it.url }
         val popup = ext.popup(tab?.number)
         if (popup != null) return show(ExtWeb(context ?: return, ext, ExtContext.Kind.Page, popup, popup = true))
@@ -486,55 +515,81 @@ object Extensions {
     fun openOptions(id: String) { running[id]?.let { ext -> ext.manifest.options?.let { openPage(ext, it) } } }
     fun openPage(ext: RunningExtension, path: String) { if (onScreen && !ext.closed) show(ExtWeb(context ?: return, ext, ExtContext.Kind.Page, path)) }
 
+    /** For whatever the extension opens. One that isn't allowed into incognito opens only usual tabs. */
+    fun openTab(ext: RunningExtension, url: String, incognito: Boolean? = null) = onOpenTab(url, if (ext.incognito) incognito else false)
+
     private fun show(new: ExtWeb) { closeWindow(); window = new }
     fun closePage(w: ExtWeb) { if (window === w) closeWindow() }
     fun closeWindow() { window?.close(); window = null }
 
     // ───────────────────────────── tabs ─────────────────────────────
 
-    class Tab(val id: String, val number: Int, val index: Int, val url: String, val title: String, val active: Boolean, val live: Boolean, val loading: Boolean)
+    class Tab(val id: String, val number: Int, val index: Int, val url: String, val title: String, val active: Boolean, val live: Boolean, val loading: Boolean, val incognito: Boolean)
 
     /** Extensions know tabs by numbers. */
-    private val numbers = HashMap<String, Int>()
-    private var lastNumber = 0
-    fun numberOf(tabId: String): Int = numbers.getOrPut(tabId) { ++lastNumber }
+    private val known = ExtTabs()
+    fun numberOf(tabId: String, incognito: Boolean): Int = known.numberOf(tabId, incognito)
 
-    /** Those of incognito aren't here at all; while one of them is on the screen, none is the active one. */
-    fun tabs(): List<Tab> = AppData.tabs.items.mapIndexed { i, t ->
-        val page = Browser.pageOf(t.id)
-        val shown = Browser.current?.incognito != true
-        Tab(t.id, numberOf(t.id), i, page?.url?.ifEmpty { null } ?: t.url, t.title, shown && AppData.tabs.activeId == t.id, page != null, page?.loading == true)
+    /** What [ext] may know of. */
+    fun tabs(ext: RunningExtension): List<Tab> {
+        val shown = Browser.current?.takeIf { it.incognito }?.tabId
+        return known.seen(AppData.tabs.items, AppData.tabs.activeId, Incognito.session?.tabs?.items.orEmpty(), shown, ext.incognito).map { s ->
+            val page = Browser.pageOf(s.tab.id)
+            Tab(s.tab.id, s.number, s.index, page?.url?.ifEmpty { null } ?: s.tab.url, s.tab.title, s.active, page != null, page?.loading == true, s.incognito)
+        }
     }
 
-    fun addPage(page: PageExtensions) {
+    /** Those that may hear of a tab. */
+    private fun hearing(incognito: Boolean) = running.values.filter { !incognito || it.incognito }
+
+    /** Whose service workers are already watched. */
+    private var watched: String? = null
+
+    /** [profile] — of the WebView the page lives in. */
+    fun addPage(page: PageExtensions, profile: String) {
         pages += page
+        if (page.incognito && watched != profile) { watched = profile; WebProfiles.watchWorkers(profile, Workers(incognito = true)) }
         whenReady { if (page in pages) running.values.forEach(page::attach) }
     }
 
     fun tabLoading(tabId: String, url: String, loading: Boolean) {
         for (ext in running.values.toList()) {
-            val t = tabs().firstOrNull { it.id == tabId } ?: return
+            // Not there — it is of incognito, and this one isn't allowed to know of it.
+            val t = tabs(ext).firstOrNull { it.id == tabId } ?: continue
             if (loading && ext.activeTab?.first == t.number && ext.activeTab?.second != url) ext.activeTab = null
             val change = org.json.JSONObject().put("status", if (loading) "loading" else "complete")
             if (loading && ("tabs" in ext.manifest.permissions || ext.manifest.mayReach(url))) change.put("url", url)
             ext.event("tabs.onUpdated", "[${t.number},$change,${ext.api.tabJson(t)}]")
         }
     }
-    fun tabShown(tabId: String) = running.values.toList().forEach { it.event("tabs.onActivated", "[{\"tabId\":${numberOf(tabId)},\"windowId\":1}]") }
-    fun tabClosed(tabId: String) {
-        val number = numbers.remove(tabId) ?: return
-        running.values.toList().forEach { it.event("tabs.onRemoved", "[$number,{\"windowId\":1,\"isWindowClosing\":false}]") }
+    fun tabShown(tabId: String, incognito: Boolean) {
+        val number = numberOf(tabId, incognito)
+        for (ext in hearing(incognito)) {
+            // For one that doesn't know of incognito, the user has never left this tab.
+            if (ext.shownTab == number) continue
+            ext.shownTab = number
+            ext.event("tabs.onActivated", "[{\"tabId\":$number,\"windowId\":1}]")
+        }
     }
+    fun tabClosed(tabId: String) {
+        val number = known.remove(tabId) ?: return
+        running.values.forEach { ext -> ext.forgetTabs { it == number } }
+        hearing(ExtTabs.isIncognito(number)).forEach { it.event("tabs.onRemoved", "[$number,{\"windowId\":1,\"isWindowClosing\":false}]") }
+    }
+
+    /** The session is over: its addresses are forgotten here too. */
+    fun incognitoEnded() = lastFrames.evictAll()
 
     // ───────────────────────────── requests of pages ─────────────────────────────
 
     /**
      * On the engine's thread: a file of an extension that a site asks for, or a request that one of them stops; null — let it go. [top] — the
-     * page of the tab, [next] — the one that is being opened in it. Whatever breaks here, the page must open.
+     * page of the tab, [next] — the one that is being opened in it. From [incognito] only those allowed there see it. Whatever breaks here, the page must open.
      */
-    fun intercept(request: WebResourceRequest, top: String, next: String?, tab: Int): WebResourceResponse? {
-        if (ExtFiles.isOurs(request.url)) return ExtFiles.forSite(files, request, top)
-        return try { decide(request, top, next, tab) } catch (e: Exception) { broken(e) } catch (e: StackOverflowError) { broken(e) }
+    fun intercept(request: WebResourceRequest, top: String, next: String?, tab: Int, incognito: Boolean): WebResourceResponse? {
+        val here = if (incognito) files.filterValues { it.incognito } else files
+        if (ExtFiles.isOurs(request.url)) return ExtFiles.forSite(here, request, top)
+        return try { decide(here, request, top, next, tab) } catch (e: Exception) { broken(e) } catch (e: StackOverflowError) { broken(e) }
     }
 
     private fun broken(e: Throwable): WebResourceResponse? {
@@ -543,8 +598,8 @@ object Extensions {
     }
     @Volatile private var rulesFailed = false
 
-    private fun decide(request: WebResourceRequest, top: String, next: String?, tab: Int): WebResourceResponse? {
-        val blockers = files.values.filter { it.rules?.isEmpty == false }
+    private fun decide(here: Map<String, RunningExtension>, request: WebResourceRequest, top: String, next: String?, tab: Int): WebResourceResponse? {
+        val blockers = here.values.filter { it.rules?.isEmpty == false }
         if (blockers.isEmpty()) return null
         val url = request.url.toString()
         if (!url.startsWith("http")) return null
@@ -572,10 +627,11 @@ object Extensions {
     }
 
     /** What sites load in their service workers belongs to no tab. */
-    private val workers = object : android.webkit.ServiceWorkerClient() {
+    private class Workers(private val incognito: Boolean) : android.webkit.ServiceWorkerClient() {
         override fun shouldInterceptRequest(request: WebResourceRequest): WebResourceResponse? =
-            if (ExtFiles.isOurs(request.url)) ExtFiles.refused() else SavedCopy.shown.firstNotNullOfOrNull { it.answer(request) } ?: intercept(request, "", null, -1)
+            if (ExtFiles.isOurs(request.url)) ExtFiles.refused() else SavedCopy.shown.takeIf { !incognito }?.firstNotNullOfOrNull { it.answer(request) } ?: intercept(request, "", null, -1, incognito)
     }
+    private val workers = Workers(incognito = false)
 
     // ───────────────────────────── time ─────────────────────────────
 

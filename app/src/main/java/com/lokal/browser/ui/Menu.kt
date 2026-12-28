@@ -36,8 +36,8 @@ import androidx.compose.ui.zIndex
 class MenuAction(val icon: ImageVector, val label: String, val divider: Boolean = false, val tint: @Composable () -> Color = { Lk.text }, val onClick: () -> Unit)
 
 /** A bottom menu: what it's for, then its actions; [extra] — a line of another kind under them, [top] — rows of another kind above
- * them (what is chosen there goes through its argument), [onClosed] — nothing was chosen. */
-class MenuSpec(val title: String, val subtitle: String?, val actions: List<MenuAction>, val onClosed: () -> Unit = {}, val extra: (@Composable () -> Unit)? = null, val top: (@Composable ((() -> Unit) -> Unit) -> Unit)? = null) {
+ * them (what is chosen there goes through its argument), [below] — the same after them, [onClosed] — nothing was chosen. */
+class MenuSpec(val title: String, val subtitle: String?, val actions: List<MenuAction>, val onClosed: () -> Unit = {}, val extra: (@Composable () -> Unit)? = null, val top: (@Composable ((() -> Unit) -> Unit) -> Unit)? = null, val below: (@Composable () -> Unit)? = null) {
     internal var chosen = false
 }
 
@@ -96,6 +96,7 @@ fun ContextSheet(menu: MenuSpec, sheet: Modifier = Modifier) {
                         Text(a.label, style = Lk.sansStyle(16.sp))
                     }
                 }
+                menu.below?.invoke()
             }
             menu.extra?.invoke()
         }

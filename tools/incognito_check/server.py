@@ -25,6 +25,11 @@ class H(http.server.BaseHTTPRequestHandler):
         # A dark page that is late: nothing white may be seen before it.
         elif path == '/dark': time.sleep(1.5); data = b'<!doctype html><title>dark</title><meta name=viewport content="width=device-width"><style>body{background:#111;color:#eee}a{display:block;padding:20px;font-size:20px}</style><h1>dark</h1><a href=/next>link <b>text</b></a><a href=/next><img src=/pic.svg></a><a href="tel:+123">call</a><a href="mailto:a@b.c">mail</a>'
         # For the small window: any clip with sound as .cache/site/v.mp4; it plays almost silently.
+        # For tools/ext_check/c, which stops whatever has `spy-blocked` in its address: from the page, from a frame and from a service worker.
+        elif path == '/ext': data = b'<!doctype html><title>TITLE-MARK</title><meta name=viewport content="width=device-width"><h1>MARK</h1><script src="/spy-blocked.js"></script><iframe src="/ext-frame"></iframe><script>navigator.serviceWorker.register("/ext-sw.js").then(()=>navigator.serviceWorker.ready).then(r=>{navigator.serviceWorker.onmessage=e=>{window.worker=e.data};r.active.postMessage(1)});window.page=window.got?"loaded":"blocked"</script>'.replace(b'MARK', mark.encode())
+        elif path == '/ext-frame': data = b'<!doctype html>frame'
+        elif path == '/ext-sw.js': data, mime = b"self.addEventListener('message', e => fetch('/spy-blocked-by-worker').then(r => r.ok ? 'loaded' : 'blocked', () => 'blocked').then(x => e.source.postMessage(x)))", 'text/javascript'
+        elif path.startswith('/spy-blocked'): data, mime, more = b'window.got = 1', 'text/javascript', {'Cache-Control': 'no-store'}
         elif path == '/video': data = b'<!doctype html><title>video</title><meta name=viewport content="width=device-width"><video id=v src=/v.mp4 width=320 loop playsinline></video><br><button style="font-size:30px" onclick="v.volume=.01;v.play()">play</button><a href=/file download=note.txt style="display:block;margin:30px;font-size:24px">file</a>'
         elif path == '/v.mp4': mime = 'video/mp4'; data = open('.cache/site/v.mp4', 'rb').read()
         elif path == '/file': mime = 'application/octet-stream'; data = b'x' * 2000

@@ -12,6 +12,7 @@ import com.lokal.browser.data.AppData
 import com.lokal.browser.data.IncognitoSession
 import com.lokal.browser.downloads.Downloads
 import com.lokal.browser.errors.ErrorReports
+import com.lokal.browser.ext.Extensions
 import com.lokal.browser.web.SiteData
 import java.io.File
 import java.io.IOException
@@ -57,6 +58,7 @@ object Incognito {
         session = null
         old.end()
         Downloads.forgetSession(old.profile)
+        Extensions.incognitoEnded()
         File(BrowserApp.instance.cacheDir, PHOTOS).deleteRecursively()
         // After the pages: their WebViews are destroyed in the same queue.
         main.post { erase(old.profile) }

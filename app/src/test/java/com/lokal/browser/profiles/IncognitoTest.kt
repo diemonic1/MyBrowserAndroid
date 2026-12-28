@@ -12,6 +12,8 @@ import com.lokal.browser.data.SiteAccess
 import com.lokal.browser.data.TabState
 import com.lokal.browser.downloads.HttpDownload
 import com.lokal.browser.downloads.SessionCookies
+import com.lokal.browser.ext.ExtensionLibrary
+import com.lokal.browser.ext.ProfileExtension
 import com.lokal.browser.sync.CommonRecords
 import com.lokal.browser.sync.PhoneRecords
 import org.junit.Assert.assertEquals
@@ -105,6 +107,20 @@ class IncognitoTest {
         assertEquals(CommonRecords.capture(Settings(), before), CommonRecords.capture(Settings(), after))
         val records = PhoneRecords(FolderFiles(tmp.newFolder()), Bookmarks(), emptyList())
         assertTrue((records.capture() + records.captureHistory()).values.none { "secret-trace" in it })
+    }
+
+    /** An extension allowed into incognito may have written addresses there into its own data: they stay on this phone, as the permission does. */
+    @Test fun neitherThePermissionOfAnExtensionNorItsDataLeaveThePhone() {
+        val id = "a".repeat(32)
+        val files = FolderFiles(tmp.newFolder())
+        files.write(ProfileExtension.FILE, ProfileExtension.toJson(mapOf(id to ProfileExtension(true, "1", "1", incognito = true))).toString().toByteArray())
+        files.write("ext/$id/local.json", "{\"Items\":{\"visited\":\"secret-trace\"}}".toByteArray())
+        val records = PhoneRecords(files, Bookmarks(), emptyList())
+        assertTrue((records.capture() + records.captureHistory()).toString().let { id !in it && "secret-trace" !in it && "ncognito" !in it })
+        // The list of extensions itself is shared, but it knows nothing of profiles.
+        val zip = tmp.newFile().also { it.writeText("zip") }
+        val library = ExtensionLibrary(tmp.newFolder(), {}).also { it.install(id, true, "1", null, zip) }
+        assertEquals(mapOf("ext/$id" to "{\"s\":\"Store\"}"), library.capture())
     }
 
     @Test fun eachSessionHasAProfileOfItsOwn() {

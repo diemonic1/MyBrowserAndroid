@@ -112,7 +112,7 @@ fun connectBrowser() {
     }
     Browser.onPress = ::openPressMenu
     Extensions.onMessage = ::toast
-    Extensions.onOpenTab = { Extensions.closeWindow(); Ui.closeWindows(); openInNewTab(it, incognito = false) }
+    Extensions.onOpenTab = { url, incognito -> Extensions.closeWindow(); Ui.closeWindows(); openInNewTab(url, incognito ?: Ui.incognito) }
     Extensions.onShowTab = { Extensions.closeWindow(); showTab(it) }
     Extensions.onCloseTab = ::closeTab
     FileChooser.onChoose = ::openFileSourceMenu

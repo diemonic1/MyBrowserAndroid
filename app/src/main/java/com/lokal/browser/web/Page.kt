@@ -40,7 +40,6 @@ import com.lokal.browser.data.SavedPage
 import com.lokal.browser.data.SavedPages
 import com.lokal.browser.data.SearchEngine
 import com.lokal.browser.data.SiteAccess
-import com.lokal.browser.ext.ExtFiles
 import com.lokal.browser.ext.Extensions
 import com.lokal.browser.ext.PageExtensions
 import com.lokal.browser.l10n.L
@@ -134,8 +133,8 @@ class Page(context: Context, val tabId: String, val openerId: String?, desktop: 
     val web = BrowserWebView(context).also { WebProfiles.use(it, profile) }
     private val cookies = WebProfiles.cookies(profile)
     val files = PageFiles(web)
-    /** Null — none of them works here: in incognito they need the user's permission (stage 15). */
-    val extensions: PageExtensions? = if (incognito) null else PageExtensions(web, tabId).also(Extensions::addPage)
+    /** In incognito — only those the user has let there. */
+    val extensions = PageExtensions(web, tabId, incognito).also { Extensions.addPage(it, profile) }
     private var closed = false
     val translation = PageTranslation(web) { events.onMessage(this, it) }
     val saver = PageSaver(web, cookies, object : PageSaver.Events {
@@ -467,7 +466,7 @@ class Page(context: Context, val tabId: String, val openerId: String?, desktop: 
     }
 
     /** Scripts of extensions must be there before the page; right after the profile is opened they are still being read. */
-    private fun whenReady(action: () -> Unit) = if (extensions == null) action() else Extensions.whenReady { if (!closed) action() }
+    private fun whenReady(action: () -> Unit) = Extensions.whenReady { if (!closed) action() }
 
     /** [state] — from [saveState]; if it doesn't fit (another WebView version), the address is opened anew. */
     fun restore(state: ByteArray?, address: String, oldTitle: String) {
@@ -655,7 +654,7 @@ class Page(context: Context, val tabId: String, val openerId: String?, desktop: 
     /** The WebView is about to be destroyed. */
     fun close() {
         closed = true
-        extensions?.close()
+        extensions.close()
         leaveFullScreen()
         Questions.drop(this)
         files.close()
@@ -763,9 +762,7 @@ class Page(context: Context, val tabId: String, val openerId: String?, desktop: 
         override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
             if (request.isForMainFrame) pending = request.url.toString()
             copy?.answer(request)?.let { return it }
-            // The files of extensions aren't there for a site they don't work on.
-            if (extensions == null) return if (ExtFiles.isOurs(request.url)) ExtFiles.refused() else null
-            return Extensions.intercept(request, shownUrl, pending, extensions.tab)
+            return Extensions.intercept(request, shownUrl, pending, extensions.tab, incognito)
         }
 
         override fun onPageStarted(view: WebView, newUrl: String, favicon: Bitmap?) {
@@ -773,7 +770,7 @@ class Page(context: Context, val tabId: String, val openerId: String?, desktop: 
             shownUrl = newUrl
             iconCame = null
             moved = false
-            if (extensions != null) Extensions.tabLoading(tabId, newUrl, true)
+            Extensions.tabLoading(tabId, newUrl, true)
             if (error?.url != newUrl) error = null
             showPanel()
             touched = false
@@ -791,7 +788,7 @@ class Page(context: Context, val tabId: String, val openerId: String?, desktop: 
             canGoBack = stepsBack() != 0 && !passing
             pending = null
             // The page has changed its address by itself, nothing was loaded.
-            if (newUrl.substringBefore('#') != shownUrl.substringBefore('#')) { shownUrl = newUrl; moved = true; extensions?.moved(newUrl) }
+            if (newUrl.substringBefore('#') != shownUrl.substringBefore('#')) { shownUrl = newUrl; moved = true; extensions.moved(newUrl) }
             if (!passing) opening = null
             loginGiven = null
             val changed = url != newUrl
@@ -816,8 +813,8 @@ class Page(context: Context, val tabId: String, val openerId: String?, desktop: 
             if (recoveryLoads) endRecovery()
             keepSoon(KEEP_MS)
             findIcon()
-            if (extensions != null) Extensions.tabLoading(tabId, newUrl, false)
-            extensions?.loaded()
+            Extensions.tabLoading(tabId, newUrl, false)
+            extensions.loaded()
         }
 
         override fun onPageCommitVisible(view: WebView, newUrl: String) { if (recoveryLoads) endRecovery() }

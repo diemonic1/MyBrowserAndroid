@@ -32,6 +32,9 @@ class RunningExtension private constructor(
     var closed = false
         private set
 
+    /** The user lets it work in incognito. Without that nothing of incognito may reach it: neither pages nor requests, tabs or events. Read on the engine's threads too. */
+    @Volatile var incognito = false
+
     // ───────────────────────────── scripts of pages ─────────────────────────────
 
     var registered: List<JSONObject> = registered
@@ -66,7 +69,7 @@ class RunningExtension private constructor(
     fun css(text: String) = text.replace("chrome-extension://__MSG_@@extension_id__/", base).replace("__MSG_@@extension_id__", id)
 
     /** The script that makes `chrome` in a world ([kind]: `content`, `page`, `background`). */
-    fun bootstrap(kind: String, popup: Boolean = false, nonce: String? = null): String {
+    fun bootstrap(kind: String, popup: Boolean = false, nonce: String? = null, incognito: Boolean = false): String {
         val content = kind == "content"
         val config = JsonText.of(
             "id" to JsonText.quote(id), "base" to JsonText.quote(base), "port" to "\"$PORT\"", "kind" to "\"$kind\"", "lang" to JsonText.quote(language),
@@ -75,7 +78,7 @@ class RunningExtension private constructor(
             "hostRules" to if (content) null else JsonText.list(manifest.hosts.map { it.regex }),
             "rules" to if (content) groups.joinToString(",", "[", "]") { it.rule.toJson() } else "[]",
             "styles" to if (content) groups.withIndex().filter { it.value.css.isNotEmpty() }.joinToString(",", "[", "]") { (i, g) -> JsonText.of("rule" to "$i", "css" to JsonText.quote(css(g.css.joinToString("\n", transform = ::text)))) } else null,
-            "popup" to "$popup", "nonce" to nonce?.let(JsonText::quote), "worker" to manifest.backgroundScripts.firstOrNull()?.let { JsonText.quote(base + it) },
+            "popup" to "$popup", "incognito" to "$incognito", "nonce" to nonce?.let(JsonText::quote), "worker" to manifest.backgroundScripts.firstOrNull()?.let { JsonText.quote(base + it) },
         )
         return "$script($config)"
     }
@@ -156,6 +159,15 @@ class RunningExtension private constructor(
 
     /** The tab the user has just used the extension on (`activeTab`), while it stays at this address. */
     var activeTab: Pair<Int, String>? = null
+
+    /** The tab it was last told of as shown. */
+    var shownTab: Int? = null
+
+    /** The tab is closed, or the extension may not know of it any more. */
+    fun forgetTabs(which: (Int) -> Boolean) {
+        button = button.filterKeys { (_, tab) -> tab == null || !which(tab) }
+        activeTab = activeTab?.takeUnless { which(it.first) }
+    }
 
     /** Nothing of it is left in memory, whatever is still running can't reach anything. */
     fun close() {

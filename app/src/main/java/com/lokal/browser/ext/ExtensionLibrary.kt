@@ -153,19 +153,22 @@ class ExtensionLibrary(private val root: File, forgetSync: () -> Unit, private v
     }
 }
 
-/** What a profile knows of an extension: `extensions.json` in its files. [seeded] — data of other devices were already looked for. */
-data class ProfileExtension(val enabled: Boolean, val stamp: String, val version: String, val seeded: Boolean = false) {
+/**
+ * What a profile knows of an extension: `extensions.json` in its files, on this phone only. [seeded] — data of other devices were already looked
+ * for. [incognito] — the user lets it work in incognito too.
+ */
+data class ProfileExtension(val enabled: Boolean, val stamp: String, val version: String, val seeded: Boolean = false, val incognito: Boolean = false) {
     companion object {
         const val FILE = "extensions.json"
 
         fun toJson(all: Map<String, ProfileExtension>): JSONObject = JSONObject().put("Items", JSONObject().also { o ->
-            for ((id, e) in all) o.put(id, JSONObject().put("Enabled", e.enabled).put("Stamp", e.stamp).put("Version", e.version).put("Seeded", e.seeded))
+            for ((id, e) in all) o.put(id, JSONObject().put("Enabled", e.enabled).put("Stamp", e.stamp).put("Version", e.version).put("Seeded", e.seeded).put("Incognito", e.incognito))
         })
 
         fun fromJson(o: JSONObject): Map<String, ProfileExtension> {
             val items = o.optJSONObject("Items") ?: return emptyMap()
             return items.keys().asSequence().filter(ExtensionId::isValid).mapNotNull { id ->
-                items.optJSONObject(id)?.let { id to ProfileExtension(it.optBoolean("Enabled"), it.optString("Stamp"), it.optString("Version"), it.optBoolean("Seeded")) }
+                items.optJSONObject(id)?.let { id to ProfileExtension(it.optBoolean("Enabled"), it.optString("Stamp"), it.optString("Version"), it.optBoolean("Seeded"), it.optBoolean("Incognito")) }
             }.toMap()
         }
 

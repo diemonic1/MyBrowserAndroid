@@ -16,8 +16,8 @@ import com.lokal.browser.sync.JsonText
  * `chrome` or the port to the app. Main thread.
  */
 @SuppressLint("RequiresFeature")
-class PageExtensions(private val web: WebView, tabId: String) {
-    val tab = Extensions.numberOf(tabId)
+class PageExtensions(private val web: WebView, tabId: String, /** The page is of incognito: only for the extensions allowed there. */ val incognito: Boolean) {
+    val tab = Extensions.numberOf(tabId, incognito)
 
     /** A frame where scripts of an extension run. */
     private class Frame(tab: Int, number: Int, val proxy: JavaScriptReplyProxy) : ExtContext(Kind.Content, tab, number) {
@@ -41,7 +41,7 @@ class PageExtensions(private val web: WebView, tabId: String) {
 
     /** Works from the next page on, like in Chrome. */
     fun attach(ext: RunningExtension) {
-        if (closed) return
+        if (closed || incognito && !ext.incognito) return
         val origins = ext.origins ?: setOf("*")
         var link = links[ext.id]
         if (link?.ext === ext && link.version == ext.version) return
@@ -61,7 +61,7 @@ class PageExtensions(private val web: WebView, tabId: String) {
         link.version = ext.version
         fun add(code: String, event: Int, where: JavaScriptExecutionWorld, sites: Set<String>) { link.scripts += WebViewCompat.addJavaScriptOnEvent(web, code, event, sites, where) }
         val start = WebViewCompat.INJECTION_EVENT_DOCUMENT_START
-        add(ext.bootstrap("content"), start, world, origins)
+        add(ext.bootstrap("content", incognito = incognito), start, world, origins)
         val pageWorld by lazy { WebViewCompat.getExecutionWorld(web, JavaScriptExecutionWorld.PAGE_WORLD_NAME) }
         for ((i, g) in ext.groups.withIndex()) {
             val sites = g.rule.origins() ?: setOf("*")
@@ -86,6 +86,12 @@ class PageExtensions(private val web: WebView, tabId: String) {
         link.ext?.let { ext -> link.frames.values.forEach(ext.router::remove) }
         link.ext = null
         link.frames.clear()
+    }
+
+    /** The profile is closed, the page of incognito goes on: extensions of the next profile will come to it. */
+    fun detachAll() {
+        links.values.forEach(::detach)
+        runs.clear()
     }
 
     fun close() {
@@ -185,8 +191,8 @@ class PageExtensions(private val web: WebView, tabId: String) {
             fun end(value: String?) { results[i] = result(f.frame, value); if (--left == 0) done(results.joinToString(",", "[", "]"), null) }
             runs[run] = ::end
             f.proxy.run("__mb.run($run,async()=>${code ?: "undefined"})")
-            // The frame may go away in the middle.
-            web.postDelayed({ runs.remove(run)?.invoke(null) }, RUN_MS)
+            // The frame may go away in the middle, and a tab that isn't shown may sleep. Not by the WebView's own `post`: it does nothing off the screen.
+            Extensions.main.postDelayed({ runs.remove(run)?.invoke(null) }, RUN_MS)
         }
     }
 

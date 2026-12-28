@@ -183,7 +183,7 @@ const storage = {
   AccessLevel: { TRUSTED_CONTEXTS: 'TRUSTED_CONTEXTS', TRUSTED_AND_UNTRUSTED_CONTEXTS: 'TRUSTED_AND_UNTRUSTED_CONTEXTS' },
 };
 
-const chrome = { runtime, i18n, extension: { getURL: url, inIncognitoContext: false, isAllowedIncognitoAccess: nothing(false), isAllowedFileSchemeAccess: nothing(false) } };
+const chrome = { runtime, i18n, extension: { getURL: url, inIncognitoContext: !!CFG.incognito, isAllowedIncognitoAccess: api(() => call('incognito.allowed')), isAllowedFileSchemeAccess: nothing(false) } };
 if (granted('storage')) chrome.storage = storage;
 
 // ───────── only for the extension's own pages ─────────
@@ -204,7 +204,9 @@ if (!CONTENT) {
     TabStatus: { UNLOADED: 'unloaded', LOADING: 'loading', COMPLETE: 'complete' },
   };
   const theWindow = { id: 1, focused: true, type: 'normal', state: 'maximized', incognito: false, alwaysOnTop: false };
-  const windowWith = o => o && o.populate ? call('tabs.query', {}).then(t => ({ ...theWindow, tabs: t })) : theWindow;
+  // One window for all: it is of incognito while such a tab is shown. An extension that isn't allowed there never hears of it.
+  const windowNow = () => call('incognito.shown').then(incognito => ({ ...theWindow, incognito }));
+  const windowWith = o => windowNow().then(w => o && o.populate ? call('tabs.query', {}).then(t => ({ ...w, tabs: t })) : w);
   const theAction = {
     setBadgeText: api(o => call('action.set', 'badge', o.tabId, o.text == null ? '' : String(o.text)).then(() => {})),
     getBadgeText: api(o => call('action.get', 'badge', (o || {}).tabId)),
@@ -220,7 +222,7 @@ if (!CONTENT) {
   Object.assign(chrome, {
     tabs,
     windows: { getCurrent: api(o => windowWith(o)), getLastFocused: api(o => windowWith(o)), get: api((i, o) => windowWith(o)), getAll: api(o => Promise.resolve(windowWith(o)).then(w => [w])),
-      create: api(o => call('tabs.create', { url: [].concat((o || {}).url || [])[0], page: PLACE }).then(t => ({ ...theWindow, tabs: [t] }))), update: api(() => theWindow), remove: nothing(),
+      create: api(o => call('tabs.create', { url: [].concat((o || {}).url || [])[0], incognito: (o || {}).incognito, page: PLACE }).then(t => windowNow().then(w => ({ ...w, tabs: [t] })))), update: api(windowNow), remove: nothing(),
       onFocusChanged: on('windows.onFocusChanged', true), onCreated: on('windows.onCreated', true), onRemoved: on('windows.onRemoved', true), WINDOW_ID_NONE: -1, WINDOW_ID_CURRENT: -2 },
     permissions: { contains: ask('permissions.contains', 1), getAll: api(() => ({ permissions: CFG.permissions, origins: CFG.hosts })), request: ask('permissions.contains', 1), remove: nothing(false),
       onAdded: on('permissions.onAdded', true), onRemoved: on('permissions.onRemoved', true) },

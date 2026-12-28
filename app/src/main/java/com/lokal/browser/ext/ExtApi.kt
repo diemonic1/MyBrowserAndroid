@@ -88,6 +88,8 @@ class ExtApi(private val ext: RunningExtension) {
             "port.close" -> ext.withBackground { ext.router.disconnect(c, text(0).orEmpty()) }
             "runtime.options" -> { Extensions.openPage(ext, ext.manifest.options ?: no("No options page")); ok() }
             "runtime.reload" -> Extensions.restart(ext)
+            "incognito.allowed" -> ok("${ext.incognito}")
+            "incognito.shown" -> ok("${Extensions.tabs(ext).any { it.active && it.incognito }}")
 
             // ── storage ──
             "storage.get", "storage.keys", "storage.bytes", "storage.set", "storage.remove", "storage.clear", "storage.access" -> {
@@ -123,14 +125,14 @@ class ExtApi(private val ext: RunningExtension) {
 
             // ── tabs ──
             "tabs.query" -> ok(tabs(obj(0)))
-            "tabs.get" -> ok(Extensions.tabs().firstOrNull { it.number == number(0) }?.let { tabJson(it) } ?: no("No tab with id: ${a.getOrNull(0)}."))
+            "tabs.get" -> ok(Extensions.tabs(ext).firstOrNull { it.number == number(0) }?.let { tabJson(it) } ?: no("No tab with id: ${a.getOrNull(0)}."))
             "tabs.getCurrent" -> ok()
             "tabs.create" -> {
                 val o = obj(0)
                 val url = o.optString("url")
                 val own = if ("://" in url) url.takeIf { it.startsWith(ext.base) } else resolve(url, o.optString("page"))
                 if (own != null) { Extensions.openPage(ext, own.removePrefix(ext.base)); ok("{\"id\":-1,\"index\":0,\"windowId\":1,\"active\":true}") }
-                else if (isWebUrl(url)) { Extensions.onOpenTab(url); ok(Extensions.tabs().firstOrNull { it.active }?.let { tabJson(it) }) }
+                else if (isWebUrl(url)) { Extensions.openTab(ext, url, incognito(o)); ok(Extensions.tabs(ext).firstOrNull { it.active }?.let { tabJson(it) }) }
                 else no("This address can't be opened")
             }
             "tabs.update" -> {
@@ -147,7 +149,7 @@ class ExtApi(private val ext: RunningExtension) {
             // ── the button ──
             "action.set" -> { ext.setButton(text(0).orEmpty(), number(1), text(2).orEmpty()); ok() }
             "action.get" -> ok(JsonText.quote(ext.button(text(0).orEmpty(), number(1)) ?: when (text(0)) { "title" -> ext.manifest.actionTitle; "popup" -> ext.manifest.popup.orEmpty(); else -> "" }))
-            "action.open" -> { if (Extensions.onScreen) Extensions.press(ext.id); ok() }
+            "action.open" -> { if (Extensions.onScreen) Extensions.press(ext.id, Browser.current?.incognito == true); ok() }
             "permissions.contains" -> obj(0).let { o ->
                 fun items(name: String) = o.optJSONArray(name).let { x -> (0 until (x?.length() ?: 0)).map { x!!.optString(it) } }
                 val hosts = ext.manifest.hosts.map { it.text }
@@ -200,6 +202,13 @@ class ExtApi(private val ext: RunningExtension) {
         }
     }
 
+    /** What the extension wants itself: `incognito` of `windows.create`; null — as the user browses now. */
+    private fun incognito(o: JSONObject): Boolean? {
+        if (!o.has("incognito") || o.isNull("incognito")) return null
+        if (o.optBoolean("incognito") && !ext.incognito) no("Incognito mode is disabled.")
+        return o.optBoolean("incognito")
+    }
+
     private fun numbers(array: String?): List<Int> = array?.takeIf { it != "null" }?.let(JsonText::elements)?.mapNotNull { JsonText.long(it)?.toInt() }.orEmpty()
 
     /** On a thread of its own: making rules ready may take seconds. */
@@ -224,6 +233,7 @@ class ExtApi(private val ext: RunningExtension) {
     }
 
     private fun fetch(o: JSONObject, done: (String?, String?) -> Unit) {
+        // Always the profile's own: cookies of incognito are for its pages only, even for an extension allowed there.
         val cookies = WebProfiles.cookies(AppData.profile.id)
         val headers = o.optJSONArray("headers").let { h -> (0 until (h?.length() ?: 0)).mapNotNull { h!!.optJSONArray(it) }.map { it.optString(0) to it.optString(1) } }
         val body = if (o.isNull("body")) null else try { Base64.getDecoder().decode(o.optString("body")) } catch (_: IllegalArgumentException) { no("Bad body") }
@@ -237,13 +247,13 @@ class ExtApi(private val ext: RunningExtension) {
 
     // ───────────────────────────── what the scripts see of tabs ─────────────────────────────
 
-    private fun tab(number: Int?): Extensions.Tab = Extensions.tabs().let { all -> if (number == null) all.firstOrNull { it.active } else all.firstOrNull { it.number == number } } ?: no("No tab with id: $number.")
+    private fun tab(number: Int?): Extensions.Tab = Extensions.tabs(ext).let { all -> if (number == null) all.firstOrNull { it.active } else all.firstOrNull { it.number == number } } ?: no("No tab with id: $number.")
 
     /** The address and the title are only for those who may see them. */
     fun tabJson(t: Extensions.Tab): String {
         val visible = "tabs" in ext.manifest.permissions || ext.manifest.mayReach(t.url) || ext.activeTab == t.number to t.url
         return JsonText.of(
-            "id" to "${t.number}", "index" to "${t.index}", "windowId" to "1", "active" to "${t.active}", "highlighted" to "${t.active}", "pinned" to "false", "incognito" to "false",
+            "id" to "${t.number}", "index" to "${t.index}", "windowId" to "1", "active" to "${t.active}", "highlighted" to "${t.active}", "pinned" to "false", "incognito" to "${t.incognito}",
             "discarded" to "${!t.live}", "audible" to "false", "groupId" to "-1", "status" to if (t.loading) "\"loading\"" else "\"complete\"",
             "url" to if (visible) JsonText.quote(t.url) else null, "title" to if (visible) JsonText.quote(t.title) else null,
         )
@@ -252,7 +262,7 @@ class ExtApi(private val ext: RunningExtension) {
     private fun tabs(q: JSONObject): String {
         val patterns = (if (q.optJSONArray("url") != null) q.getJSONArray("url").let { a -> (0 until a.length()).map(a::optString) } else listOfNotNull(q.optString("url").ifEmpty { null })).map(MatchPattern::parse)
         fun fits(name: String, value: Boolean) = !q.has(name) || q.optBoolean(name) == value
-        return Extensions.tabs().filter { t ->
+        return Extensions.tabs(ext).filter { t ->
             fits("active", t.active) && fits("highlighted", t.active) && fits("currentWindow", true) && fits("lastFocusedWindow", true) && fits("pinned", false) &&
                 (q.optInt("windowId", 1) in setOf(1, -2)) && (q.optString("status").ifEmpty { null }?.let { it == if (t.loading) "loading" else "complete" } ?: true) &&
                 (patterns.isEmpty() || patterns.any { it?.matches(t.url) == true })
@@ -261,7 +271,7 @@ class ExtApi(private val ext: RunningExtension) {
 
     private fun sender(c: ExtContext): String = JsonText.of(
         "id" to JsonText.quote(ext.id), "url" to JsonText.quote(c.url), "origin" to JsonText.quote(ExtManifest.originOf(c.url) ?: "null"),
-        "frameId" to if (c.isContent) "${c.frame}" else null, "tab" to if (c.isContent) Extensions.tabs().firstOrNull { it.number == c.tab }?.let(::tabJson) else null,
+        "frameId" to if (c.isContent) "${c.frame}" else null, "tab" to if (c.isContent) Extensions.tabs(ext).firstOrNull { it.number == c.tab }?.let(::tabJson) else null,
     )
 
     private fun alarmJson(a: ExtAlarm) = JsonText.of("name" to JsonText.quote(a.name), "scheduledTime" to "${a.at}", "periodInMinutes" to a.periodMs?.let { "${it / 60_000.0}" })
@@ -272,7 +282,7 @@ class ExtApi(private val ext: RunningExtension) {
     companion object {
         /** `hello`, `idle`, `ran` and `inject` — [PageExtensions]. */
         private val FOR_CONTENT = setOf(
-            "listen", "bye", "runtime.send", "reply", "runtime.connect", "port.accept", "port.post", "port.close",
+            "listen", "bye", "incognito.allowed", "runtime.send", "reply", "runtime.connect", "port.accept", "port.post", "port.close",
             "storage.get", "storage.keys", "storage.bytes", "storage.set", "storage.remove", "storage.clear", "storage.access",
         )
     }

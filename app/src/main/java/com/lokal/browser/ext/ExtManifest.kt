@@ -64,6 +64,8 @@ class ExtManifest(private val json: JSONObject, language: String = L.language, r
         backgroundScripts = b?.stringOrNull("service_worker")?.let { listOfNotNull(path(it)) } ?: b?.optJSONArray("scripts").strings().mapNotNull(::path)
         backgroundModule = b?.optString("type") == "module"
     }
+    /** The author may have forbidden it. `split` works like `spanning`: one background serves both the profile and incognito. */
+    val mayIncognito = json.optString("incognito") != "not_allowed"
     val hasBackground = backgroundPage != null || backgroundScripts.isNotEmpty()
 
     val icon: String?

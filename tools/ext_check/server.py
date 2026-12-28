@@ -1,14 +1,14 @@
-"""Страницы и два своих расширения для проверки на телефоне (docs/agents/EXTENSIONS.md). python tools/ext_check/server.py — сервер на 8770;
+"""Страницы и три своих расширения (c — для инкогнито) для проверки на телефоне (docs/agents/EXTENSIONS.md). python tools/ext_check/server.py — сервер на 8770;
 с аргументом build — только собрать zip в .cache/ext/test (и показать их id и ключи)."""
 import base64, hashlib, http.server, os, sys, zipfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, '..', '..', '.cache', 'ext', 'test')
-KEYS = {n: ('mybrowser test extension ' + n).encode() for n in 'ab'}
+KEYS = {n: ('mybrowser test extension ' + n).encode() for n in 'abc'}
 IDS = {n: ''.join(chr(97 + int(c, 16)) for c in hashlib.sha256(k).hexdigest()[:32]) for n, k in KEYS.items()}
 
 def build(version=None):
     os.makedirs(OUT, exist_ok=True)
-    for n in 'ab':
+    for n in 'abc':
         with zipfile.ZipFile(os.path.join(OUT, n + '.zip'), 'w', zipfile.ZIP_DEFLATED) as z:
             for d, _, files in os.walk(os.path.join(HERE, n)):
                 for f in sorted(files):

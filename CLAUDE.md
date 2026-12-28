@@ -62,7 +62,7 @@ app/src/main/java/com/lokal/browser/
   profiles/  ProfileManager (действия с профилями, автозакрытие), ProfileVault, Pbkdf2 (ключ из пароля), ProfileSealing, VaultFiles (шифрование), OpenTrace (замер открытия), WebProfiles (cookies) — docs/agents/PROFILES.md; Incognito (сессия), WebFolders — docs/agents/INCOGNITO.md
   sync/      SyncEngine (проход), SyncState (diff, merge), ProfileRecords (данные ↔ записи), SyncHost, SyncCrypto, S3Client, SyncConnection, JsonText, OtherTabs (вкладки других устройств, просьбы закрыть), SyncJournal, RequestStats (счёт запросов);
              SyncHub (когда и что в приложении), SyncJob (последняя отправка, когда приложение закрыли), AppSyncHost, CommonRecords, SyncSettings, KeystoreBox, SyncRhythm, SyncTexts — docs/agents/SYNC.md
-  ext/       Extensions (всё вместе), ExtPackage и CrxFile (пакет), PageExtensions (скрипты на сайтах), ExtApi (`chrome.*`), ExtWeb (окна и фон), RuleIndex и ExtRules (блокировка запросов) — docs/agents/EXTENSIONS.md
+  ext/       Extensions (всё вместе), ExtPackage и CrxFile (пакет), PageExtensions (скрипты на сайтах), ExtTabs (какие вкладки видны расширению), ExtApi (`chrome.*`), ExtWeb (окна и фон), RuleIndex и ExtRules (блокировка запросов) — docs/agents/EXTENSIONS.md
   downloads/ Downloads (очередь и список), HttpDownload, SavedFile, FileNames, DownloadService (уведомление) — docs/agents/DOWNLOADS.md;
              файлы из самой страницы (`blob:`) — web/PageFiles.kt
   ui/        App (оболочка), Nav (переходы, «Назад»), Motion (все анимации, план 1.15), PageScreen,

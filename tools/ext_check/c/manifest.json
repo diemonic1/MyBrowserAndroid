@@ -1,0 +1,6 @@
+{ "manifest_version": 3, "name": "Проверка В: что видно из инкогнито", "version": "1.0",
+  "permissions": ["storage", "alarms", "scripting", "tabs", "activeTab", "webNavigation", "declarativeNetRequest", "webRequest", "cookies"], "host_permissions": ["<all_urls>"],
+  "background": { "service_worker": "bg.js" }, "action": { "default_popup": "popup.html" },
+  "declarative_net_request": { "rule_resources": [{ "id": "one", "enabled": true, "path": "rules.json" }] },
+  "web_accessible_resources": [{ "resources": ["pub.txt"], "matches": ["<all_urls>"] }],
+  "content_scripts": [{ "matches": ["<all_urls>"], "js": ["c.js"], "css": ["c.css"], "run_at": "document_start", "all_frames": true }] }

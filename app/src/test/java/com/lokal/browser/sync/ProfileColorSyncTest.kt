@@ -80,7 +80,7 @@ class ProfileColorSyncTest {
         sync(a)
         val made = a.inCloud()!!
         sync(old, old)
-        old.changeProfile("p1") { it.copy(name = "Другое имя") }
+        old.changeProfile("p1") { it.copy(storedName = "Другое имя") }
         sync(old)
         old.restart()
         sync(old)

@@ -98,8 +98,8 @@ class SyncState(
         for ((key, value) in local) {
             val it = items[key]
             when {
-                // The start page of the PC: every device brings its old settings once, they must not beat the others'.
-                it == null -> { items[key] = SyncItem(value, if (join || isTablo(key)) 0 else now, device); edits += key }
+                // The start page of the PC: every device brings its old settings once, they must not beat the others'. Nor must a default name a typed one.
+                it == null -> { items[key] = SyncItem(value, if (join || isTablo(key)) 0 else if (CommonRecords.isUntouchedMain(key, local)) 1 else now, device); edits += key }
                 JsonText.same(value, it.expected) -> {}
                 !it.deleted && JsonText.same(value, it.value) -> it.settle()
                 // A setting appeared after an update while its value had been waiting: not an edit.

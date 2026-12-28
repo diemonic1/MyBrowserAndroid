@@ -301,8 +301,10 @@ class SyncEngine(
         val local = host.captureCommon(blobs)
         val pending = synchronized(state) {
             val gone = CommonRecords.deletedWithProfile(state)
-            noteMine("c", state.diff(local, now(), device, state.isNew && documents.isNotEmpty(), PhoneRecords::keepUnknown))
+            val join = state.isNew && documents.isNotEmpty()
+            noteMine("c", state.diff(local, now(), device, join, PhoneRecords::keepUnknown))
             for ((id, news) in mergeAll(state, documents)) noteGot(id, SyncKind.count(news))
+            if (join) noteMine("c", CommonRecords.keepTypedName(state, local, now(), device))
             noteMine("c", CommonRecords.restoreRevived(state, gone, documents.map { it.items }, now(), device))
             wanted(state)
         }

@@ -129,7 +129,7 @@ class ProfileDeletedSyncTest {
     /** A new name brings the profile back for everyone: then all the rest comes too, first of all its keys. */
     @Test fun renamedBeforeTheAnswerIsKeptAsAWhole() {
         val (a, b) = deleted(password = true)
-        b.changeProfile(P) { it.copy(name = "Другое имя") }
+        b.changeProfile(P) { it.copy(storedName = "Другое имя") }
         sync(b)
         assertFalse(b.asks())
         assertEquals("closed with the key of the profile", 1, b.content("p-$P")[0].toInt())
@@ -240,7 +240,7 @@ class ProfileDeletedSyncTest {
         val (a, b) = locked()
         a.delete()
         sync(a)
-        b.changeProfile(P) { it.copy(name = "Другое") }
+        b.changeProfile(P) { it.copy(storedName = "Другое") }
         sync(b)
         assertFalse(b.asks())
         assertEquals(1, b.seal())
@@ -260,7 +260,7 @@ class ProfileDeletedSyncTest {
         c.delete()
         sync(c)
         cloud.files.keys.removeAll { it.startsWith("mybrowser/devices/aaa/") }
-        b.changeProfile(P) { it.copy(name = "Другое") }
+        b.changeProfile(P) { it.copy(storedName = "Другое") }
         sync(b)
         assertEquals(1, b.seal())
         sync(c)
@@ -274,7 +274,7 @@ class ProfileDeletedSyncTest {
         sync(a)
         a.delete()
         sync(a)
-        b.changeProfile(P) { it.copy(name = "Другое") }
+        b.changeProfile(P) { it.copy(storedName = "Другое") }
         sync(b, b)
         assertFalse(b.asks())
         assertEquals(1, b.seal())

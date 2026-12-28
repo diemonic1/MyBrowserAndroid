@@ -81,6 +81,8 @@ class TestDevice(val cloud: TestCloud, val id: String, val pc: Boolean = false, 
     class Clock(var now: Long = 1_766_430_000_000)
 
     override val stateFiles = MemFiles()
+    /** False — a version without typed default names of the main profile: it shows the name as it is written. */
+    var knowsTypedNames = true
     /** False — a version without colours of profiles. */
     var knowsColors = true
     private val profiles = linkedMapOf(ProfileInfo.DEFAULT_ID to ProfileInfo(ProfileInfo.DEFAULT_ID, "Основной", createdUtc = "2026-01-01T00:00:00Z"))
@@ -172,6 +174,7 @@ class TestDevice(val cloud: TestCloud, val id: String, val pc: Boolean = false, 
     override fun supports(key: String): Boolean = when (key.substringBefore('/')) {
         "bm", "bmo", "h", "profile", "pcrypto", "avatar" -> true
         "pcolor" -> knowsColors
+        "pname" -> knowsTypedNames && key == CommonRecords.TYPED_NAME
         "f" -> pc || key.startsWith("f/tab-icons/") || key.startsWith("f/bookmark-icons/")
         "ui" -> key != "ui/Неизвестная" && (pc || key == "ui/SearchEngine")
         "ext", "site", "sites", "pins", "exh" -> pc
@@ -184,6 +187,7 @@ class TestDevice(val cloud: TestCloud, val id: String, val pc: Boolean = false, 
             map["profile/${p.id}"] = p.toSync().toString()
             p.crypto?.let { map["pcrypto/${p.id}"] = it.toJson().toString() }
             if (knowsColors) CommonRecords.capture(Settings(), Profiles(listOf(p))).filterKeys { it.startsWith("pcolor/") }.let(map::putAll)
+            if (knowsTypedNames && p.isDefault) p.typedName?.let { map[CommonRecords.TYPED_NAME] = JsonText.quote(it) }
             avatars[p.id]?.let { png -> SyncCrypto.hash(png).let { map["avatar/${p.id}"] = "\"b:$it\""; blobs[it] = { png } } }
         }
         return map
@@ -198,12 +202,13 @@ class TestDevice(val cloud: TestCloud, val id: String, val pc: Boolean = false, 
                 "ui", "ext" -> if (value == null) settings.remove(key) else settings[key] = value
                 "profile" -> if (value != null) JSONObject(value).let { v ->
                     val new = id !in profiles
-                    profiles[id] = (profiles[id] ?: ProfileInfo(id, "")).copy(name = v.getString("n"), createdUtc = v.getString("c"))
+                    profiles[id] = (profiles[id] ?: ProfileInfo(id, "")).copy(storedName = v.getString("n"), notifyInBackground = v.optBoolean("b"), createdUtc = v.getString("c"))
                     if (new) { live[id] = empty(id); changes["pcrypto/$id"]?.let { setPassword(id, ProfileCrypto.fromJson(JSONObject(it)), null) } }
                 }
             }
         }
-        val all = CommonRecords.applyColors(Profiles(profiles.values.toList()), changes, shared)
+        val typed = CommonRecords.apply(Profiles(profiles.values.toList()), changes.filterKeys { it == CommonRecords.TYPED_NAME })
+        val all = CommonRecords.applyColors(typed, changes, shared)
         for (p in all.items) profiles[p.id] = p
         dataWrites++
         return changes.keys.filterTo(HashSet()) { CommonRecords.isDone(all, it, changes[it]) }

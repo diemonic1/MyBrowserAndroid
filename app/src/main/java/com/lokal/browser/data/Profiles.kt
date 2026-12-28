@@ -20,7 +20,8 @@ data class ProfileCrypto(val salt: String, val iterations: Int, val wrappedPriva
 /** A profile: only what may lie open. Everything else is in its folder `profiles/<id>`. */
 data class ProfileInfo(
     val id: String,
-    val name: String,
+    /** As it is in the file and in the cloud. On the screen — [name]. */
+    val storedName: String,
     /** PC only (`b` of `profile/<id>`), kept to pass it on. */
     val notifyInBackground: Boolean = false,
     /** ISO 8601, UTC. */
@@ -28,12 +29,16 @@ data class ProfileInfo(
     val crypto: ProfileCrypto? = null,
     /** `#RRGGBB` the user has chosen, the sync record `pcolor/<id>`; null — [ProfileColor.default]. */
     val color: String? = null,
+    /** The user has typed this name for the main profile, though it is one of the default ones ([MainName]). */
+    val typedName: String? = null,
 ) {
+    /** What to show. A name typed by the user goes through [MainName.rename]. */
+    val name: String get() = MainName.shown(this)
     val isDefault: Boolean get() = id == DEFAULT_ID
     val hasPassword: Boolean get() = crypto != null
 
     /** The sync record `profile/<id>`. */
-    fun toSync(): JSONObject = JSONObject().put("n", name).put("b", notifyInBackground).put("c", createdUtc)
+    fun toSync(): JSONObject = JSONObject().put("n", storedName).put("b", notifyInBackground).put("c", createdUtc)
 
     companion object {
         const val DEFAULT_ID = "default"
@@ -89,7 +94,7 @@ data class Profiles(
     )
 
     fun toJson(): JSONObject = JSONObject().put("Items", JSONArray(items.map {
-        JSONObject().put("Id", it.id).put("Name", it.name).put("NotifyInBackground", it.notifyInBackground)
+        JSONObject().put("Id", it.id).put("Name", it.storedName).putOpt("TypedName", it.typedName).put("NotifyInBackground", it.notifyInBackground)
             .put("CreatedUtc", it.createdUtc).putOpt("Color", it.color).putOpt("Crypto", it.crypto?.toJson())
     })).put("Last", last).put("Deleted", JSONArray(deleted)).apply { if (folders.isNotEmpty()) put("Folders", JSONObject(folders)); if (fresh.isNotEmpty()) put("Fresh", JSONObject(fresh)) }
 
@@ -101,10 +106,10 @@ data class Profiles(
                 ProfileInfo(
                     it.getString("Id"), it.optString("Name"), it.optBoolean("NotifyInBackground"),
                     it.stringOrNull("CreatedUtc") ?: Instant.EPOCH.toString(), it.optJSONObject("Crypto")?.let(ProfileCrypto::fromJson),
-                    ProfileColor.normal(it.stringOrNull("Color")),
+                    ProfileColor.normal(it.stringOrNull("Color")), it.stringOrNull("TypedName"),
                 )
             }.distinctBy { it.id }
-            val default = read.firstOrNull { it.isDefault }?.copy(crypto = null) ?: ProfileInfo(ProfileInfo.DEFAULT_ID, L.t("profiles.default_name"))
+            val default = read.firstOrNull { it.isDefault }?.copy(crypto = null) ?: ProfileInfo(ProfileInfo.DEFAULT_ID, MainName.first(L.t("profiles.default_name")))
             val deleted = o.optJSONArray("Deleted").strings()
                 .filter { ProfileInfo.isValidId(it) && it != ProfileInfo.DEFAULT_ID }.toSet()
             fun places(key: String, of: Set<String>) = o.optJSONObject(key)?.let { f -> f.keys().asSequence().filter { it in of }.associateWith(f::getString) }.orEmpty()

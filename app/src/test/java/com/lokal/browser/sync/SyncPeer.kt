@@ -2,6 +2,7 @@ package com.lokal.browser.sync
 
 import com.lokal.browser.data.Bookmark
 import com.lokal.browser.data.HistoryEntry
+import com.lokal.browser.data.MainName
 import com.lokal.browser.data.ProfileInfo
 import com.lokal.browser.profiles.ProfileVault
 import java.io.File
@@ -70,6 +71,8 @@ object SyncPeer {
             "set" -> pc.settings[a[1]] = a.drop(2).joinToString(" ")
             "site" -> pc.site(a[1], a[2], a[3])
             "profile" -> pc.addProfile(ProfileInfo(a[1], a[2], createdUtc = "2026-12-01T00:00:00Z"))
+            // The main profile: a name typed on the PC. Not MainName.rename: texts of the app need classes this process doesn't have.
+            "name" -> pc.changeProfile(ProfileInfo.DEFAULT_ID) { it.copy(storedName = a[1], typedName = a[1].takeIf(MainName.WORDS::contains) ?: it.typedName) }
             "remove" -> pc.removeProfile(a[1])
             "password" -> ProfileVault.create(a[2]).let { pc.setPassword(a[1], it.crypto, it.privateKey) }
             "unlock" -> pc.keys[a[1]] = ProfileVault.unlock(pc.profile(a[1])!!.crypto!!, a[2]) ?: return "wrong password"
@@ -102,7 +105,7 @@ object SyncPeer {
             "профиль $shown: закладок ${b.items.size}: ${b.items.values.take(12).joinToString { it.title }}",
             "история ${pc.history(shown).size}: ${pc.history(shown).take(4).joinToString { it.title.ifEmpty { it.url } }}",
             "настройки ${pc.settings}", "приложения ${pc.sites().values}", "аватарки ${pc.avatars.mapValues { SyncCrypto.hash(it.value) }}",
-            "профили ${pc.profiles().map { "${it.id}=${it.name}${if (it.hasPassword) " (пароль)" else ""}" }}",
+            "профили ${pc.profiles().map { "${it.id}=${it.storedName}${it.typedName?.let { n -> " (набрано $n)" }.orEmpty()}${if (it.hasPassword) " (пароль)" else ""}" }}",
             "значки ${pc.files[shown]?.files?.keys?.filter { "icons" in it }}",
             "устройства ${pc.engine.devices.map { it.name }}, пропущено ${pc.engine.skipped}, удалены в другом месте ${pc.engine.deletedElsewhere("profile/")}, вопросов ${pc.asked}",
         ).joinToString("\n")

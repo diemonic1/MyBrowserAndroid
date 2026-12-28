@@ -23,6 +23,8 @@ class SourceTextsTest {
         "web/Suggest.kt" to Regex(Regex.escape("ёйцукенгшщзхъфывапролджэячсмитьбю.ёхъжэбю,")),
         // Letters only Belarusian and Ukrainian have.
         "web/PageLanguage.kt" to Regex("ўЎ|іїєґІЇЄҐ"),
+        // The word the main profile is created with: a part of the sync protocol, on the screen — profiles.default_name.
+        "data/MainName.kt" to Regex("Основной"),
     )
 
     @Test fun everyKeyInTheCodeHasAText() {

@@ -120,6 +120,410 @@
       { "value": 5, "color": null }
     ]
   },
+  "mainName": {
+    "note": "имя основного профиля. words — слова, с которыми его создавали; shown — записанное имя (n из profile/default), значение pname/default (null — записи нет) и что показать при русском и английском интерфейсе; records — значение pname/default и что из него берётся (null — запись пропускается); join — первое присоединение: состояние пустое, diff с join, merge с remote, затем правило набранного имени",
+    "key": "pname/default",
+    "words": [
+      "Основной",
+      "Main"
+    ],
+    "shown": [
+      {
+        "name": "Основной",
+        "typed": null,
+        "ru": "Основной",
+        "en": "Main"
+      },
+      {
+        "name": "Main",
+        "typed": null,
+        "ru": "Основной",
+        "en": "Main"
+      },
+      {
+        "name": "Main",
+        "typed": "Main",
+        "ru": "Main",
+        "en": "Main"
+      },
+      {
+        "name": "Основной",
+        "typed": "Основной",
+        "ru": "Основной",
+        "en": "Основной"
+      },
+      {
+        "name": "Main",
+        "typed": "Основной",
+        "ru": "Основной",
+        "en": "Main"
+      },
+      {
+        "name": "Дом",
+        "typed": null,
+        "ru": "Дом",
+        "en": "Дом"
+      },
+      {
+        "name": "Дом",
+        "typed": "Main",
+        "ru": "Дом",
+        "en": "Дом"
+      },
+      {
+        "name": "основной",
+        "typed": null,
+        "ru": "основной",
+        "en": "основной"
+      },
+      {
+        "name": "Main ",
+        "typed": null,
+        "ru": "Main ",
+        "en": "Main "
+      }
+    ],
+    "records": [
+      {
+        "value": "Main",
+        "name": "Main"
+      },
+      {
+        "value": "Дом",
+        "name": "Дом"
+      },
+      {
+        "value": 5,
+        "name": null
+      },
+      {
+        "value": {},
+        "name": null
+      },
+      {
+        "value": null,
+        "name": null
+      }
+    ],
+    "join": [
+      {
+        "name": "здесь набрано, в облаке нетронуто: побеждает набранное, остальное из облака",
+        "now": 1766430000000,
+        "device": "me",
+        "local": {
+          "profile/default": {
+            "n": "Дом",
+            "b": false,
+            "c": "2026-01-01T00:00:00Z"
+          }
+        },
+        "remote": {
+          "profile/default": {
+            "v": {
+              "n": "Основной",
+              "b": true,
+              "c": "2025-05-05T00:00:00Z"
+            },
+            "s": 5,
+            "d": "other"
+          }
+        },
+        "result": {
+          "profile/default": {
+            "v": {
+              "n": "Дом",
+              "b": true,
+              "c": "2025-05-05T00:00:00Z"
+            },
+            "s": 1766430000000,
+            "d": "me",
+            "l": {
+              "n": "Дом",
+              "b": false,
+              "c": "2026-01-01T00:00:00Z"
+            },
+            "hl": true,
+            "p": true
+          }
+        }
+      },
+      {
+        "name": "облако записано позже здешних часов: s не меньше прежнего+1",
+        "now": 1766430000000,
+        "device": "me",
+        "local": {
+          "profile/default": {
+            "n": "Дом",
+            "b": false,
+            "c": "2026-01-01T00:00:00Z"
+          }
+        },
+        "remote": {
+          "profile/default": {
+            "v": {
+              "n": "Main",
+              "b": true,
+              "c": "2025-05-05T00:00:00Z"
+            },
+            "s": 1766430000007,
+            "d": "other"
+          }
+        },
+        "result": {
+          "profile/default": {
+            "v": {
+              "n": "Дом",
+              "b": true,
+              "c": "2025-05-05T00:00:00Z"
+            },
+            "s": 1766430000008,
+            "d": "me",
+            "l": {
+              "n": "Дом",
+              "b": false,
+              "c": "2026-01-01T00:00:00Z"
+            },
+            "hl": true,
+            "p": true
+          }
+        }
+      },
+      {
+        "name": "здесь набрано слово по умолчанию",
+        "now": 1766430000000,
+        "device": "me",
+        "local": {
+          "profile/default": {
+            "n": "Main",
+            "b": false,
+            "c": "2026-01-01T00:00:00Z"
+          },
+          "pname/default": "Main"
+        },
+        "remote": {
+          "profile/default": {
+            "v": {
+              "n": "Основной",
+              "b": true,
+              "c": "2025-05-05T00:00:00Z"
+            },
+            "s": 5,
+            "d": "other"
+          }
+        },
+        "result": {
+          "profile/default": {
+            "v": {
+              "n": "Main",
+              "b": true,
+              "c": "2025-05-05T00:00:00Z"
+            },
+            "s": 1766430000000,
+            "d": "me",
+            "l": {
+              "n": "Main",
+              "b": false,
+              "c": "2026-01-01T00:00:00Z"
+            },
+            "hl": true,
+            "p": true
+          },
+          "pname/default": {
+            "v": "Main",
+            "s": 0,
+            "d": "me"
+          }
+        }
+      },
+      {
+        "name": "здесь набрано слово по умолчанию, в облаке отметка о другом слове",
+        "now": 1766430000000,
+        "device": "me",
+        "local": {
+          "profile/default": {
+            "n": "Main",
+            "b": false,
+            "c": "2026-01-01T00:00:00Z"
+          },
+          "pname/default": "Main"
+        },
+        "remote": {
+          "profile/default": {
+            "v": {
+              "n": "Main",
+              "b": true,
+              "c": "2025-05-05T00:00:00Z"
+            },
+            "s": 5,
+            "d": "other"
+          },
+          "pname/default": {
+            "v": "Основной",
+            "s": 3,
+            "d": "other"
+          }
+        },
+        "result": {
+          "profile/default": {
+            "v": {
+              "n": "Main",
+              "b": true,
+              "c": "2025-05-05T00:00:00Z"
+            },
+            "s": 1766430000000,
+            "d": "me",
+            "l": {
+              "n": "Main",
+              "b": false,
+              "c": "2026-01-01T00:00:00Z"
+            },
+            "hl": true,
+            "p": true
+          },
+          "pname/default": {
+            "v": "Main",
+            "s": 1766430000000,
+            "d": "me"
+          }
+        }
+      },
+      {
+        "name": "набраны оба: главнее облако",
+        "now": 1766430000000,
+        "device": "me",
+        "local": {
+          "profile/default": {
+            "n": "Дом",
+            "b": false,
+            "c": "2026-01-01T00:00:00Z"
+          }
+        },
+        "remote": {
+          "profile/default": {
+            "v": {
+              "n": "Работа",
+              "b": true,
+              "c": "2025-05-05T00:00:00Z"
+            },
+            "s": 5,
+            "d": "other"
+          }
+        },
+        "result": {
+          "profile/default": {
+            "v": {
+              "n": "Работа",
+              "b": true,
+              "c": "2025-05-05T00:00:00Z"
+            },
+            "s": 5,
+            "d": "other",
+            "l": {
+              "n": "Дом",
+              "b": false,
+              "c": "2026-01-01T00:00:00Z"
+            },
+            "hl": true,
+            "p": true
+          }
+        }
+      },
+      {
+        "name": "в облаке набрано слово по умолчанию: главнее облако",
+        "now": 1766430000000,
+        "device": "me",
+        "local": {
+          "profile/default": {
+            "n": "Дом",
+            "b": false,
+            "c": "2026-01-01T00:00:00Z"
+          }
+        },
+        "remote": {
+          "profile/default": {
+            "v": {
+              "n": "Main",
+              "b": true,
+              "c": "2025-05-05T00:00:00Z"
+            },
+            "s": 5,
+            "d": "other"
+          },
+          "pname/default": {
+            "v": "Main",
+            "s": 5,
+            "d": "other"
+          }
+        },
+        "result": {
+          "profile/default": {
+            "v": {
+              "n": "Main",
+              "b": true,
+              "c": "2025-05-05T00:00:00Z"
+            },
+            "s": 5,
+            "d": "other",
+            "l": {
+              "n": "Дом",
+              "b": false,
+              "c": "2026-01-01T00:00:00Z"
+            },
+            "hl": true,
+            "p": true
+          },
+          "pname/default": {
+            "v": "Main",
+            "s": 5,
+            "d": "other",
+            "hl": true,
+            "p": true
+          }
+        }
+      },
+      {
+        "name": "нетронуты оба: главнее облако",
+        "now": 1766430000000,
+        "device": "me",
+        "local": {
+          "profile/default": {
+            "n": "Main",
+            "b": false,
+            "c": "2026-01-01T00:00:00Z"
+          }
+        },
+        "remote": {
+          "profile/default": {
+            "v": {
+              "n": "Основной",
+              "b": true,
+              "c": "2025-05-05T00:00:00Z"
+            },
+            "s": 5,
+            "d": "other"
+          }
+        },
+        "result": {
+          "profile/default": {
+            "v": {
+              "n": "Основной",
+              "b": true,
+              "c": "2025-05-05T00:00:00Z"
+            },
+            "s": 5,
+            "d": "other",
+            "l": {
+              "n": "Main",
+              "b": false,
+              "c": "2026-01-01T00:00:00Z"
+            },
+            "hl": true,
+            "p": true
+          }
+        }
+      }
+    ]
+  },
   "diff": [
     {
       "name": "новая запись",
@@ -379,6 +783,112 @@
           "l": "b:2",
           "hl": true,
           "p": true
+        }
+      }
+    },
+    {
+      "name": "нетронутое имя основного профиля, облако пустое: s=1",
+      "now": 1766430000000,
+      "device": "me",
+      "join": false,
+      "state": {},
+      "local": {
+        "profile/default": {
+          "n": "Main",
+          "b": false,
+          "c": "2026-01-01T00:00:00Z"
+        }
+      },
+      "result": {
+        "profile/default": {
+          "v": {
+            "n": "Main",
+            "b": false,
+            "c": "2026-01-01T00:00:00Z"
+          },
+          "s": 1,
+          "d": "me"
+        }
+      }
+    },
+    {
+      "name": "набранное имя основного профиля, облако пустое: s=now",
+      "now": 1766430000000,
+      "device": "me",
+      "join": false,
+      "state": {},
+      "local": {
+        "profile/default": {
+          "n": "Дом",
+          "b": false,
+          "c": "2026-01-01T00:00:00Z"
+        }
+      },
+      "result": {
+        "profile/default": {
+          "v": {
+            "n": "Дом",
+            "b": false,
+            "c": "2026-01-01T00:00:00Z"
+          },
+          "s": 1766430000000,
+          "d": "me"
+        }
+      }
+    },
+    {
+      "name": "набрано слово по умолчанию, облако пустое: s=now",
+      "now": 1766430000000,
+      "device": "me",
+      "join": false,
+      "state": {},
+      "local": {
+        "profile/default": {
+          "n": "Main",
+          "b": false,
+          "c": "2026-01-01T00:00:00Z"
+        },
+        "pname/default": "Main"
+      },
+      "result": {
+        "profile/default": {
+          "v": {
+            "n": "Main",
+            "b": false,
+            "c": "2026-01-01T00:00:00Z"
+          },
+          "s": 1766430000000,
+          "d": "me"
+        },
+        "pname/default": {
+          "v": "Main",
+          "s": 1766430000000,
+          "d": "me"
+        }
+      }
+    },
+    {
+      "name": "нетронутое имя основного профиля при присоединении: s=0",
+      "now": 1766430000000,
+      "device": "me",
+      "join": true,
+      "state": {},
+      "local": {
+        "profile/default": {
+          "n": "Main",
+          "b": false,
+          "c": "2026-01-01T00:00:00Z"
+        }
+      },
+      "result": {
+        "profile/default": {
+          "v": {
+            "n": "Main",
+            "b": false,
+            "c": "2026-01-01T00:00:00Z"
+          },
+          "s": 0,
+          "d": "me"
         }
       }
     }

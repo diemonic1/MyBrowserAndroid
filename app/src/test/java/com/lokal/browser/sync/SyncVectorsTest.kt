@@ -1,7 +1,13 @@
 package com.lokal.browser.sync
 
+import com.lokal.browser.data.MainName
 import com.lokal.browser.data.ProfileColor
 import com.lokal.browser.data.ProfileCrypto
+import com.lokal.browser.data.ProfileInfo
+import com.lokal.browser.l10n.FolderTexts
+import com.lokal.browser.l10n.L
+import com.lokal.browser.l10n.MadeUpTexts
+import com.lokal.browser.l10n.Russian
 import com.lokal.browser.profiles.ProfileVault
 import org.json.JSONArray
 import org.json.JSONObject
@@ -98,7 +104,7 @@ class SyncVectorsTest {
 
     @Test fun diff() {
         val all = vectors.getJSONArray("diff").objects()
-        assertEquals(11, all.size)
+        assertEquals(15, all.size)
         for (v in all) {
             val state = state(v.getJSONObject("state"))
             state.diff(JsonText.fields(v.getJSONObject("local").toString()), v.getLong("now"), v.getString("device"), v.getBoolean("join"))
@@ -128,8 +134,32 @@ class SyncVectorsTest {
         for (x in records.map(JsonText::fields)) assertEquals(x["value"], JsonText.string(x["color"]), CommonRecords.color(x.getValue("value")))
     }
 
+    @Test fun mainName() {
+        val v = JsonText.fields(JsonText.fields(text).getValue("mainName"))
+        fun all(name: String) = JsonText.elements(v.getValue(name))
+        assertEquals(JsonText.string(v["key"]), CommonRecords.TYPED_NAME)
+        assertEquals(all("words").map(JsonText::string), MainName.WORDS)
+        for (x in all("shown").map(JsonText::fields)) for (language in listOf("ru", "en")) try {
+            L.start(FolderTexts(Russian.FOLDER), { emptyList() }) { throw AssertionError(it) }
+            L.choose(language)
+            assertEquals(JsonText.string(x[language]), ProfileInfo(ProfileInfo.DEFAULT_ID, JsonText.string(x["name"])!!, typedName = JsonText.string(x["typed"])).name)
+        } finally {
+            L.choose(null)
+            L.start(MadeUpTexts(emptyMap()), { emptyList() }) {}
+        }
+        for (x in all("records").map(JsonText::fields)) assertEquals(JsonText.string(x["name"]), JsonText.string(x["value"]))
+        for (x in vectors.getJSONObject("mainName").getJSONArray("join").objects()) {
+            val state = SyncState()
+            val local = JsonText.fields(x.getJSONObject("local").toString())
+            state.diff(local, x.getLong("now"), x.getString("device"), true)
+            state.merge(SyncItem.readShared("{\"items\":${x.getJSONObject("remote")}}"), x.getLong("now"))
+            CommonRecords.keepTypedName(state, local, x.getLong("now"), x.getString("device"))
+            assertItems(x.getString("name"), x.getJSONObject("result"), state)
+        }
+    }
+
     @Test fun nothingIsForgotten() = assertEquals(
-        setOf("about", "deriveKey", "hash", "sealedFiles", "passwordProfile", "s3Requests", "legacyHistoryId", "profileColor", "diff", "merge"), vectors.keySetOf(),
+        setOf("about", "deriveKey", "hash", "sealedFiles", "passwordProfile", "s3Requests", "legacyHistoryId", "profileColor", "mainName", "diff", "merge"), vectors.keySetOf(),
     ).also { assertTrue(text.isNotEmpty()) }
 
     private fun JSONObject.keySetOf() = keys().asSequence().toSet()

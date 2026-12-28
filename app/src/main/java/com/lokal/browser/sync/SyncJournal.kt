@@ -37,7 +37,7 @@ enum class SyncKind {
         private fun of(key: String): SyncKind = when (key.substringBefore('/')) {
             "bm", "bmo" -> Bookmarks
             "ui" -> Settings
-            "profile", "pcrypto", "pcolor", "avatar" -> Profiles
+            "profile", "pname", "pcrypto", "pcolor", "avatar" -> Profiles
             "ext", "exh", "pins" -> Extensions
             "site", "sites" -> Sites
             "h" -> History

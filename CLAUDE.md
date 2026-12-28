@@ -47,7 +47,7 @@ gradlew.bat assembleRelease        # выпускная, без подписи: 
 ```
 app/src/main/java/com/lokal/browser/
   BrowserApp.kt, MainActivity.kt   запуск; единственная Activity
-  data/      данные: AppData (состояние для экранов), JsonStore, ProfileFiles, ProfileColor (цвет профиля), модели — docs/agents/APPDATA.md;
+  data/      данные: AppData (состояние для экранов), JsonStore, ProfileFiles, ProfileColor (цвет профиля), MainName (имя основного профиля), модели — docs/agents/APPDATA.md;
              Bookmarks, History, Find (поиск в списках) — docs/agents/BOOKMARKS.md; SavedPages, SealedFolder (большие зашифрованные файлы) — docs/agents/SAVED_PAGES.md
              PageStore (куда страница кладёт то, что оставляет), IncognitoSession — docs/agents/INCOGNITO.md
   errors/    отчёты об ошибках — docs/agents/ERRORS.md

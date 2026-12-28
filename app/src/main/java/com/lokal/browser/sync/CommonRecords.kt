@@ -1,5 +1,6 @@
 package com.lokal.browser.sync
 
+import com.lokal.browser.data.MainName
 import com.lokal.browser.data.ProfileColor
 import com.lokal.browser.data.ProfileCrypto
 import com.lokal.browser.data.ProfileInfo
@@ -27,7 +28,10 @@ object CommonRecords {
     )
 
     /** Records of all sections this phone shows and applies. */
-    fun supports(key: String): Boolean = key in SETTINGS || KNOWN.any(key::startsWith)
+    fun supports(key: String): Boolean = key in SETTINGS || key == TYPED_NAME || KNOWN.any(key::startsWith)
+    /** Only the main profile has it, and that one is never deleted: it isn't among [OF_PROFILE]. */
+    const val TYPED_NAME = "pname/${ProfileInfo.DEFAULT_ID}"
+    private const val MAIN = "profile/${ProfileInfo.DEFAULT_ID}"
     /** All that belongs to a profile. Deleted with it, and comes back with it if the user keeps it here ([restore]). */
     val OF_PROFILE = listOf("profile/", "pcrypto/", "pcolor/", "avatar/")
     private val KNOWN = OF_PROFILE + listOf("bm/", "bmo/", "h/", "ext/", "f/tab-icons/", "f/bookmark-icons/")
@@ -39,6 +43,7 @@ object CommonRecords {
             p.crypto?.let { put("pcrypto/${p.id}", it.toJson().toString()) }
             // The counted one is never written: only what the user has chosen.
             p.color?.let { put("pcolor/${p.id}", JsonText.quote(it)) }
+            if (p.isDefault) p.typedName?.let { put(TYPED_NAME, JsonText.quote(it)) }
         }
     }
 
@@ -65,7 +70,7 @@ object CommonRecords {
             val o = parsed(value) ?: continue
             val old = items.firstOrNull { it.id == id }
             if (old == null) { created += id; items = items + ProfileInfo(id, o.optString("n"), o.optBoolean("b"), o.optString("c")) }
-            else items = items.map { if (it === old) it.copy(name = o.optString("n"), notifyInBackground = o.optBoolean("b"), createdUtc = o.optString("c").ifEmpty { it.createdUtc }) else it }
+            else items = items.map { if (it === old) it.copy(storedName = o.optString("n"), notifyInBackground = o.optBoolean("b"), createdUtc = o.optString("c").ifEmpty { it.createdUtc }) else it }
         }
         for ((key, value) in changes) {
             val id = key.removePrefix("pcrypto/")
@@ -73,7 +78,38 @@ object CommonRecords {
             val crypto = parsed(value)?.let(ProfileCrypto::fromJson)?.takeIf { it.publicKey.isNotEmpty() } ?: continue
             items = items.map { if (it.id == id && (id in created || it.crypto?.publicKey == crypto.publicKey)) it.copy(crypto = crypto) else it }
         }
+        if (TYPED_NAME in changes) changes[TYPED_NAME].let { value ->
+            val typed = JsonText.string(value)
+            if (value == null || typed != null) items = items.map { if (it.isDefault) it.copy(typedName = typed) else it }
+        }
         return profiles.copy(items = items)
+    }
+
+    // ───────────────────────────── the name of the main profile (data/MainName; PC Core/MainName.cs) ─────────────────────────────
+
+    private fun nameOf(profile: String?): String? = profile?.let(PhoneRecords::fieldsOrNull)?.let { JsonText.string(it["n"]) }
+
+    /** This record is the main profile with a name nobody has typed: coming to the shared data for the first time, it is older than any typed one. */
+    fun isUntouchedMain(key: String, local: Map<String, String>): Boolean =
+        key == MAIN && nameOf(local[MAIN])?.let { MainName.isUntouched(it, JsonText.string(local[TYPED_NAME])) } == true
+
+    /**
+     * The first sync with a cloud that has data, after the merge: here the name has been typed, there it hasn't — the typed one wins.
+     * In everything else the cloud does. Returns the keys of the records changed.
+     */
+    fun keepTypedName(state: SyncState, local: Map<String, String>, now: Long, device: String): List<String> {
+        val mine = nameOf(local[MAIN]) ?: return emptyList()
+        val it = state.items[MAIN] ?: return emptyList()
+        val shared = nameOf(it.shared) ?: return emptyList()
+        val typed = state.items[TYPED_NAME]
+        if (isUntouchedMain(MAIN, local) || !MainName.isUntouched(shared, JsonText.string(typed?.shared))) return emptyList()
+        val here = it.expected
+        it.change(JsonText.of((JsonText.fields(it.value!!) + ("n" to JsonText.quote(mine))).toList()), now, device)
+        it.showHere(here)
+        it.pending = it.hasLocal
+        if (mine !in MainName.WORDS || typed == null || JsonText.string(typed.shared) == mine) return listOf(MAIN)
+        typed.change(JsonText.quote(mine), now, device)
+        return listOf(MAIN, TYPED_NAME)
     }
 
     /**

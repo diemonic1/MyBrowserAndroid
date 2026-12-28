@@ -14,6 +14,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.lokal.browser.BrowserApp
 import com.lokal.browser.data.AppData
+import com.lokal.browser.data.MainName
 import com.lokal.browser.data.ProfileInfo
 import com.lokal.browser.data.Session
 import com.lokal.browser.downloads.Downloads
@@ -91,7 +92,7 @@ object ProfileManager {
         }
     }
 
-    fun rename(id: String, name: String) = quick(L.t("profiles.error.not_renamed")) { AppData.changeProfiles { all -> all.change(id) { it.copy(name = name) } } }
+    fun rename(id: String, name: String) = quick(L.t("profiles.error.not_renamed")) { AppData.changeProfiles { all -> all.change(id) { MainName.rename(it, name) } } }
 
     /** Null — back to the one counted from the id. */
     fun recolor(id: String, color: String?) = quick(L.t("profiles.error.color_not_saved")) { AppData.changeProfiles { all -> all.change(id) { it.copy(color = color) } } }

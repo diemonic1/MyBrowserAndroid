@@ -697,6 +697,7 @@
   "weather.loading": "Узнаём погоду…",
   "weather.site.yandex": "Яндекс Погода",
   "weather.site.gismeteo": "Gismeteo, Санкт-Петербург",
+  "weather.site.weather_com": "Weather.com",
   "weather.site.other": "Другой сайт",
   "weather.site.address": "Адрес сайта",
   "weather.site.no_address_hint": "Пока адреса нет, открывается Яндекс Погода",

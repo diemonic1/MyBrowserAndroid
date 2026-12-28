@@ -57,11 +57,23 @@ data class Profiles(
     val deleted: Set<String> = emptySet(),
     /** Of incognito sessions in [deleted]: where the WebView keeps them (profiles/WebFolders). */
     val folders: Map<String, String> = emptyMap(),
+    /** Of ordinary ones created so recently that the WebView may not have written them down yet: where it keeps them. Only this phone's. */
+    val fresh: Map<String, String> = emptyMap(),
 ) {
     fun of(id: String): ProfileInfo? = items.firstOrNull { it.id == id }
 
     /** Of [deleted] — those that may really go: whatever the file says, never one that is in use. */
     val deletable: Set<String> get() = deleted.filterTo(LinkedHashSet()) { it != ProfileInfo.DEFAULT_ID && of(it) == null }
+
+    /** A folder has one owner: whoever was given it earlier doesn't have it any more, or deleting them would take it away from [id]. */
+    fun keptIn(id: String, folder: String): Profiles {
+        val others = copy(folders = folders.filterValues { it != folder }, fresh = fresh.filterValues { it != folder })
+        return when {
+            id in deleted -> others.copy(folders = others.folders + (id to folder))
+            id != ProfileInfo.DEFAULT_ID && of(id) != null -> others.copy(fresh = others.fresh + (id to folder))
+            else -> this
+        }
+    }
 
     /** Nothing of them is left. */
     fun forget(ids: Set<String>): Profiles = copy(deleted = deleted - ids, folders = folders - ids)
@@ -71,12 +83,15 @@ data class Profiles(
 
     fun change(id: String, update: (ProfileInfo) -> ProfileInfo): Profiles = copy(items = items.map { if (it.id == id) update(it) else it })
 
-    fun without(id: String): Profiles = if (id == ProfileInfo.DEFAULT_ID) this else copy(items = items.filter { it.id != id }, deleted = deleted + id)
+    fun without(id: String): Profiles = if (id == ProfileInfo.DEFAULT_ID) this else copy(
+        items = items.filter { it.id != id }, deleted = deleted + id,
+        folders = folders + fresh.filterKeys { it == id }, fresh = fresh - id,
+    )
 
     fun toJson(): JSONObject = JSONObject().put("Items", JSONArray(items.map {
         JSONObject().put("Id", it.id).put("Name", it.name).put("NotifyInBackground", it.notifyInBackground)
             .put("CreatedUtc", it.createdUtc).putOpt("Color", it.color).putOpt("Crypto", it.crypto?.toJson())
-    })).put("Last", last).put("Deleted", JSONArray(deleted)).apply { if (folders.isNotEmpty()) put("Folders", JSONObject(folders)) }
+    })).put("Last", last).put("Deleted", JSONArray(deleted)).apply { if (folders.isNotEmpty()) put("Folders", JSONObject(folders)); if (fresh.isNotEmpty()) put("Fresh", JSONObject(fresh)) }
 
     companion object {
         const val FILE = "profiles.json"
@@ -92,7 +107,9 @@ data class Profiles(
             val default = read.firstOrNull { it.isDefault }?.copy(crypto = null) ?: ProfileInfo(ProfileInfo.DEFAULT_ID, L.t("profiles.default_name"))
             val deleted = o.optJSONArray("Deleted").strings()
                 .filter { ProfileInfo.isValidId(it) && it != ProfileInfo.DEFAULT_ID }.toSet()
-            return Profiles(listOf(default) + read.filterNot { it.isDefault }, o.stringOrNull("Last") ?: ProfileInfo.DEFAULT_ID, deleted, o.optJSONObject("Folders")?.let { f -> f.keys().asSequence().filter { it in deleted }.associateWith(f::getString) }.orEmpty())
+            fun places(key: String, of: Set<String>) = o.optJSONObject(key)?.let { f -> f.keys().asSequence().filter { it in of }.associateWith(f::getString) }.orEmpty()
+            return Profiles(listOf(default) + read.filterNot { it.isDefault }, o.stringOrNull("Last") ?: ProfileInfo.DEFAULT_ID, deleted,
+                places("Folders", deleted), places("Fresh", read.map { it.id }.toSet() - ProfileInfo.DEFAULT_ID))
         }
     }
 }

@@ -1,10 +1,13 @@
 package com.lokal.browser.downloads
 
+import android.content.ContentResolver
+import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
 import android.media.MediaScannerConnection
 import android.net.Uri
 import android.os.Build
+import android.os.Bundle
 import android.os.Environment
 import android.os.ParcelFileDescriptor
 import android.provider.MediaStore
@@ -43,9 +46,37 @@ class SavedFile private constructor(private val context: Context, val uri: Uri, 
 
     companion object {
         fun create(context: Context, name: String, mime: String): SavedFile = try {
+            cleanOnce(context)
             if (Build.VERSION.SDK_INT >= 29) inStore(context, name, mime) else inFolder(context, name)
         } catch (e: Exception) {
             throw SinkError(e)
+        }
+
+        private var cleaned = false
+
+        /**
+         * Files that an app killed in the middle has never finished: nobody sees them, but they take place. A list of downloads knows only its own, and an
+         * incognito one is gone with the session. Once in a run and before the first file of this run, so no file in work can be hit. Not on the main thread.
+         */
+        @Synchronized
+        fun cleanOnce(context: Context) {
+            if (cleaned) return
+            cleaned = true
+            if (Build.VERSION.SDK_INT >= 29) runCatching { deletePending(context) }
+        }
+
+        @RequiresApi(29)
+        private fun deletePending(context: Context) {
+            val all = MediaStore.Downloads.EXTERNAL_CONTENT_URI
+            val own = "${MediaStore.MediaColumns.IS_PENDING}=1 AND ${MediaStore.MediaColumns.OWNER_PACKAGE_NAME}=?"
+            val id = arrayOf(MediaStore.MediaColumns._ID)
+            val found = if (Build.VERSION.SDK_INT >= 30) context.contentResolver.query(all, id, Bundle().apply {
+                putString(ContentResolver.QUERY_ARG_SQL_SELECTION, own)
+                putStringArray(ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS, arrayOf(context.packageName))
+                putInt(MediaStore.QUERY_ARG_MATCH_PENDING, MediaStore.MATCH_ONLY)
+            }, null)
+            else @Suppress("DEPRECATION") context.contentResolver.query(MediaStore.setIncludePending(all), id, own, arrayOf(context.packageName), null)
+            found?.use { while (it.moveToNext()) delete(context, ContentUris.withAppendedId(all, it.getLong(0))) }
         }
 
         fun mimeOf(name: String): String? = MimeTypeMap.getSingleton().getMimeTypeFromExtension(name.substringAfterLast('.', "").lowercase())

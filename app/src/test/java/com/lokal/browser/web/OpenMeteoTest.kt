@@ -51,6 +51,8 @@ class OpenMeteoTest {
         val city = City("Казань", "Россия", 55.78874, 49.12214)
         assertEquals("https://yandex.ru/pogoda/?lat=55.79&lon=49.12", weatherPage(WeatherSite.Yandex, "a.ru", city))
         assertEquals("https://www.gismeteo.ru/weather-sankt-peterburg-4079/", weatherPage(WeatherSite.Gismeteo, "", city))
+        assertEquals("https://weather.com/weather/today/l/55.79,49.12", weatherPage(WeatherSite.WeatherCom, "", city))
+        assertEquals("https://weather.com/", weatherPage(WeatherSite.WeatherCom, "", null))
         assertTrue(weatherPage(WeatherSite.Other, "https://rp5.ru/x?a=1", city) == "https://rp5.ru/x?a=1")
         assertTrue(weatherPage(WeatherSite.Other, " rp5.ru ", city).startsWith("https://rp5.ru"))
         for (bad in listOf("", "погода", "javascript:alert(1)", "file:///a")) assertEquals("https://yandex.ru/pogoda/", weatherPage(WeatherSite.Other, bad, null))

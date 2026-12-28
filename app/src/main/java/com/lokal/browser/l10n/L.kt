@@ -29,18 +29,22 @@ object L {
 
     private var source: TextSource? = null
     private var system: () -> List<String> = { emptyList() }
+    private var clock24: () -> Boolean = { true }
     private var problem: (String) -> Unit = {}
     private var chosen: String? = null
     private var texts by mutableStateOf(Texts(null, emptyList(), {}))
+    private var phone24 by mutableStateOf(true)
 
     /** Another language is in use now; the main thread. For what Compose doesn't draw. */
     var onChange: () -> Unit = {}
 
-    /** Before anything else, [choose] after it. [system] — languages of the phone, in the order of preference. */
+    /** Before anything else, [choose] after it. [system] — languages of the phone, in the order of preference; [clock24] — its setting of the time. */
     @Synchronized
-    fun start(source: TextSource, system: () -> List<String>, problem: (String) -> Unit) {
+    fun start(source: TextSource, system: () -> List<String>, clock24: () -> Boolean = { true }, problem: (String) -> Unit) {
         this.source = source
         this.system = system
+        this.clock24 = clock24
+        phone24 = clock24()
         this.problem = problem
         names = null
         texts = Texts(null, emptyList(), problem)
@@ -53,9 +57,12 @@ object L {
         load()
     }
 
-    /** Languages of the phone may have changed. */
+    /** Languages of the phone or its setting of the time may have changed; of the latter it doesn't tell. The main thread. */
     @Synchronized
-    fun systemChanged() = load()
+    fun systemChanged() {
+        phone24 = clock24()
+        load()
+    }
 
     private fun load() {
         val files = source ?: return
@@ -85,8 +92,17 @@ object L {
     /** The text of [key]; [args] go into its `{names}`. If it has plural forms, `count` chooses one. */
     fun t(key: String, vararg args: Pair<String, Any?>): String = texts.of(key, args)
 
-    /** A date by the pattern that is the text of [key]. */
-    fun date(key: String): DateTimeFormatter = texts.date(key)
+    /** A date by the pattern that is the text of [key]: the time in it and the order of a numeric date are as the phone has them. */
+    fun date(key: String): DateTimeFormatter = texts.date(key, is24, system().firstOrNull().orEmpty())
+
+    /** 14:05 or 2:05 PM; [bare] — without PM. */
+    fun time(seconds: Boolean = false, bare: Boolean = false): DateTimeFormatter {
+        val pattern = if (seconds) "HH:mm:ss" else "HH:mm"
+        return DateTimeFormatter.ofPattern(if (is24) pattern else DatePatterns.twelve(pattern, bare), locale)
+    }
+
+    /** In Russian always; in the rest — as the phone is set. */
+    private val is24: Boolean get() = base == SOURCE || phone24
 
     /** «3,4» */
     fun number(value: Double, digits: Int): String = "%.${digits}f".format(locale, value)
@@ -126,7 +142,7 @@ private class Texts(private val first: TextFile?, private val others: List<Lazy<
     val language: String = first?.code.orEmpty()
     val name: String = first?.name.orEmpty()
     val locale: Locale = Locale.forLanguageTag(language)
-    private val dates = ConcurrentHashMap<String, DateTimeFormatter>()
+    private val dates = ConcurrentHashMap<Triple<String, Boolean, String>, DateTimeFormatter>()
     private val reported = ConcurrentHashMap.newKeySet<String>()
 
     private fun files(): Sequence<TextFile> = sequenceOf(first).plus(others.asSequence().map { it.value }).filterNotNull()
@@ -153,9 +169,11 @@ private class Texts(private val first: TextFile?, private val others: List<Lazy<
         return HOLE.replace(text) { m -> args.firstOrNull { it.first == m.groupValues[1] }?.second?.toString() ?: m.value }
     }
 
-    fun date(key: String): DateTimeFormatter = dates.getOrPut(key) {
+    fun date(key: String, is24: Boolean, region: String): DateTimeFormatter = dates.getOrPut(Triple(key, is24, region)) {
         for (file in files()) {
-            val pattern = file.texts[key] as? String ?: continue
+            var pattern = file.texts[key] as? String ?: continue
+            if (LanguageMatch.base(file.code) == "en" && region.isNotEmpty()) pattern = DatePatterns.regional(pattern, Locale.forLanguageTag(region))
+            if (!is24) pattern = DatePatterns.twelve(pattern)
             try { return@getOrPut DateTimeFormatter.ofPattern(pattern, locale) } catch (_: IllegalArgumentException) { report("${file.code}: $key is not a pattern of a date") }
         }
         report("No date $key")

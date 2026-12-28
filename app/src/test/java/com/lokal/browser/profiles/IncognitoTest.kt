@@ -200,4 +200,125 @@ class IncognitoTest {
         for (place in listOf(data, cache)) assertEquals(setOf("Default", "Profile 1", "Profile 20"), place.list()!!.toSet() - "pref_store")
         assertEquals("Profile 1", File(cache, "Profile 1/x/f").readText())
     }
+
+    // ───────────────────────────── ordinary profiles the WebView hasn't written down yet ─────────────────────────────
+
+    /** The WebView's part: numbers go one by one, the list is written only by [write]. */
+    private inner class FakeWeb {
+        val data = tmp.newFolder()
+        val cache = tmp.newFolder()
+        val folders = WebFolders(data, cache)
+        val made = LinkedHashMap<String, String>()
+        private var counter = 0
+
+        fun create(id: String): String? {
+            if (id in made) return null
+            val before = folders.all()
+            val folder = "Profile ${++counter}"
+            made[id] = folder
+            for (place in listOf(data, cache)) File(place, folder).mkdirs()
+            return (folders.all() - before).singleOrNull()
+        }
+
+        fun put(id: String) = File(data, "${made[id]}/cookies").writeText(id)
+        fun has(id: String): String? = File(data, "${made[id]}/cookies").takeIf { it.exists() }?.readText()
+
+        fun write() = File(data, "pref_store").writeText("""{"profile":{"counter":$counter,"list":[${made.entries.joinToString { """{"name":"p-${it.key}","path":"${it.value}"}""" }}]}}""")
+
+        /** Killed and started again: it knows what it has written. */
+        fun restart() {
+            made.clear()
+            val o = File(data, "pref_store").takeIf { it.exists() }?.let { org.json.JSONObject(it.readText()).getJSONObject("profile") }
+            counter = o?.getInt("counter") ?: 0
+            val list = o?.getJSONArray("list") ?: return
+            for (i in 0 until list.length()) made[list.getJSONObject(i).getString("name").removePrefix("p-")] = list.getJSONObject(i).getString("path")
+        }
+
+        fun aside(id: String) = data.list()!!.filter { it.startsWith("mb-lost-$id-") }
+    }
+
+    @Test fun aNewProfileGetsItsFolderBackBeforeAnyoneElse() {
+        for (first in listOf(false, true)) {
+            val web = FakeWeb()
+            if (!first) { web.create("old"); web.put("old"); web.write() }
+            val folder = web.create("new")!!
+            web.put("new")
+            web.restart()
+            // As it was before: the next new one takes the folder with everything in it.
+            assertEquals(emptySet<String>(), web.folders.restore(mapOf("new" to folder)) { web.create(it) })
+            assertTrue(web.create("session")!! != folder)
+            assertEquals("new", web.has("new"))
+            assertNull(web.has("session"))
+            if (!first) assertEquals("old", web.has("old"))
+            web.write()
+            web.restart()
+            assertEquals(setOf("new"), web.folders.restore(mapOf("new" to folder)) { error("nothing to do") })
+            assertEquals("new", web.has("new"))
+        }
+    }
+
+    @Test fun severalNewProfilesGetTheirOwn() {
+        val web = FakeWeb()
+        val fresh = listOf("b", "a", "c").associateWith { id -> web.create(id)!!.also { web.put(id) } }
+        web.restart()
+        web.folders.restore(fresh.toSortedMap()) { web.create(it) }
+        for (id in fresh.keys) assertEquals(id, web.has(id))
+    }
+
+    /** A session was created before it and is already removed: the number doesn't fit, so nobody gets the folder. */
+    @Test fun aFolderThatCannotBeGivenBackIsPutAside() {
+        val web = FakeWeb()
+        web.write()
+        val session = web.create("session")!!
+        val folder = web.create("new")!!
+        web.put("new")
+        web.restart()
+        assertTrue(web.folders.remove(session))
+        assertEquals(setOf("new"), web.folders.restore(mapOf("new" to folder)) { error("it would get another folder") })
+        for (id in listOf("one", "two", "three")) { web.create(id); assertNull(web.has(id)) }
+        assertEquals("new", File(web.data, web.aside("new").single() + "/cookies").readText())
+        web.folders.sweep(setOf("another"))
+        assertEquals(1, web.aside("new").size)
+        web.folders.sweep(setOf("new"))
+        assertEquals(0, web.aside("new").size)
+    }
+
+    @Test fun nothingIsTouchedWhenTheListCannotBeUnderstood() {
+        val web = FakeWeb()
+        val folder = web.create("new")!!
+        web.put("new")
+        for (list in listOf("something new", "{\"prof", """{"profile":{}}""", """{"profiles":["Profile 3"]}""")) {
+            File(web.data, "pref_store").writeText(list)
+            assertEquals(list, setOf("gone", "odd"), web.folders.restore(mapOf("new" to folder, "gone" to "Profile 9", "odd" to "../x")) { error("unknown number") })
+            assertEquals("new", web.has("new"))
+        }
+        // Written before there was any profile.
+        File(web.data, "pref_store").writeText("""{"variations_country":"ru"}""")
+        var asked = 0
+        web.folders.restore(mapOf("new" to folder)) { asked++ }
+        assertEquals(1, asked)
+    }
+
+    @Test fun aFolderHasOneOwner() {
+        val main = ProfileInfo(ProfileInfo.DEFAULT_ID, "Main")
+        val user = ProfileInfo("user", "User")
+        val s = IncognitoSession.newId()
+        val all = Profiles(listOf(main, user), deleted = setOf(s))
+        assertEquals(mapOf("user" to "Profile 7"), all.keptIn("user", "Profile 7").fresh)
+        // A mark that is still there must not delete what has become the user's.
+        val taken = all.keptIn(s, "Profile 7").keptIn("user", "Profile 7")
+        assertEquals(emptyMap<String, String>(), taken.folders)
+        assertEquals(mapOf("user" to "Profile 7"), taken.fresh)
+        val back = taken.keptIn(s, "Profile 7")
+        assertEquals(mapOf(s to "Profile 7") to emptyMap<String, String>(), back.folders to back.fresh)
+        assertEquals(all, all.keptIn("unknown", "Profile 7"))
+        assertEquals(all, all.keptIn(ProfileInfo.DEFAULT_ID, "Profile 7"))
+        // Deleted before the WebView has written it down: the folder goes at the next start.
+        val gone = taken.without("user")
+        assertEquals(mapOf("user" to "Profile 7"), gone.folders)
+        assertTrue(gone.fresh.isEmpty() && "user" in gone.deletable)
+        for (p in listOf(taken, back, gone)) assertEquals(p, Profiles.fromJson(org.json.JSONObject(p.toJson().toString())))
+        assertEquals(CommonRecords.capture(Settings(), all), CommonRecords.capture(Settings(), taken))
+        assertFalse("Fresh" in all.toJson().toString())
+    }
 }

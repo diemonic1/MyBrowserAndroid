@@ -95,6 +95,7 @@ object AppData {
         settings = Settings.fromJson(settingsStore.read())
         // Before the first text: the name of the first profile is one.
         L.choose(settings.language)
+        if (common.read(Settings.FILE) == null && common.read(Profiles.FILE) == null) Settings.first(L.base).let { if (it != settings) { settings = it; settingsStore.write(it.toJson()) } }
         profiles = Profiles.fromJson(profilesStore.read())
         if (common.read(Profiles.FILE) == null) profilesStore.write(profiles.toJson())
         // What a break in the middle has left.
@@ -177,7 +178,10 @@ object AppData {
     }
 
     /** [folder] — where the WebView keeps it. */
-    fun rememberFolder(id: String, folder: String) { putProfiles { if (id in it.deleted) it.copy(folders = it.folders + (id to folder)) else it } }
+    fun rememberFolder(id: String, folder: String) { putProfiles { it.keptIn(id, folder) } }
+
+    /** The WebView has written them down, or has nothing of theirs. */
+    fun forgetFresh(ids: Set<String>) { putProfiles { it.copy(fresh = it.fresh - ids) } }
 
     /** The WebView keeps nothing of them any more. */
     fun forgetDeleted(ids: Set<String>) { putProfiles { it.forget(ids) } }

@@ -163,4 +163,66 @@ class LanguagesTest {
         assertEquals(listOf("ru", "en"), LanguageMatch.extensionFolders("ru", "en"))
         assertEquals(listOf("en", "zh", "zh_TW"), LanguageMatch.extensionFolders(null, "zh-Hant"))
     }
+
+    private val noon = java.time.LocalDateTime.of(2026, 3, 4, 14, 5, 9)
+    private val dates = """"@language":"L","both":"MM/dd/yyyy HH:mm","short":"MM/dd, HH:mm","words":"MMMM d, HH:mm","day":"MMM d""""
+
+    private fun clock(code: String, is24: () -> Boolean) {
+        val ru = """{"@language":"Р","both":"dd.MM.yyyy HH:mm","short":"dd.MM, HH:mm","words":"d MMMM, HH:mm"}"""
+        L.start(MadeUpTexts(mapOf("ru" to ru, "en" to "{$dates}", "de" to "{$dates}")), { system }, is24) { problems += it }
+        L.choose(code)
+    }
+
+    @Test fun russianIsAlways24Hours() {
+        for (is24 in listOf(true, false)) for (phone in listOf("ru-RU", "en-US")) {
+            system = listOf(phone)
+            clock("ru") { is24 }
+            assertEquals("04.03.2026 14:05", L.date("both").format(noon))
+            assertEquals("04.03, 14:05", L.date("short").format(noon))
+            assertEquals("4 марта, 14:05", L.date("words").format(noon))
+            assertEquals("14:05 14:05:09 14:05", L.time().format(noon) + " " + L.time(seconds = true).format(noon) + " " + L.time(bare = true).format(noon))
+        }
+    }
+
+    @Test fun timeAsThePhoneIsSet() {
+        var is24 = true
+        system = listOf("en-US")
+        clock("en") { is24 }
+        assertEquals("14:05 14:05:09", L.time().format(noon) + " " + L.time(seconds = true).format(noon))
+        assertEquals("March 4, 14:05", L.date("words").format(noon))
+        is24 = false
+        assertEquals("until it is asked again", "14:05", L.time().format(noon))
+        L.systemChanged()
+        assertEquals("2:05 PM", L.time().format(noon))
+        assertEquals("2:05:09 PM", L.time(seconds = true).format(noon))
+        assertEquals("2:05", L.time(bare = true).format(noon))
+        assertEquals("12:05 AM", L.time().format(noon.withHour(0)))
+        assertEquals("03/04/2026 2:05 PM", L.date("both").format(noon))
+        assertEquals("March 4, 2:05 PM", L.date("words").format(noon))
+        assertEquals("Mar 4", L.date("day").format(noon))
+        is24 = true
+        L.systemChanged()
+        assertEquals("March 4, 14:05", L.date("words").format(noon))
+        assertTrue(problems.isEmpty())
+    }
+
+    @Test fun englishNumericDatesAsInTheRegion() {
+        fun check(phone: String, both: String, short: String) {
+            system = listOf(phone)
+            clock("en") { true }
+            assertEquals(phone, both, L.date("both").format(noon))
+            assertEquals(phone, short, L.date("short").format(noon))
+            assertEquals(phone, "Mar 4", L.date("day").format(noon))
+        }
+        check("en-US", "03/04/2026 14:05", "03/04, 14:05")
+        check("en-GB", "04/03/2026 14:05", "04/03, 14:05")
+        check("ru-RU", "04.03.2026 14:05", "04.03, 14:05")
+        check("de-DE", "04.03.2026 14:05", "04.03, 14:05")
+        check("sv-SE", "2026-03-04 14:05", "03-04, 14:05")
+        check("cs-CZ", "04.03.2026 14:05", "04.03, 14:05")
+        // A language with a file of its own has its own order.
+        system = listOf("en-GB")
+        clock("de") { true }
+        assertEquals("03/04/2026 14:05", L.date("both").format(noon))
+    }
 }

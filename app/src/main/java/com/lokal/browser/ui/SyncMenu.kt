@@ -53,7 +53,7 @@ import java.time.format.DateTimeFormatter
 
 // The state of the sync: its colour, the menu under the profiles, the journal (SYNC.md, 7). Settings of the sync — SyncScreen.
 
-private val clock = DateTimeFormatter.ofPattern("HH:mm:ss")
+private val clock get() = L.time(seconds = true)
 private val date get() = L.date("dates.numeric_and_time")
 private val entryDate get() = L.date("dates.numeric_short_and_time")
 private fun Instant.text(f: DateTimeFormatter) = atZone(ZoneId.systemDefault()).format(f)

@@ -65,6 +65,7 @@ fun weatherPage(site: WeatherSite, own: String, city: City?): String {
         typed != null -> typed
         // The user's own link; the site has no way to open a city by its coordinates.
         site == WeatherSite.Gismeteo -> "https://www.gismeteo.ru/weather-sankt-peterburg-4079/"
+        site == WeatherSite.WeatherCom -> "https://weather.com/" + if (city == null) "" else String.format(Locale.ROOT, "weather/today/l/%.2f,%.2f", city.latitude, city.longitude)
         // Also when nothing sensible is typed.
         city == null -> "https://yandex.ru/pogoda/"
         else -> String.format(Locale.ROOT, "https://yandex.ru/pogoda/?lat=%.2f&lon=%.2f", city.latitude, city.longitude)

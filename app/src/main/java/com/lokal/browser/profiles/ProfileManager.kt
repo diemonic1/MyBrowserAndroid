@@ -17,6 +17,7 @@ import com.lokal.browser.data.AppData
 import com.lokal.browser.data.ProfileInfo
 import com.lokal.browser.data.Session
 import com.lokal.browser.downloads.Downloads
+import com.lokal.browser.downloads.SavedFile
 import com.lokal.browser.errors.ErrorReports
 import com.lokal.browser.ext.Extensions
 import com.lokal.browser.l10n.L
@@ -58,6 +59,8 @@ object ProfileManager {
     /** At the start of the app. */
     fun init() {
         WebProfiles.deleteMarked()
+        WebProfiles.restoreFresh()
+        Thread({ SavedFile.cleanOnce(BrowserApp.instance) }, "unfinished files").start()
         Incognito.cleanFiles(BrowserApp.instance.cacheDir)
         val first = AppData.profiles.first
         AppData.show(AppData.prepare(if (first.isDefault || WebProfiles.supported) first.id else ProfileInfo.DEFAULT_ID))
@@ -79,10 +82,11 @@ object ProfileManager {
     }
 
     fun create(name: String) {
-        if (!canOpenOthers()) return
-        val new = ProfileInfo(ProfileInfo.newId(), name)
+        if (busy != null || !canOpenOthers()) return
+        val new = ProfileInfo(WebProfiles.newId(), name)
         work(new, null, L.t("profiles.error.not_created")) {
             withContext(Dispatchers.IO) { AppData.changeProfiles { it.copy(items = it.items + new) } }
+            WebProfiles.created(new.id)
             open(new.id, null)
         }
     }
@@ -204,6 +208,7 @@ object ProfileManager {
         onOpened()
         Browser.closeAll()
         Extensions.close()
+        WebProfiles.prepare(next.id)
         val old = AppData.show(next)
         Extensions.open(next)
         Browser.forgetProfile()

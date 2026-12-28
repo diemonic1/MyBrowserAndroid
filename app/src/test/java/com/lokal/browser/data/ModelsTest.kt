@@ -106,4 +106,32 @@ class ModelsTest {
         val o = all.toJson().put("Deleted", org.json.JSONArray(listOf("default", "../x", "d")))
         assertEquals(setOf("d"), Profiles.fromJson(o).deleted)
     }
+
+    /** What the weather opens is chosen once, where the app has never been; whoever has it already keeps what they had. */
+    @Test fun aNewPhoneBeginsWithItsOwnWeatherSite() {
+        assertEquals(Settings(), Settings.first("ru"))
+        for (language in listOf("en", "de", "xx")) assertEquals(WeatherSite.WeatherCom, Settings.first(language).weatherSite)
+        assertNull(Settings.first("en").weatherCity)
+        assertEquals(WeatherSite.Yandex, Settings.fromJson(JSONObject()).weatherSite)
+        val folder = java.nio.file.Files.createTempDirectory("mb").toFile()
+        try {
+            val texts = com.lokal.browser.l10n.MadeUpTexts(mapOf("ru" to "{}", "en" to "{}"))
+            var phone = "en-US"
+            fun start() { com.lokal.browser.l10n.L.start(texts, { listOf(phone) }) {}; AppData.init(folder) }
+            start()
+            assertEquals(WeatherSite.WeatherCom, AppData.settings.weatherSite)
+            phone = "ru-RU"
+            start()
+            assertEquals("another language later changes nothing", WeatherSite.WeatherCom, AppData.settings.weatherSite)
+            folder.deleteRecursively()
+            start()
+            assertEquals(WeatherSite.Yandex, AppData.settings.weatherSite)
+            phone = "en-US"
+            start()
+            assertEquals(WeatherSite.Yandex, AppData.settings.weatherSite)
+        } finally {
+            folder.deleteRecursively()
+            com.lokal.browser.l10n.L.start(com.lokal.browser.l10n.MadeUpTexts(emptyMap()), { emptyList() }) {}
+        }
+    }
 }

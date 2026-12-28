@@ -90,6 +90,8 @@ object Extensions {
     /** The address and whether to open it in incognito; null — as the user browses now. */
     var onOpenTab: (String, Boolean?) -> Unit = { _, _ -> }
     var onShowTab: (String) -> Unit = {}
+    /** The user is in incognito now. */
+    var isIncognito: () -> Boolean = { false }
     var onCloseTab: (String) -> Unit = {}
 
     // ───────────────────────────── the open profile ─────────────────────────────
@@ -508,12 +510,12 @@ object Extensions {
         val tab = tabs(ext).firstOrNull { it.active }
         ext.activeTab = tab?.let { it.number to it.url }
         val popup = ext.popup(tab?.number)
-        if (popup != null) return show(ExtWeb(context ?: return, ext, ExtContext.Kind.Page, popup, popup = true))
+        if (popup != null) return show(ExtWeb(context ?: return, ext, ExtContext.Kind.Page, popup, popup = true, incognito))
         ext.event("action.onClicked", "[${tab?.let(ext.api::tabJson) ?: "{}"}]", wake = true)
     }
 
     fun openOptions(id: String) { running[id]?.let { ext -> ext.manifest.options?.let { openPage(ext, it) } } }
-    fun openPage(ext: RunningExtension, path: String) { if (onScreen && !ext.closed) show(ExtWeb(context ?: return, ext, ExtContext.Kind.Page, path)) }
+    fun openPage(ext: RunningExtension, path: String) { if (onScreen && !ext.closed) show(ExtWeb(context ?: return, ext, ExtContext.Kind.Page, path, incognito = isIncognito())) }
 
     /** For whatever the extension opens. One that isn't allowed into incognito opens only usual tabs. */
     fun openTab(ext: RunningExtension, url: String, incognito: Boolean? = null) = onOpenTab(url, if (ext.incognito) incognito else false)

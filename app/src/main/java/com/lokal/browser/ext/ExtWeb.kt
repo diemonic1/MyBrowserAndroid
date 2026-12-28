@@ -28,15 +28,17 @@ import com.lokal.browser.sync.JsonText
 import com.lokal.browser.web.BrowserIdentity
 import com.lokal.browser.web.FileChooser
 import com.lokal.browser.web.LocalNetwork
+import com.lokal.browser.web.SecretWebView
 import com.lokal.browser.web.isWebUrl
 import java.util.UUID
 
 /**
  * A page of an extension itself: its window, its settings, the background. A WebView of its own, where `chrome` is given only to the
  * extension's address; whatever leads elsewhere opens in a tab. Main thread.
+ * [incognito] — it lies over incognito: what is typed or photographed in it may be of there. Its own data are of the profile all the same.
  */
 @SuppressLint("RequiresFeature", "SetJavaScriptEnabled")
-class ExtWeb(context: Context, val ext: RunningExtension, private val kind: ExtContext.Kind, path: String, val popup: Boolean = false) {
+class ExtWeb(context: Context, val ext: RunningExtension, private val kind: ExtContext.Kind, path: String, val popup: Boolean = false, private val incognito: Boolean = false) {
     /** `alert`, `confirm`, `prompt` ([default] isn't null). */
     class Ask(val text: String, val canRefuse: Boolean, val default: String?, val answer: (String?) -> Unit)
 
@@ -56,7 +58,7 @@ class ExtWeb(context: Context, val ext: RunningExtension, private val kind: ExtC
         override fun send(json: String) { if (!closed) proxy.postMessage(json) }
     }
 
-    val web = WebView(context).also { WebProfiles.use(it, AppData.profile.id) }
+    val web: WebView = SecretWebView(context).also { WebProfiles.use(it, AppData.profile.id); it.secret = incognito }
 
     init {
         web.setBackgroundColor(android.graphics.Color.WHITE)
@@ -177,7 +179,7 @@ class ExtWeb(context: Context, val ext: RunningExtension, private val kind: ExtC
         override fun onJsBeforeUnload(view: WebView, address: String, text: String, result: JsResult): Boolean { result.confirm(); return true }
 
         override fun onShowFileChooser(view: WebView, done: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
-            if (kind == ExtContext.Kind.Background) done.onReceiveValue(null) else FileChooser.open(params, incognito = false, done::onReceiveValue)
+            if (kind == ExtContext.Kind.Background) done.onReceiveValue(null) else FileChooser.open(params, incognito, done::onReceiveValue)
             return true
         }
 

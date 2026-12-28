@@ -136,7 +136,7 @@ fun AddressEditor(start: String, active: Boolean) {
         AnimatedVisibility(start.isNotEmpty() && field.text == start, enter = fadeIn(Motion.show()) + expandVertically(Motion.move()), exit = fadeOut(Motion.hide()) + shrinkVertically(Motion.move())) {
             Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 8.dp), Arrangement.spacedBy(10.dp)) {
                 AddressButton(Lucide.X, L.t("address.clear"), Modifier.weight(1f)) { field = TextFieldValue("") }
-                AddressButton(Lucide.Copy, L.t("address.copy"), Modifier.weight(1f)) { copy(start) }
+                AddressButton(Lucide.Copy, L.t("address.copy"), Modifier.weight(1f)) { copy(start, incognito) }
             }
         }
         Row(
@@ -146,12 +146,12 @@ fun AddressEditor(start: String, active: Boolean) {
             if (incognito) Icon(Lucide.VenetianMask, L.t("incognito.title"), Modifier.padding(end = 10.dp).size(20.dp), tint = colors.icon)
             Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                 if (field.text.isEmpty()) Text(L.t("address.hint"), style = Lk.sansStyle(16.sp, color = colors.hint), maxLines = 1)
-                BasicTextField(
+                CopyBuffer.Fields(incognito) { BasicTextField(
                     field, { field = it }, Modifier.fillMaxWidth().focusRequester(focus),
                     textStyle = Lk.sansStyle(16.sp, color = colors.text), singleLine = true, cursorBrush = SolidColor(colors.text),
                     keyboardOptions = KeyboardOptions(KeyboardCapitalization.None, autoCorrectEnabled = false, KeyboardType.Uri, ImeAction.Go),
                     keyboardActions = KeyboardActions(onGo = { go(field.text) }),
-                )
+                ) }
             }
             if (field.text.isNotEmpty()) IconBtn(Lucide.X, { field = TextFieldValue("") }, Modifier.label(L.t("address.erase")), tint = colors.icon)
         }

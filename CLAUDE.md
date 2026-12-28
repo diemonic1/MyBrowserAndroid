@@ -51,8 +51,8 @@ app/src/main/java/com/lokal/browser/
              Bookmarks, History, Find (поиск в списках) — docs/agents/BOOKMARKS.md; SavedPages, SealedFolder (большие зашифрованные файлы) — docs/agents/SAVED_PAGES.md
              PageStore (куда страница кладёт то, что оставляет), IncognitoSession — docs/agents/INCOGNITO.md
   errors/    отчёты об ошибках — docs/agents/ERRORS.md
-  l10n/      L (тексты и язык программы), LanguageMatch, Plurals, TextFile, AssetTexts — docs/LOCALIZATION.md
-  web/       Browser (вкладки и их страницы), Snapshots (снимки для карточек), Page, BrowserWebView, PageError, PanelRules, Detours (обход адресов, которые не открываются) — docs/agents/TABS.md;
+  l10n/      L (тексты и язык программы), DatePatterns, LanguageMatch, Plurals, TextFile, AssetTexts — docs/LOCALIZATION.md
+  web/       Browser (вкладки и их страницы), Snapshots (снимки для карточек), Page, BrowserWebView, SecretWebView (клавиатура в инкогнито), PageError, PanelRules, Detours (обход адресов, которые не открываются) — docs/agents/TABS.md;
              Address («адрес или поиск», короткий адрес), Suggest (подсказки), Services (популярные сервисы), BrowserIdentity (как представляемся сайтам, план 1.14)
              SiteIcons, IconFetch, LocalNetwork (значки сайтов) — docs/agents/HOME.md
              Questions, SystemAsk, SiteRequests, FileChooser, AppLinks, DefaultBrowser (что просит сайт) — docs/agents/SITES.md
@@ -71,7 +71,7 @@ app/src/main/java/com/lokal/browser/
              HistoryScreen, BookmarksScreen, BookmarkDialogs, ListHeader (шапка списка с поиском) — docs/agents/BOOKMARKS.md;
              TabsScreen, OtherDeviceTabs (вкладки других устройств), SettingsScreen (список разделов и их страницы), DownloadsScreen, PageQuestions (вопросы сайтов), PressMenu (меню удержания), FullScreenView,
              PageBars (поиск на странице, полоска перевода), SearchInput (фото и голос), PageShotView (снимок страницы), ClearDataDialog — docs/agents/PAGE_MENU.md;
-             IncognitoLook (вид инкогнито: маска, цвета, тёмный главный экран) — docs/agents/INCOGNITO.md;
+             CopyBuffer (буфер обмена, пометка для инкогнито), IncognitoLook (вид инкогнито: маска, цвета, тёмный главный экран) — docs/agents/INCOGNITO.md;
              ExtensionsScreen, ExtensionWindow — docs/agents/EXTENSIONS.md;
              Profiles, Avatars, ColorPicker (список профилей, окна, аватарки, палитра) — docs/agents/PROFILES.md;
              SyncMenu (цвет, меню и журнал), SyncScreen (настройки синхронизации и её вопросы) — docs/agents/SYNC.md;

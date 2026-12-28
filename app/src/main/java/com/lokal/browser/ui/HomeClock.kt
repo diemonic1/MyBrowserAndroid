@@ -39,14 +39,12 @@ import com.lokal.browser.l10n.L
 import com.lokal.browser.web.Weather
 import kotlinx.coroutines.delay
 import java.time.LocalDateTime
-import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /** What the clock of the main screen says and in which colour. Pure. */
 object ClockFace {
-    private val TIME = DateTimeFormatter.ofPattern("HH:mm", Locale.ROOT)
-
-    fun time(at: LocalDateTime): String = TIME.format(at)
+    /** The digits of the clock have no letters for PM, and on the phone's own screen there is none either. */
+    fun time(at: LocalDateTime): String = L.time(bare = true).withLocale(Locale.ROOT).format(at)
     fun date(at: LocalDateTime): String = L.date("dates.home_clock").format(at)
     /** Until the next minute, ms. */
     fun untilNext(at: LocalDateTime): Long = 60_000L - at.second * 1000L - at.nano / 1_000_000

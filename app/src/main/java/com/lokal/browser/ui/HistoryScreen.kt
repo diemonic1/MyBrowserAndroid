@@ -44,7 +44,6 @@ import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 
 private class Found(val query: String, val rows: List<History.Row>)
 
@@ -53,7 +52,7 @@ private class Found(val query: String, val rows: List<History.Row>)
 fun HistoryScreen() {
     val all = AppData.history
     val zone = remember { ZoneId.systemDefault() }
-    val time = remember { DateTimeFormatter.ofPattern("HH:mm").withZone(zone) }
+    val time = L.time().let { remember(it.toString(), L.language) { it.withZone(zone) } }
     val search = remember { ListSearch() }
     var clearing by remember { mutableStateOf(false) }
     var found by remember { mutableStateOf(Found("", History.rows(all, zone, LocalDate.now(zone)))) }
@@ -96,7 +95,7 @@ fun HistoryScreen() {
 }
 
 @Composable
-private fun VisitRow(e: HistoryEntry, time: DateTimeFormatter) {
+private fun VisitRow(e: HistoryEntry, time: java.time.format.DateTimeFormatter) {
     val site = remember(e.url) { shortAddress(e.url) }
     // Its icon came when the page was open: the network isn't asked for it.
     LaunchedEffect(e.url) { BookmarkIcons.request(e.url, fetch = false) }

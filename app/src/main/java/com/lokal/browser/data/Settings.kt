@@ -5,7 +5,7 @@ import org.json.JSONObject
 enum class SearchEngine { Google, Yandex }
 
 /** What a tap on the weather opens; Other — the user's own address. */
-enum class WeatherSite { Yandex, Gismeteo, Other }
+enum class WeatherSite { Yandex, Gismeteo, WeatherCom, Other }
 
 /** A city whose weather is shown; [region] tells it from others of the same name. */
 data class City(val name: String, val region: String, val latitude: Double, val longitude: Double) {
@@ -61,6 +61,10 @@ data class Settings(
 
     companion object {
         const val FILE = "settings.json"
+
+        /** Of a phone where the app has never been, by the language it begins in ([L.base]). They are written down at once, so another language later changes nothing. */
+        fun first(language: String) = if (language == "ru") Settings() else Settings(weatherSite = WeatherSite.WeatherCom)
+
         val COLUMNS = 2..4
         val WEATHER_SIZES = 50..150
         /** Written only when there is a value, so their absence is a value too. */

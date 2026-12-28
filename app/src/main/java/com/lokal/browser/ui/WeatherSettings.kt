@@ -50,7 +50,6 @@ import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.time.Instant
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 import kotlin.math.roundToInt
 
 /** The weather of [city] is asked while this is on the screen; [again] — another value asks at once. */
@@ -93,7 +92,7 @@ fun WeatherSettings() = SettingsPage(L.t("weather.title")) {
     )
 
     SectionLabel(L.t("weather.tap_opens"), Modifier.padding(top = 12.dp))
-    for ((site, name) in listOf(WeatherSite.Yandex to L.t("weather.site.yandex"), WeatherSite.Gismeteo to L.t("weather.site.gismeteo"), WeatherSite.Other to L.t("weather.site.other")))
+    for ((site, name) in listOf(WeatherSite.Yandex to L.t("weather.site.yandex"), WeatherSite.Gismeteo to L.t("weather.site.gismeteo"), WeatherSite.WeatherCom to L.t("weather.site.weather_com"), WeatherSite.Other to L.t("weather.site.other")))
         ChoiceRow(name, settings.weatherSite == site) { AppData.change { it.copy(weatherSite = site) } }
     if (settings.weatherSite == WeatherSite.Other) {
         var typed by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue(settings.weatherSiteUrl)) }
@@ -152,8 +151,6 @@ private fun CitySearch(onChoose: (City) -> Unit) {
     }
 }
 
-private val TIME = DateTimeFormatter.ofPattern("HH:mm")
-
 /** The chosen city and what the weather is there: is it the right one. */
 @Composable
 private fun CityWeather(city: City, size: Int) {
@@ -171,7 +168,7 @@ private fun CityWeather(city: City, size: Int) {
                     WeatherIcon(weather.sky, weather.isDay, settings.weatherColored, Lk.white, 38.dp * (size / 100f))
                 }
                 Text(weather.text, style = Lk.sansStyle(15.sp), modifier = Modifier.padding(top = 6.dp))
-                Text(L.t("weather.received_at", "time" to (TIME.format(Instant.ofEpochMilli(weather.at).atZone(ZoneId.systemDefault())))), style = Lk.sansStyle(13.sp, color = Lk.muted))
+                Text(L.t("weather.received_at", "time" to (L.time().format(Instant.ofEpochMilli(weather.at).atZone(ZoneId.systemDefault())))), style = Lk.sansStyle(13.sp, color = Lk.muted))
             }
             WeatherNow.failed -> {
                 Text(L.t("weather.not_received"), style = Lk.sansStyle(14.sp, color = Lk.muted), modifier = Modifier.padding(vertical = 10.dp))

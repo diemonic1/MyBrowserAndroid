@@ -12,6 +12,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import com.lokal.browser.data.AppData
 import com.lokal.browser.ext.Extensions
+import com.lokal.browser.l10n.L
 import com.lokal.browser.profiles.ProfileManager
 import com.lokal.browser.sync.SyncHub
 import com.lokal.browser.ui.App
@@ -68,6 +69,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        // 12 or 24 hours: the phone doesn't tell of this change.
+        L.systemChanged()
         SyncHub.onResume()
         // Only for the list of recent apps (see onPause): screenshots are allowed.
         if (Build.VERSION.SDK_INT < 33) window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)

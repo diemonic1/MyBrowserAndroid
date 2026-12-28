@@ -3,16 +3,13 @@ package com.lokal.browser.web
 import android.annotation.SuppressLint
 import android.content.Context
 import android.view.MotionEvent
-import android.view.inputmethod.EditorInfo
-import android.view.inputmethod.InputConnection
-import android.webkit.WebView
 import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 
 /** WebView that tells about scrolling and about being pulled down at its very top (docs/agents/WEBVIEW.md). */
 @SuppressLint("ViewConstructor")
-class BrowserWebView(context: Context) : WebView(context) {
+class BrowserWebView(context: Context) : SecretWebView(context) {
     /** The page moved by dy, now at y. */
     var onScrolled: (dy: Int, y: Int) -> Unit = { _, _ -> }
     /** How far the finger has pulled the page down, in dp; [released] — let go. A cancelled pull is 0 and released. */
@@ -38,13 +35,6 @@ class BrowserWebView(context: Context) : WebView(context) {
     }
 
     val contentRange: Int get() = computeVerticalScrollRange()
-
-    /** The keyboard must not learn from what is typed here. */
-    var secret = false
-
-    override fun onCreateInputConnection(outAttrs: EditorInfo): InputConnection? = super.onCreateInputConnection(outAttrs).also {
-        if (secret) outAttrs.imeOptions = outAttrs.imeOptions or EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
-    }
 
     private var stretched = 0
 

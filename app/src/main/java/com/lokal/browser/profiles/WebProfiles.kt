@@ -48,13 +48,59 @@ object WebProfiles {
         all.setServiceWorkerClient(client)
     }
 
-    /** Creates it. Its folder, if it is new and nothing was in it. */
+    /** Creates it, if there is none. Its folder, if it is new and nothing was in it. */
     fun create(id: String): String? {
         val folders = WebFolders(BrowserApp.instance)
         val before = folders.all()
         ProfileStore.getInstance().getOrCreateProfile(nameOf(id))
         return (folders.all() - before).singleOrNull()
     }
+
+    /** Before an ordinary profile is used for the first time in this run: until the WebView has written it down, we remember where it is ([restoreFresh]). */
+    fun prepare(id: String) {
+        if (id == ProfileInfo.DEFAULT_ID || !supported) return
+        val folder = create(id) ?: return
+        saving { AppData.rememberFolder(id, folder) }
+        watchFresh()
+    }
+
+    /** An id for a new profile of the user. The WebView may give it what an app killed too early has left; then that id stays unused, and another is taken. */
+    fun newId(): String {
+        lateinit var last: String
+        repeat(5) {
+            last = ProfileInfo.newId()
+            val folder = create(last)
+            if (folder != null) { made = last to folder; return last }
+            // This WebView keeps its profiles in some other way.
+            if (WebFolders(BrowserApp.instance).all().isEmpty()) return last
+        }
+        return last
+    }
+
+    /** The last one of [newId]: its folder can be remembered when it is on the list. */
+    private var made: Pair<String, String>? = null
+
+    fun created(id: String) {
+        val (_, folder) = made?.takeIf { it.first == id } ?: return
+        made = null
+        saving { AppData.rememberFolder(id, folder) }
+        watchFresh()
+    }
+
+    /** At the start, after [deleteMarked]: an app killed within some ten seconds after the first opening of a profile. */
+    fun restoreFresh() {
+        val fresh = AppData.profiles.fresh
+        if (fresh.isEmpty() || !supported) return
+        val done = WebFolders(BrowserApp.instance).restore(fresh) { ProfileStore.getInstance().getOrCreateProfile(nameOf(it)) }
+        if (done.isNotEmpty()) saving { AppData.forgetFresh(done) }
+        if (done.size < fresh.size) watchFresh()
+    }
+
+    private fun watchFresh() = Handler(Looper.getMainLooper()).postDelayed({
+        val folders = WebFolders(BrowserApp.instance)
+        val written = AppData.profiles.fresh.filterValues(folders::isListed).keys
+        if (written.isNotEmpty()) saving { AppData.forgetFresh(written) }
+    }, WRITTEN_MS)
 
     /**
      * Deletes what is left of deleted profiles and of incognito sessions. The WebView can do it only until a profile has been used in this run of the app,
@@ -72,7 +118,7 @@ object WebProfiles {
             if (known && folder != null) going += id
             else if (known || folder == null || folders.remove(folder)) gone += id
         }
-        thread(name = "web folders") { folders.sweep() }
+        thread(name = "web folders") { folders.sweep(marked) }
         unmark(gone)
         if (going.isNotEmpty()) Handler(Looper.getMainLooper()).postDelayed({
             unmark(going.filterTo(HashSet()) { id -> AppData.profiles.folders[id].let { it == null || !folders.exists(it) } })
@@ -80,9 +126,12 @@ object WebProfiles {
     }
 
     private fun unmark(ids: Set<String>) {
-        if (ids.isEmpty()) return
+        if (ids.isNotEmpty()) saving { AppData.forgetDeleted(ids) }
+    }
+
+    private inline fun saving(action: () -> Unit) {
         try {
-            AppData.forgetDeleted(ids)
+            action()
         } catch (e: IOException) {
             ErrorReports.report(e, unhandled = false)
         }

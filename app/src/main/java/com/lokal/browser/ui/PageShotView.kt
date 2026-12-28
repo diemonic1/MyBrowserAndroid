@@ -1,7 +1,6 @@
 package com.lokal.browser.ui
 
 import android.content.ClipData
-import android.content.ClipboardManager
 import android.graphics.Bitmap
 import android.graphics.Rect
 import android.os.Handler
@@ -161,5 +160,5 @@ private suspend fun copy(shot: PageShot) {
         file.outputStream().buffered(1 shl 16).use(shot::writePng)
         FileProvider.getUriForFile(app, app.packageName + ".files", file)
     }
-    app.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newUri(app.contentResolver, L.t("page_shot.clipboard_label"), uri))
+    CopyBuffer.put(ClipData.newUri(app.contentResolver, L.t("page_shot.clipboard_label"), uri), shot.incognito)
 }

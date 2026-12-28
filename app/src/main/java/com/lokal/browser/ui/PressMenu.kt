@@ -1,7 +1,6 @@
 package com.lokal.browser.ui
 
 import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -30,17 +29,17 @@ fun openPressMenu(target: Page.PressTarget) {
             add(MenuAction(Lucide.SquarePlus, L.t("press_menu.open_in_new_tab")) { openFromPage(link!!) })
             // From a page of incognito the line above does the same.
             if (!page.incognito) add(MenuAction(Lucide.VenetianMask, L.t("press_menu.open_in_incognito")) { openFromPage(link!!, incognito = true) })
-            add(MenuAction(Lucide.Copy, L.t("press_menu.copy_link")) { copy(link!!) })
+            add(MenuAction(Lucide.Copy, L.t("press_menu.copy_link")) { copy(link!!, page.incognito) })
             add(MenuAction(Lucide.Share2, L.t("press_menu.share_link")) { share(link!!) })
             add(MenuAction(Lucide.Download, L.t("press_menu.download_link")) { download(link!!, from, store) })
-        } else if (link != null) add(MenuAction(Lucide.Copy, L.t("press_menu.copy")) { copy(Uri.decode(link.substringAfter(':'))) })
+        } else if (link != null) add(MenuAction(Lucide.Copy, L.t("press_menu.copy")) { copy(Uri.decode(link.substringAfter(':')), page.incognito) })
         if (image != null) {
             val line = isNotEmpty()
             if (isWebUrl(image)) {
                 add(MenuAction(Lucide.Image, L.t("press_menu.open_image"), divider = line) { openFromPage(image) })
                 add(MenuAction(Lucide.Search, L.t("press_menu.find_image")) { openFromPage(imageSearchUrl(AppData.settings.imageSearchEngine, image)) })
                 add(MenuAction(Lucide.ImageDown, L.t("press_menu.download_image")) { download(image, from, store) })
-                add(MenuAction(Lucide.Copy, L.t("press_menu.copy_image_address")) { copy(image) })
+                add(MenuAction(Lucide.Copy, L.t("press_menu.copy_image_address")) { copy(image, page.incognito) })
                 add(MenuAction(Lucide.Share2, L.t("press_menu.share_image")) { share(image) })
             } else if (image.startsWith("data:", true)) add(MenuAction(Lucide.ImageDown, L.t("press_menu.download_image"), divider = line) { download(image, from, store) })
         }
@@ -58,8 +57,8 @@ private fun download(url: String, from: String, store: PageStore) {
     toast(L.t("downloads.started"))
 }
 
-fun copy(text: String) {
-    BrowserApp.instance.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("", text))
+fun copy(text: String, incognito: Boolean) {
+    CopyBuffer.put(ClipData.newPlainText("", text), incognito)
     // Newer Android says it itself.
     if (Build.VERSION.SDK_INT < 33) toast(L.t("common.copied"))
 }

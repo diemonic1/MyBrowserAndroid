@@ -24,3 +24,10 @@ What a release looks like (the app relies on it, `updates/AppReleases.kt`):
 - The repository must be public: the request goes without signing in, a private one answers 404.
 - The APK is downloaded into the cache, its checksum, package and build are checked, then Android's own installer opens. Android asks the first time whether the browser may install apps: the user allows it.
 - Versions before 1.0.152 cannot update themselves: that one is installed by hand.
+
+## If the app is renamed
+The name people see can change freely, and so can the release title and the file name. What must stay, or installed copies stop updating or lose data:
+- the tag prefix `android-v`;
+- the repository address. After a rename GitHub redirects the old one, as long as nobody creates a repository with the old name; put the new address in `AppReleases.kt` and `publish-release.ps1`;
+- `applicationId` (`com.lokal.browser`) and the signing key: with another one it is a different app for Android, without the data of the old one;
+- the strings of the sync protocol (`MyBrowser.Sync|1|…` takes part in the encryption key).

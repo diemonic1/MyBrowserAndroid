@@ -37,7 +37,7 @@ class SyncAppTest {
         val keys = CommonRecords.capture(Settings(errorReports = true, homeColumns = 3), default).keys
         assertEquals(setOf("ui/SearchEngine", "ui/ImageSearchEngine", "ui/SuggestBookmarks", "profile/default"), keys)
         assertTrue(keys.all(CommonRecords::supports))
-        for (key in listOf("ui/AccentColor", "ui/ErrorReports", "ui/HomeColumns", "site/x", "sites", "pins", "exh/x", "f/icons/x.png", "f/tablo/settings.json", "что угодно"))
+        for (key in listOf("ui/AccentColor", "ui/ErrorReports", "ui/HomeColumns", "site/x", "sites", "pins", "exh/x", "f/icons/x.png", "f/tablo/settings.json", "anything"))
             assertFalse(key, CommonRecords.supports(key))
         assertTrue(CommonRecords.supports("ext/x"))
     }
@@ -50,23 +50,23 @@ class SyncAppTest {
         val off = CommonRecords.apply(s, mapOf("ui/SuggestBookmarks" to "false"))
         assertEquals(s.copy(suggestBookmarks = false), off)
         assertEquals("false", CommonRecords.capture(off, default)["ui/SuggestBookmarks"])
-        assertEquals(off, CommonRecords.apply(off, mapOf("ui/SuggestBookmarks" to "\"да\"")))
+        assertEquals(off, CommonRecords.apply(off, mapOf("ui/SuggestBookmarks" to "\"yes\"")))
         assertEquals(s, CommonRecords.apply(off, mapOf("ui/SuggestBookmarks" to null)))
     }
 
     @Test fun profilesComeWithTheirPasswords() {
         val key = crypto("pub").toJson().toString()
-        val new = CommonRecords.apply(default, mapOf("profile/work" to """{"n":"Работа","b":true,"c":"2026-01-02T03:04:05.1234567Z"}""", "pcrypto/work" to key, "profile/../x" to """{"n":"Плохой"}"""))
+        val new = CommonRecords.apply(default, mapOf("profile/work" to """{"n":"Work","b":true,"c":"2026-01-02T03:04:05.1234567Z"}""", "pcrypto/work" to key, "profile/../x" to """{"n":"Bad"}"""))
         assertEquals(listOf("default", "work"), new.items.map { it.id })
-        assertEquals(ProfileInfo("work", "Работа", true, "2026-01-02T03:04:05.1234567Z", crypto("pub")), new.of("work"))
+        assertEquals(ProfileInfo("work", "Work", true, "2026-01-02T03:04:05.1234567Z", crypto("pub")), new.of("work"))
         // What has been applied looks the same as in the cloud: the next pass finds no edit.
         val back = CommonRecords.capture(Settings(), new)
-        assertTrue(JsonText.same("""{"n":"Работа","b":true,"c":"2026-01-02T03:04:05.1234567Z"}""", back["profile/work"]))
+        assertTrue(JsonText.same("""{"n":"Work","b":true,"c":"2026-01-02T03:04:05.1234567Z"}""", back["profile/work"]))
         assertTrue(JsonText.same(key, back["pcrypto/work"]))
     }
 
     @Test fun anotherPasswordIsTakenOnlyWithTheSameKeys() {
-        val all = default.copy(items = default.items + ProfileInfo("a", "А", crypto = crypto("one")) + ProfileInfo("b", "Б"))
+        val all = default.copy(items = default.items + ProfileInfo("a", "A", crypto = crypto("one")) + ProfileInfo("b", "B"))
         fun apply(id: String, c: ProfileCrypto?) = CommonRecords.apply(all, mapOf("pcrypto/$id" to c?.toJson()?.toString())).of(id)!!.crypto
         assertEquals(crypto("one", "new"), apply("a", crypto("one", "new")))
         assertEquals(crypto("one"), apply("a", crypto("two")))
@@ -76,13 +76,13 @@ class SyncAppTest {
     }
 
     @Test fun aProfileDeletedElsewhereStaysUntilTheUserDecides() {
-        val all = default.copy(items = default.items + ProfileInfo("a", "А"))
+        val all = default.copy(items = default.items + ProfileInfo("a", "A"))
         assertEquals(all, CommonRecords.apply(all, mapOf("profile/a" to null, "profile/default" to null)))
     }
 
     @Test fun aProfileDeletedHereDoesNotComeBackBeforeARestart() {
         val all = default.copy(deleted = setOf("a"))
-        val changes = mapOf<String, String?>("profile/a" to """{"n":"А","b":false,"c":"2026-01-01T00:00:00Z"}""")
+        val changes = mapOf<String, String?>("profile/a" to """{"n":"A","b":false,"c":"2026-01-01T00:00:00Z"}""")
         assertEquals(all, CommonRecords.apply(all, changes))
         assertTrue(CommonRecords.waits(all, "profile/a") && CommonRecords.waits(all, "avatar/a"))
         assertNotNull(CommonRecords.apply(all.copy(deleted = emptySet()), changes).of("a"))
@@ -151,17 +151,17 @@ class SyncAppTest {
 
     @Test fun nothingSecretLiesOpen() {
         val box = Box("a")
-        val s = SyncSettings.load(JSONObject(), box, "Телефон").copy(bucket = "b", keyId = "k", secret = box.seal("тайна"), password = box.seal("пароль-пароль"), enabled = true)
+        val s = SyncSettings.load(JSONObject(), box, "Phone").copy(bucket = "b", keyId = "k", secret = box.seal("hidden-value"), password = box.seal("open-sesame"), enabled = true)
         val text = s.toJson().toString()
-        assertFalse("тайна" in text || "пароль-пароль" in text)
-        val back = SyncSettings.load(JSONObject(text), box, "Другое имя")
+        assertFalse("hidden-value" in text || "open-sesame" in text)
+        val back = SyncSettings.load(JSONObject(text), box, "Another name")
         assertEquals(s, back)
         assertNull(back.connection(box, false).problem())
-        assertFalse("тайна" in back.connection(box, false).toString())
+        assertFalse("hidden-value" in back.connection(box, false).toString())
     }
 
     @Test fun aNewPhoneOffersTheTrialFolderAndIsOff() {
-        val s = SyncSettings.load(JSONObject(), Box("a"), "Телефон")
+        val s = SyncSettings.load(JSONObject(), Box("a"), "Phone")
         assertEquals("mybrowser-test", s.folder)
         assertTrue(s.isTestFolder && !s.enabled && s.deviceId.matches(Regex("[0-9a-f]{12}")))
         assertFalse(s.copy(folder = "mybrowser").isTestFolder)
@@ -170,10 +170,10 @@ class SyncAppTest {
 
     @Test fun dataCopiedToAnotherPhoneMakeAnotherDevice() {
         val box = Box("a")
-        val s = SyncSettings.load(JSONObject(), box, "Телефон").copy(bucket = "b", secret = box.seal("x"), password = box.seal("y"), enabled = true)
-        val other = SyncSettings.load(s.toJson(), Box("b"), "Второй")
+        val s = SyncSettings.load(JSONObject(), box, "Phone").copy(bucket = "b", secret = box.seal("x"), password = box.seal("y"), enabled = true)
+        val other = SyncSettings.load(s.toJson(), Box("b"), "Second")
         assertNotEquals(s.deviceId, other.deviceId)
-        assertEquals(SyncSettings(bucket = "b", deviceId = other.deviceId, deviceName = "Второй", deviceCheck = other.deviceCheck), other)
+        assertEquals(SyncSettings(bucket = "b", deviceId = other.deviceId, deviceName = "Second", deviceCheck = other.deviceCheck), other)
     }
 
     private fun connection(endpoint: String, local: Boolean) = SyncConnection(endpoint, "r", "", "b", "f", "k", "s", "12345678", local)
@@ -198,8 +198,8 @@ class SyncAppTest {
     }
 
     @Test fun sizeInWords() {
-        val text = SyncTexts.size(mapOf("t/devices/a/manifest" to 500L, "t/devices/a/p-default" to 3000L, "t/devices/a/h-default" to 2_000_000L, "t/devices/a/k-1" to 10_240L, "t/devices/a/b-c" to 100L), listOf("Тайный"))
-        assertEquals("Всего 1,9 МБ: настройки, профили, закладки и вкладки — 3 КБ, история — 1,9 МБ, значки — 10 КБ. Без закрытых профилей с паролем: «Тайный» — они добавятся, когда вы их откроете.", text)
+        val text = SyncTexts.size(mapOf("t/devices/a/manifest" to 500L, "t/devices/a/p-default" to 3000L, "t/devices/a/h-default" to 2_000_000L, "t/devices/a/k-1" to 10_240L, "t/devices/a/b-c" to 100L), listOf("Secret"))
+        assertEquals("Всего 1,9 МБ: настройки, профили, закладки и вкладки — 3 КБ, история — 1,9 МБ, значки — 10 КБ. Без закрытых профилей с паролем: «Secret» — они добавятся, когда вы их откроете.", text)
     }
 
     // ───────────────────────────── the disk ─────────────────────────────

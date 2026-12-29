@@ -582,7 +582,7 @@ object SyncHub {
                 engine?.restoreProfile(q.profile.id)
                 syncNow()
             }
-            // Only "Вернуть пароль" gets here; it may have been taken off meanwhile.
+            // Only "Restore password" gets here; it may have been taken off meanwhile.
             is SyncQuestion.LostPassword -> {
                 if (AppData.profiles.of(q.profile.id)?.hasPassword == true) engine?.restoreProfile(q.profile.id)
                 syncNow()

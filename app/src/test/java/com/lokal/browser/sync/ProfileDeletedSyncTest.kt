@@ -24,7 +24,7 @@ class ProfileDeletedSyncTest {
         get() = avatars[P]?.let { String(it) }
         set(value) { if (value == null) avatars.remove(P) else avatars[P] = value.toByteArray() }
     private fun TestDevice.delete() { removeProfile(P); avatar = null }
-    /** "Оставить", as SyncHub.answer does. */
+    /** "Keep", as SyncHub.answer does. */
     private fun TestDevice.keep() { engine.restoreProfile(P) }
     private fun TestDevice.asks() = engine.deletedElsewhere("profile/") == listOf("profile/$P")
 
@@ -32,13 +32,13 @@ class ProfileDeletedSyncTest {
     private fun deleted(password: Boolean = false): Pair<TestDevice, TestDevice> {
         val a = device("aaa", pc = true)
         val b = device("bbb")
-        a.addProfile(ProfileInfo(P, "Работа", createdUtc = "2026-01-01T00:00:00Z", color = RED, crypto = keys.crypto.takeIf { password }))
+        a.addProfile(ProfileInfo(P, "Work", createdUtc = "2026-01-01T00:00:00Z", color = RED, crypto = keys.crypto.takeIf { password }))
         if (password) a.keys[P] = keys.privateKey.copyOf()
-        a.avatar = "лицо"
+        a.avatar = "face"
         sync(a, b)
         if (password) b.keys[P] = keys.privateKey.copyOf()
         sync(b, a)
-        assertEquals("лицо", b.avatar)
+        assertEquals("face", b.avatar)
         a.delete()
         sync(a, b)
         assertTrue(b.asks())
@@ -48,11 +48,11 @@ class ProfileDeletedSyncTest {
 
     @Test fun pictureStaysUntilTheAnswer() {
         val (_, b) = deleted()
-        assertEquals("лицо", b.avatar)
+        assertEquals("face", b.avatar)
         b.restart()
         sync(b, b)
         assertTrue(b.asks())
-        assertEquals("лицо", b.avatar)
+        assertEquals("face", b.avatar)
         assertTrue(b.published("c", "avatar/$P")!!.deleted)
     }
 
@@ -67,7 +67,7 @@ class ProfileDeletedSyncTest {
         val c = device("ccc")
         sync(c, a)
         for (d in listOf(a, b, c)) {
-            assertEquals("лицо", d.avatar)
+            assertEquals("face", d.avatar)
             assertEquals(RED, d.profile(P)!!.color)
         }
         assertFalse(b.asks())
@@ -86,11 +86,11 @@ class ProfileDeletedSyncTest {
 
     @Test fun pictureChangedOrRemovedBeforeTheAnswerIsTheUsersChoice() {
         val (a, b) = deleted()
-        b.avatar = "другое"
+        b.avatar = "other"
         sync(b)
         b.keep()
         sync(b, a)
-        assertEquals("другое" to "другое", a.avatar to b.avatar)
+        assertEquals("other" to "other", a.avatar to b.avatar)
         a.delete()
         sync(a, b)
         b.avatar = null
@@ -99,23 +99,23 @@ class ProfileDeletedSyncTest {
         sync(b, a)
         assertNull(a.avatar)
         assertNull(b.avatar)
-        assertEquals("Работа", a.profile(P)!!.name)
+        assertEquals("Work", a.profile(P)!!.name)
     }
 
     @Test fun pictureRemovedFromALiveProfileGoesEverywhere() {
         val a = device("aaa", pc = true)
         val b = device("bbb")
-        a.addProfile(ProfileInfo(P, "Работа", createdUtc = "2026-01-01T00:00:00Z"))
-        a.avatar = "лицо"
-        a.avatars[ProfileInfo.DEFAULT_ID] = "я".toByteArray()
+        a.addProfile(ProfileInfo(P, "Work", createdUtc = "2026-01-01T00:00:00Z"))
+        a.avatar = "face"
+        a.avatars[ProfileInfo.DEFAULT_ID] = "me".toByteArray()
         sync(a, b)
-        assertArrayEquals("я".toByteArray(), b.avatars[ProfileInfo.DEFAULT_ID])
+        assertArrayEquals("me".toByteArray(), b.avatars[ProfileInfo.DEFAULT_ID])
         a.avatars.clear()
         sync(a, b)
         assertEquals(emptySet<String>(), b.avatars.keys)
-        b.avatar = "новое"
+        b.avatar = "new"
         sync(b, a)
-        assertEquals("новое", a.avatar)
+        assertEquals("new", a.avatar)
     }
 
     @Test fun keptProfileComesBackWithItsPassword() {
@@ -129,15 +129,15 @@ class ProfileDeletedSyncTest {
     /** A new name brings the profile back for everyone: then all the rest comes too, first of all its keys. */
     @Test fun renamedBeforeTheAnswerIsKeptAsAWhole() {
         val (a, b) = deleted(password = true)
-        b.changeProfile(P) { it.copy(storedName = "Другое имя") }
+        b.changeProfile(P) { it.copy(storedName = "Another name") }
         sync(b)
         assertFalse(b.asks())
         assertEquals("closed with the key of the profile", 1, b.content("p-$P")[0].toInt())
         sync(a)
-        assertEquals("Другое имя", a.profile(P)!!.name)
+        assertEquals("Another name", a.profile(P)!!.name)
         assertEquals(keys.crypto, a.profile(P)!!.crypto)
         assertEquals(RED to RED, a.profile(P)!!.color to b.profile(P)!!.color)
-        assertEquals("лицо" to "лицо", a.avatar to b.avatar)
+        assertEquals("face" to "face", a.avatar to b.avatar)
     }
 
     // ───────────────────────────── a password here, no keys in the shared data ─────────────────────────────
@@ -146,9 +146,9 @@ class ProfileDeletedSyncTest {
     private fun locked(): Pair<TestDevice, TestDevice> {
         val a = device("aaa", pc = true)
         val b = device("bbb")
-        a.addProfile(ProfileInfo(P, "Работа", createdUtc = "2026-01-01T00:00:00Z", color = RED, crypto = keys.crypto))
+        a.addProfile(ProfileInfo(P, "Work", createdUtc = "2026-01-01T00:00:00Z", color = RED, crypto = keys.crypto))
         a.keys[P] = keys.privateKey.copyOf()
-        a.avatar = "лицо"
+        a.avatar = "face"
         sync(a, b)
         b.keys[P] = keys.privateKey.copyOf()
         b.link("mine", profile = P)
@@ -161,7 +161,7 @@ class ProfileDeletedSyncTest {
     private fun TestDevice.seal() = content("p-$P")[0].toInt()
     private fun TestDevice.dropPassword() = setPassword(P, null, null)
     private fun assertWhole(name: String, vararg devices: TestDevice) = devices.forEach {
-        assertEquals(listOf(name, keys.crypto, RED, "лицо"), listOf(it.profile(P)?.name, it.profile(P)?.crypto, it.profile(P)?.color, it.avatar))
+        assertEquals(listOf(name, keys.crypto, RED, "face"), listOf(it.profile(P)?.name, it.profile(P)?.crypto, it.profile(P)?.color, it.avatar))
     }
 
     /** The password was taken off on another device: here it is still set, and nothing goes out without its key until the user decides. */
@@ -183,7 +183,7 @@ class ProfileDeletedSyncTest {
         assertEquals(listOf(P), b.engine.lostKeys())
     }
 
-    /** "Вернуть пароль": the same state of the records as after "Оставить" in the old versions of the PC, which lost the keys. */
+    /** "Restore password": the same state of the records as after "Keep" in the old versions of the PC, which lost the keys. */
     @Test fun lostPasswordComesBackForEveryone() {
         val (a, b) = locked()
         a.dropPassword()
@@ -225,7 +225,7 @@ class ProfileDeletedSyncTest {
 
     @Test fun passwordJustSetGoesOutClosed() {
         val a = device("aaa")
-        a.addProfile(ProfileInfo(P, "Работа", createdUtc = "2026-01-01T00:00:00Z"))
+        a.addProfile(ProfileInfo(P, "Work", createdUtc = "2026-01-01T00:00:00Z"))
         sync(a)
         assertEquals(0, a.seal())
         a.setPassword(P, keys.crypto, keys.privateKey.copyOf())
@@ -240,14 +240,14 @@ class ProfileDeletedSyncTest {
         val (a, b) = locked()
         a.delete()
         sync(a)
-        b.changeProfile(P) { it.copy(storedName = "Другое") }
+        b.changeProfile(P) { it.copy(storedName = "Other") }
         sync(b)
         assertFalse(b.asks())
         assertEquals(1, b.seal())
         assertFalse(P in b.engine.skipped)
         for (key in CommonRecords.OF_PROFILE) assertFalse(key, b.published("c", key + P)!!.deleted)
         sync(a)
-        assertWhole("Другое", a, b)
+        assertWhole("Other", a, b)
     }
 
     /** The deletion comes through a third device: the one that deleted is gone. */
@@ -260,11 +260,11 @@ class ProfileDeletedSyncTest {
         c.delete()
         sync(c)
         cloud.files.keys.removeAll { it.startsWith("mybrowser/devices/aaa/") }
-        b.changeProfile(P) { it.copy(storedName = "Другое") }
+        b.changeProfile(P) { it.copy(storedName = "Other") }
         sync(b)
         assertEquals(1, b.seal())
         sync(c)
-        assertWhole("Другое", b, c)
+        assertWhole("Other", b, c)
     }
 
     /** The password was taken off first, the profile was deleted later: that isn't one deletion, the keys don't come back by themselves. */
@@ -274,7 +274,7 @@ class ProfileDeletedSyncTest {
         sync(a)
         a.delete()
         sync(a)
-        b.changeProfile(P) { it.copy(storedName = "Другое") }
+        b.changeProfile(P) { it.copy(storedName = "Other") }
         sync(b, b)
         assertFalse(b.asks())
         assertEquals(1, b.seal())
@@ -287,7 +287,7 @@ class ProfileDeletedSyncTest {
     /** A profile without a password, all its files are in the cloud, tabs and an icon too. */
     private fun openInTheCloud(): TestDevice {
         val a = device("aaa")
-        a.addProfile(ProfileInfo(P, "Работа", createdUtc = "2026-01-01T00:00:00Z"))
+        a.addProfile(ProfileInfo(P, "Work", createdUtc = "2026-01-01T00:00:00Z"))
         a.open = P
         a.link("sent", profile = P)
         a.files.getValue(P).write("tab-icons/ya.ru.png", ICON)
@@ -375,7 +375,7 @@ class ProfileDeletedSyncTest {
         for (step in 0..7) {
             cloud.files.clear()
             val a = device("aaa")
-            a.addProfile(ProfileInfo(P, "Работа", createdUtc = "2026-01-01T00:00:00Z"))
+            a.addProfile(ProfileInfo(P, "Work", createdUtc = "2026-01-01T00:00:00Z"))
             a.open = P
             a.link("sent", profile = P)
             a.files.getValue(P).write("tab-icons/ya.ru.png", ICON)
@@ -397,7 +397,7 @@ class ProfileDeletedSyncTest {
     @Test fun aProfileNeverOpenedHereAsksTheCloudForNothing() {
         val a = device("aaa", pc = true)
         val b = device("bbb")
-        a.addProfile(ProfileInfo(P, "Работа", createdUtc = "2026-01-01T00:00:00Z", crypto = keys.crypto))
+        a.addProfile(ProfileInfo(P, "Work", createdUtc = "2026-01-01T00:00:00Z", crypto = keys.crypto))
         a.keys[P] = keys.privateKey.copyOf()
         sync(a, b)
         cloud.read.clear()
@@ -412,11 +412,11 @@ class ProfileDeletedSyncTest {
     private fun passwordElsewhere(): Pair<TestDevice, TestDevice> {
         val pc = device("pcc", pc = true)
         val a = device("aaa")
-        pc.addProfile(ProfileInfo(P, "Работа", createdUtc = "2026-01-01T00:00:00Z"))
+        pc.addProfile(ProfileInfo(P, "Work", createdUtc = "2026-01-01T00:00:00Z"))
         sync(pc, a)
         a.open = P
         a.link("sent", profile = P)
-        a.setHistory(listOf(HistoryEntry("h1", "https://h.ru/", "И", 1_766_000_000_000)), P)
+        a.setHistory(listOf(HistoryEntry("h1", "https://h.ru/", "H", 1_766_000_000_000)), P)
         a.files.getValue(P).write("tab-icons/ya.ru.png", ICON)
         sync(a)
         assertEquals(emptyList<String>(), listOf("p-$P", "h-$P", "t-$P", "b-$P") - a.leftOpen().toSet())
@@ -546,7 +546,7 @@ class ProfileDeletedSyncTest {
     }
 
     private companion object {
-        val ICON = "значок".toByteArray()
+        val ICON = "icon".toByteArray()
         const val P = "p1"
         const val RED = "#FF0000"
     }

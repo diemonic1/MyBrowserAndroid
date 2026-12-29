@@ -36,7 +36,7 @@ import com.lokal.browser.sync.SharedTab
 import com.lokal.browser.sync.SyncKind
 import com.lokal.browser.sync.SyncReport
 
-private val SITES = listOf("Почта", "Очень длинное название сайта", "Карты", "Новости", "Видео", "Погода", "Музыка", "Книги", "Работа", "Магазин")
+private val SITES = listOf("Mail", "A very long site name that is here", "Maps", "News", "Video", "Weather", "Music", "Books", "Work", "Shop")
 private val COLOURS = listOf(0xFFFF3B30, 0xFFFFCC00, 0xFF34C759, 0xFF29A9EB, 0xFF111111, 0xFF7D3CFF)
 
 /** For TestViewsActivity. */
@@ -82,9 +82,9 @@ fun TestViews(view: String) {
             fun of(vararg counts: Pair<String, Long>) = com.lokal.browser.sync.RequestCounts("2026-12", counts.toMap())
             SyncStatistics(
                 listOf(
-                    com.lokal.browser.sync.DeviceRequests("Телефон", of("GET" to 1840L, "PUT" to 212L, "DELETE" to 9L)),
-                    com.lokal.browser.sync.DeviceRequests("ПК", of("GET" to 15320L, "PUT" to 604L, "PATCH" to 1L)),
-                    com.lokal.browser.sync.DeviceRequests("Ноутбук", of()),
+                    com.lokal.browser.sync.DeviceRequests("Phone", of("GET" to 1840L, "PUT" to 212L, "DELETE" to 9L)),
+                    com.lokal.browser.sync.DeviceRequests("PC", of("GET" to 15320L, "PUT" to 604L, "PATCH" to 1L)),
+                    com.lokal.browser.sync.DeviceRequests("Laptop", of()),
                 ), openAtFirst = true,
             )
         }
@@ -93,16 +93,16 @@ fun TestViews(view: String) {
             SyncJournalList(
                 listOf(
                     JournalEntry(now, SyncReport(mapOf(SyncKind.Bookmarks to 2, SyncKind.Settings to 1))),
-                    JournalEntry(now - 300_000, SyncReport(got = mapOf("ПК" to mapOf(SyncKind.Tabs to 12, SyncKind.History to 40)), closed = 1)),
-                    JournalEntry(now - 900_000, SyncReport(error = "Нет связи с хранилищем.")),
+                    JournalEntry(now - 300_000, SyncReport(got = mapOf("PC" to mapOf(SyncKind.Tabs to 12, SyncKind.History to 40)), closed = 1)),
+                    JournalEntry(now - 900_000, SyncReport(error = "No connection to the storage.")),
                 ), openAtFirst = true,
             )
         }
         else -> Box(Modifier.fillMaxSize().background(Color.Black)) {
-            val devices = listOf("pc" to DeviceTabs("ПК", "", List(7) { SharedTab("t$it", "https://site$it.example", "") }), "work" to DeviceTabs("Рабочий компьютер с очень длинным названием", "", List(128) { SharedTab("t$it", "https://site$it.example", "") })).toMap()
+            val devices = listOf("pc" to DeviceTabs("PC", "", List(7) { SharedTab("t$it", "https://site$it.example", "") }), "work" to DeviceTabs("Work computer with a very long name", "", List(128) { SharedTab("t$it", "https://site$it.example", "") })).toMap()
             var tabs by remember { mutableStateOf(SITES.mapIndexed { i, n -> SharedTab(if (i == 8) null else "t$i", "https://site$i.example/page", n) }) }
             OtherCards(tabs.asReversed(), 76.dp, onOpen = {}, onClose = { tabs = tabs - it })
-            Box(Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(12.dp)) { DeviceCapsule("ПК") { openDeviceMenu(devices, "pc") {} } }
+            Box(Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(12.dp)) { DeviceCapsule("PC") { openDeviceMenu(devices, "pc") {} } }
             Ui.menu?.let { ContextSheet(it, Modifier.align(Alignment.BottomCenter)) }
         }
     }

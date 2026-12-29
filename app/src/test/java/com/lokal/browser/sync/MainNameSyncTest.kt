@@ -91,7 +91,7 @@ class MainNameSyncTest {
 
     /** Both have been synced by earlier versions and are updated in any order: nothing changes and nothing is sent. */
     @Test fun anUpdateChangesNothing() {
-        for (name in listOf("Основной", "Main", "Дом")) for (first in 0..1) {
+        for (name in listOf("Основной", "Main", "Home")) for (first in 0..1) {
             cloud.files.clear()
             val all = listOf(Phone("aaa", "ru", old = true, pc = true, name = name), Phone("bbb", "ru", old = true, name = name))
             quiet(*all.toTypedArray())
@@ -110,15 +110,15 @@ class MainNameSyncTest {
         val a = Phone("aaa", "ru", pc = true)
         val b = Phone("bbb", "en")
         rounds(a, b)
-        for (name in listOf("Main", "Дом", "Основной", "Main", "Работа")) {
-            (if (name == "Дом" || name == "Основной") b else a).rename(name)
+        for (name in listOf("Main", "Home", "Основной", "Main", "Work")) {
+            (if (name == "Home" || name == "Основной") b else a).rename(name)
             quiet(a, b)
             assertEquals(name to name, a.shown to b.shown)
         }
     }
 
     @Test fun theLaterOfTwoOfflineRenamesWins() {
-        for ((first, second) in listOf("Дом" to "Работа", "Main" to "Дом", "Дом" to "Main")) {
+        for ((first, second) in listOf("Home" to "Work", "Main" to "Home", "Home" to "Main")) {
             cloud.files.clear()
             val a = Phone("aaa", "ru", pc = true)
             val b = Phone("bbb", "ru")
@@ -137,7 +137,7 @@ class MainNameSyncTest {
     }
 
     @Test fun joiningATypedNameBeatsAnUntouchedOne() {
-        for ((there, here, expected) in listOf(Triple("Дом", null, "Дом"), Triple(null, "Дом", "Дом"), Triple("Работа", "Дом", "Работа"), Triple("Main", null, "Main"), Triple(null, "Main", "Main"), Triple("Main", "Дом", "Main")))
+        for ((there, here, expected) in listOf(Triple("Home", null, "Home"), Triple(null, "Home", "Home"), Triple("Work", "Home", "Work"), Triple("Main", null, "Main"), Triple(null, "Main", "Main"), Triple("Main", "Home", "Main")))
             for ((one, two) in listOf("aaa" to "bbb", "bbb" to "aaa")) {
                 cloud.files.clear()
                 val a = Phone(one, "ru", pc = true)
@@ -154,7 +154,7 @@ class MainNameSyncTest {
 
     /** Two devices were connected to an empty cloud without seeing each other. */
     @Test fun untouchedNameSentLaterDoesNotRename() {
-        val a = Phone("aaa", "ru", name = "Дом")
+        val a = Phone("aaa", "ru", name = "Home")
         val b = Phone("bbb", "en")
         sync(a)
         val sent = HashMap(cloud.files)
@@ -162,7 +162,7 @@ class MainNameSyncTest {
         sync(b)
         cloud.files.putAll(sent)
         quiet(a, b)
-        assertEquals("Дом" to "Дом", a.shown to b.shown)
+        assertEquals("Home" to "Home", a.shown to b.shown)
     }
 
     @Test fun oldDevicePassesTheRecordOnAndSeesAnOrdinaryName() {
@@ -185,9 +185,9 @@ class MainNameSyncTest {
         val c = Phone("ccc", "ru")
         sync(c)
         assertEquals("Main", c.shown)
-        old.rename("Дом")
+        old.rename("Home")
         quiet(old, a, c)
-        assertEquals(listOf("Дом", "Дом", "Дом"), listOf(a.shown, old.shown, c.shown))
+        assertEquals(listOf("Home", "Home", "Home"), listOf(a.shown, old.shown, c.shown))
     }
 
     @Test fun afterAnUpdateTheWaitingRecordIsTaken() {

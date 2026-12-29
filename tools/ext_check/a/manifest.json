@@ -1,6 +1,6 @@
 {
   "manifest_version": 3, "name": "__MSG_name__", "version": "1.0", "default_locale": "en",
-  "description": "Проверочное: хранилище, сообщения, время, скрипты, скрытие блоков",
+  "description": "Test extension: storage, messages, time, scripts, hiding blocks",
   "permissions": ["storage", "alarms", "scripting", "tabs"],
   "host_permissions": ["http://localhost:8770/*"],
   "background": { "service_worker": "js/bg.js" },

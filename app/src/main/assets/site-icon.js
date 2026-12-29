@@ -1,7 +1,7 @@
 (function (key) {
   if (window.top !== window || window.__mbIcon) return;
   window.__mbIcon = 1;
-  // Картинка по адресу: адрес, если загрузилась за 4 секунды, иначе null (сайт может не отвечать вовсе).
+  // Picture by address: the address if it loaded within 4 seconds, otherwise null (the site may not answer at all).
   function load(u) {
     return new Promise(function (res) {
       var done = false, i = new Image();
@@ -17,7 +17,7 @@
     var l = document.createElement('link'); l.rel = 'icon'; l.href = u;
     (document.head || document.documentElement).appendChild(l);
   }
-  // Первая картинка на странице, похожая на логотип (как берёт Яндекс): видимая, почти квадратная, 12–256 px.
+  // The first picture on the page that looks like a logo (as Yandex takes it): visible, almost square, 12–256 px.
   function pageLogo() {
     return new Promise(function (res) {
       var els = document.querySelectorAll('svg, img');
@@ -44,7 +44,7 @@
             var cv = document.createElement('canvas'); cv.width = cv.height = 64;
             cv.getContext('2d').drawImage(img, 0, 0, 64, 64);
             res(cv.toDataURL('image/png'));
-          } catch (e) { res(src); } // картинка с другого сайта — ссылкой на неё
+          } catch (e) { res(src); } // a picture from another site: as a link to it
         };
         img.onerror = function () { res(null); };
         img.src = src;

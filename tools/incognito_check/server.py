@@ -1,5 +1,5 @@
-"""Страница, которая оставляет о себе всё, что может оставить сайт (docs/agents/INCOGNITO.md). python tools/incognito_check/server.py — сервер на 8771;
-на телефон — adb reverse tcp:8771 tcp:8771. Адреса: http://<метка>.localhost:8771/page — по метке потом искать в файлах программы."""
+"""A page that leaves behind everything a site can leave (docs/agents/INCOGNITO.md). python tools/incognito_check/server.py: a server on 8771;
+to the phone: adb reverse tcp:8771 tcp:8771. Addresses: http://<mark>.localhost:8771/page; search the program's files for the mark afterwards."""
 import http.server, time
 PAGE = b"""<!doctype html><title>TITLE-MARK</title><meta name=viewport content="width=device-width"><link rel=icon href="/icon.png">
 <h1>MARK</h1><a href="/next">next</a> <a id=blank target=_blank href="/next">new</a><input id=f><img src="/pic.svg"><script src="/cached.js"></script><script>

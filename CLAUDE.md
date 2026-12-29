@@ -1,101 +1,111 @@
-# MyBrowser для Android — правила для агентов
+# MyBrowser for Android — rules for agents
 
-Android-версия браузера с ПК (`../MyBrowserWindows`, WinUI 3 + WebView2): Kotlin + Jetpack Compose + системный
-Android WebView. С пользователем общаться **по-русски**.
+The Android version of the PC browser (`../MyBrowserWindows`, WinUI 3 + WebView2): Kotlin + Jetpack Compose + the system
+Android WebView. Talk to the user **in Russian**.
 
-## Состояние
-Всё задуманное сделано, идёт ручная проверка пользователем по `docs/checks/ACCEPTANCE.md`. **На телефоне пользователя синхронизация подключена к его настоящему облаку: данные там не подменять и не менять, они уедут на ПК.** Ads Block на телефоне не проверялся.
-Перед работой — `docs/SPEC.md` (требования, решения пользователя, что его ждёт) и `docs/agents/*` по теме; перед проверкой на телефоне — `docs/agents/TESTING.md`.
+## State
+Everything planned is done; the user is checking by hand with `docs/checks/ACCEPTANCE.md`. **On the user's phone sync is connected to their real cloud: do not substitute or change the data there, it will travel to the PC.** Ads Block has not been checked on the phone.
+Before working — `docs/SPEC.md` (requirements, the user's decisions, what is waiting for them) and `docs/agents/*` for the topic; before checking on the phone — `docs/agents/TESTING.md`.
 
-Функции, которых нет в `docs/SPEC.md`, — только по просьбе пользователя. Новое решение пользователя — записать туда.
+Features that are not in `docs/SPEC.md` — only at the user's request. Record a new decision of the user there.
 
-Сборки на телефон ставить по adb через Wi-Fi.
+Install builds on the phone by adb over Wi-Fi.
 
-## Главные правила
-- Сборка устроена как в `S:\Programs\MyPrograms\Video\VideoPlayer_Android`; этот проект — образец, в нём ничего не
-  менять. Словарь понятий и поведение браузера — `../MyBrowserWindows/CLAUDE.md`, протокол синхронизации —
+## Language: English only
+
+- **All code, comments, names, tests, scripts, project files, docs, log lines and exception texts are written in English only.** The user speaks Russian, and you answer
+  in Russian, but nothing of that goes into the files.
+- **Russian, like any other language except English, may appear only in the translation files** (`app/src/main/assets/locales/<code>.json`).
+- Any text a person sees, **error messages included**, goes through the localization system: `L.t("key")`, the text itself in the translation file. An exception or a log line
+  stays in English; if an error has to be shown, show a localized text and write the English one to the log.
+- The only exceptions are data, not text: words people type (service search, keyboard layouts), words in saved files and in the sync protocol, test samples that are about
+  non-English text, the user's own terms in the vocabulary. Each such string in the code is in the list with its reason in `SourceTextsTest.kt`; do not add a log line or an error there.
+
+## Main rules
+- The build is set up as in `S:\Programs\MyPrograms\Video\VideoPlayer_Android`; that project is the model, change nothing
+  in it. The vocabulary and browser behaviour — `../MyBrowserWindows/CLAUDE.md`, the sync protocol —
   `../MyBrowserWindows/docs/SYNC.md`.
-- Инструменты и кеши — в стандартных местах (ниже), ничего из Unity не брать. `.cache/` в проекте — только для снимков, пакетов и файлов проверок.
-- Не коммитить `.cache/`, `build/`, `local.properties`, `keystore.properties`, ключи, `*.apk`.
-- **Закончил правку — сразу коммит и `git push` в `origin`**, без вопроса пользователю и не копя: тесты прошли, `assembleDebug` собрался. В коммит входит
-  `build-number.json`; сообщение — по-английски, что изменилось для пользователя, с номером версии (как в истории). Ставить на телефон не обязательно.
-  Пуш не прошёл — сказать пользователю, `--force` не использовать.
+- Tools and caches go in the standard places (below), take nothing from Unity. `.cache/` in the project is only for screenshots, packages and check files.
+- Do not commit `.cache/`, `build/`, `local.properties`, `keystore.properties`, keys, `*.apk`.
+- **Finished a change — commit and `git push` to `origin` at once**, without asking the user and without piling up: tests passed, `assembleDebug` built. The commit includes
+  `build-number.json`; the message is in English, what changed for the user, with the version number (as in the history). Installing on the phone is not required.
+  The push failed — tell the user, do not use `--force`.
 
-## Сборка
-Обычный Gradle-проект: `gradlew.bat` в корне (Gradle Wrapper 8.13). Всё лежит в стандартных местах, общих для всех проектов:
-Gradle, JDK 17 (`gradle/gradle-daemon-jvm.properties`) и библиотеки — в `~/.gradle`, скачиваются сами; Android SDK — в
-`%LOCALAPPDATA%\Android\Sdk`, путь к нему — в `local.properties` (пишет Android Studio) или `ANDROID_HOME`.
+## Build
+An ordinary Gradle project: `gradlew.bat` in the root (Gradle Wrapper 8.13). Everything lives in the standard places shared by all projects:
+Gradle, JDK 17 (`gradle/gradle-daemon-jvm.properties`) and libraries — in `~/.gradle`, downloaded automatically; the Android SDK — in
+`%LOCALAPPDATA%\Android\Sdk`, the path to it is in `local.properties` (written by Android Studio) or `ANDROID_HOME`.
 
 ```
-gradlew.bat testDebugUnitTest      # тесты на JVM
+gradlew.bat testDebugUnitTest      # JVM tests
 gradlew.bat assembleDebug          # app\build\outputs\apk\debug\MyBrowser_v1.0.<build>.apk
-gradlew.bat installDebug           # на подключённый телефон
-gradlew.bat assembleDebug -Pprobe  # отдельное приложение com.lokal.browser.probe для проверок без данных пользователя, номер сборки не растёт
-gradlew.bat assembleRelease        # выпускная, без подписи: на телефон не встанет, пока нет ключа (docs/SPEC.md, 18)
+gradlew.bat installDebug           # to the connected phone
+gradlew.bat assembleDebug -Pprobe  # a separate app com.lokal.browser.probe for checks without the user's data, the build number does not grow
+gradlew.bat assembleRelease        # release build, unsigned: will not install on the phone while there is no key (docs/SPEC.md, 18)
 ```
 
-- Каждый `assemble*`/`install*` увеличивает номер сборки в `build-number.json` (коммитится); версия — `1.0.<build>`.
-- `*.apk` не коммитить: готовые сборки раздаются через GitHub Releases.
-- **Ключ подписи** — в `keystore.properties` (не в git, шаблон `keystore.properties.example`); у пользователя это
-  `S:\Programs\MyPrograms\AndroidKeystore\MyBrowserAndroid.keystore`. Без файла берётся обычный отладочный ключ, и такой APK не встанет
-  поверх приложения пользователя. Ключ не коммитить и не терять.
-- Версии: AGP 8.10.1, Kotlin 2.1.21, Compose BOM 2025.05.01; общие с видеоплеером и Lokal_android библиотеки держать
-  одной версии.
+- Every `assemble*`/`install*` increments the build number in `build-number.json` (committed); the version is `1.0.<build>`.
+- Do not commit `*.apk`: ready builds are distributed through GitHub Releases.
+- **The signing key** is in `keystore.properties` (not in git, template `keystore.properties.example`); for the user it is
+  `S:\Programs\MyPrograms\AndroidKeystore\MyBrowserAndroid.keystore`. Without the file the ordinary debug key is used, and such an APK will not install
+  over the user's app. Do not commit or lose the key.
+- Versions: AGP 8.10.1, Kotlin 2.1.21, Compose BOM 2025.05.01; keep the libraries shared with the video player and Lokal_android
+  at one version.
 
-## Структура
+## Structure
 ```
 app/src/main/java/com/lokal/browser/
-  BrowserApp.kt, MainActivity.kt   запуск; единственная Activity
-  data/      данные: AppData (состояние для экранов), JsonStore, ProfileFiles, ProfileColor (цвет профиля), MainName (имя основного профиля), модели — docs/agents/APPDATA.md;
-             Bookmarks, History, Find (поиск в списках) — docs/agents/BOOKMARKS.md; SavedPages, SealedFolder (большие зашифрованные файлы) — docs/agents/SAVED_PAGES.md
-             PageStore (куда страница кладёт то, что оставляет), IncognitoSession — docs/agents/INCOGNITO.md
-  errors/    отчёты об ошибках — docs/agents/ERRORS.md
-  l10n/      L (тексты и язык программы), DatePatterns, LanguageMatch, Plurals, TextFile, AssetTexts — docs/LOCALIZATION.md
-  web/       Browser (вкладки и их страницы), Snapshots (снимки для карточек), Page, BrowserWebView, SecretWebView (клавиатура в инкогнито), PageError, PanelRules, Detours (обход адресов, которые не открываются) — docs/agents/TABS.md;
-             Address («адрес или поиск», короткий адрес), Suggest (подсказки), Services (популярные сервисы), BrowserIdentity (как представляемся сайтам, SPEC 14)
-             SiteIcons, IconFetch, LocalNetwork (значки сайтов) — docs/agents/HOME.md
-             Questions, SystemAsk, SiteRequests, FileChooser, AppLinks, DefaultBrowser (что просит сайт) — docs/agents/SITES.md
-             PageSaver, SavedCopy (сохранённые страницы и копии открытых для чтения без сети), PageVideo (видео для маленького окна) — docs/agents/SAVED_PAGES.md; BookmarkIcons (свои значки страниц: закладки, кнопки, вкладки)
-             OpenMeteo, WeatherNow (погода) — docs/agents/WEATHER.md
-             PageTranslation, Translator, PageLanguage, DesktopView, PhotoSearch, SiteData, PageShot (скриншот всей страницы), PngWriter (меню «☰», «+», очистка) — docs/agents/PAGE_MENU.md
-  profiles/  ProfileManager (действия с профилями, автозакрытие), ProfileVault, Pbkdf2 (ключ из пароля), ProfileSealing, VaultFiles (шифрование), OpenTrace (замер открытия), WebProfiles (cookies) — docs/agents/PROFILES.md; Incognito (сессия), WebFolders — docs/agents/INCOGNITO.md
-  sync/      SyncEngine (проход), SyncState (diff, merge), ProfileRecords (данные ↔ записи), SyncHost, SyncCrypto, S3Client, SyncConnection, JsonText, OtherTabs (вкладки других устройств, просьбы закрыть), SyncJournal, RequestStats (счёт запросов);
-             SyncHub (когда и что в приложении), SyncJob (последняя отправка, когда приложение закрыли), AppSyncHost, CommonRecords, SyncSettings, KeystoreBox, SyncRhythm, SyncTexts — docs/agents/SYNC.md
-  ext/       Extensions (всё вместе), ExtPackage и CrxFile (пакет), PageExtensions (скрипты на сайтах), ExtTabs (какие вкладки видны расширению), ExtApi (`chrome.*`), ExtWeb (окна и фон), RuleIndex и ExtRules (блокировка запросов) — docs/agents/EXTENSIONS.md
-  downloads/ Downloads (очередь и список), HttpDownload, SavedFile, FileNames, DownloadService (уведомление) — docs/agents/DOWNLOADS.md;
-             файлы из самой страницы (`blob:`) — web/PageFiles.kt
-  ui/        App (оболочка), Nav (переходы, «Назад»), Motion (все анимации, SPEC 15), PageScreen,
-             HomeScreen, HomeClock (часы), HomeGrid, Backgrounds, Glass (размытие под панелью), IconColors (цвет капсул), EditButtonsScreen (главный экран) — docs/agents/HOME.md;
+  BrowserApp.kt, MainActivity.kt   startup; the only Activity
+  data/      data: AppData (state for the screens), JsonStore, ProfileFiles, ProfileColor (profile color), MainName (name of the main profile), models — docs/agents/APPDATA.md;
+             Bookmarks, History, Find (search in lists) — docs/agents/BOOKMARKS.md; SavedPages, SealedFolder (large encrypted files) — docs/agents/SAVED_PAGES.md
+             PageStore (where a page puts what it leaves behind), IncognitoSession — docs/agents/INCOGNITO.md
+  errors/    error reports — docs/agents/ERRORS.md
+  l10n/      L (program texts and language), DatePatterns, LanguageMatch, Plurals, TextFile, AssetTexts — docs/LOCALIZATION.md
+  web/       Browser (tabs and their pages), Snapshots (pictures for the cards), Page, BrowserWebView, SecretWebView (keyboard in incognito), PageError, PanelRules, Detours (ways around addresses that do not open) — docs/agents/TABS.md;
+             Address ("address or search", short address), Suggest (suggestions), Services (popular services), BrowserIdentity (how we present ourselves to sites, SPEC 14)
+             SiteIcons, IconFetch, LocalNetwork (site icons) — docs/agents/HOME.md
+             Questions, SystemAsk, SiteRequests, FileChooser, AppLinks, DefaultBrowser (what a site asks for) — docs/agents/SITES.md
+             PageSaver, SavedCopy (saved pages and copies of opened ones for reading offline), PageVideo (video for the small window) — docs/agents/SAVED_PAGES.md; BookmarkIcons (the pages' own icons: bookmarks, buttons, tabs)
+             OpenMeteo, WeatherNow (weather) — docs/agents/WEATHER.md
+             PageTranslation, Translator, PageLanguage, DesktopView, PhotoSearch, SiteData, PageShot (screenshot of the whole page), PngWriter (the "☰" and "+" menus, clearing) — docs/agents/PAGE_MENU.md
+  profiles/  ProfileManager (profile actions, auto-close), ProfileVault, Pbkdf2 (key from a password), ProfileSealing, VaultFiles (encryption), OpenTrace (timing of opening), WebProfiles (cookies) — docs/agents/PROFILES.md; Incognito (session), WebFolders — docs/agents/INCOGNITO.md
+  sync/      SyncEngine (a pass), SyncState (diff, merge), ProfileRecords (data ↔ records), SyncHost, SyncCrypto, S3Client, SyncConnection, JsonText, OtherTabs (other devices' tabs, requests to close), SyncJournal, RequestStats (request counting);
+             SyncHub (when and what in the app), SyncJob (the last upload, when the app has been closed), AppSyncHost, CommonRecords, SyncSettings, KeystoreBox, SyncRhythm, SyncTexts — docs/agents/SYNC.md
+  ext/       Extensions (everything together), ExtPackage and CrxFile (package), PageExtensions (scripts on sites), ExtTabs (which tabs an extension sees), ExtApi (`chrome.*`), ExtWeb (windows and background), RuleIndex and ExtRules (request blocking) — docs/agents/EXTENSIONS.md
+  downloads/ Downloads (queue and list), HttpDownload, SavedFile, FileNames, DownloadService (notification) — docs/agents/DOWNLOADS.md;
+             files from the page itself (`blob:`) — web/PageFiles.kt
+  ui/        App (shell), Nav (transitions, "Back"), Motion (all animations, SPEC 15), PageScreen,
+             HomeScreen, HomeClock (clock), HomeGrid, Backgrounds, Glass (blur under the panel), IconColors (capsule color), EditButtonsScreen (home screen) — docs/agents/HOME.md;
              WeatherSettings, WeatherIcon — docs/agents/WEATHER.md;
-             HistoryScreen, BookmarksScreen, BookmarkDialogs, ListHeader (шапка списка с поиском) — docs/agents/BOOKMARKS.md;
-             TabsScreen, OtherDeviceTabs (вкладки других устройств), SettingsScreen (список разделов и их страницы), DownloadsScreen, PageQuestions (вопросы сайтов), PressMenu (меню удержания), FullScreenView,
-             PageBars (поиск на странице, полоска перевода), SearchInput (фото и голос), PageShotView (снимок страницы), ClearDataDialog — docs/agents/PAGE_MENU.md;
-             CopyBuffer (буфер обмена, пометка для инкогнито), IncognitoLook (вид инкогнито: маска, цвета, тёмный главный экран) — docs/agents/INCOGNITO.md;
+             HistoryScreen, BookmarksScreen, BookmarkDialogs, ListHeader (list header with search) — docs/agents/BOOKMARKS.md;
+             TabsScreen, OtherDeviceTabs (other devices' tabs), SettingsScreen (list of sections and their pages), DownloadsScreen, PageQuestions (sites' questions), PressMenu (long-press menu), FullScreenView,
+             PageBars (find in page, translation bar), SearchInput (photo and voice), PageShotView (page picture), ClearDataDialog — docs/agents/PAGE_MENU.md;
+             CopyBuffer (clipboard, the mark for incognito), IncognitoLook (incognito look: mask, colors, dark home screen) — docs/agents/INCOGNITO.md;
              ExtensionsScreen, ExtensionWindow — docs/agents/EXTENSIONS.md;
-             Profiles, Avatars, ColorPicker (список профилей, окна, аватарки, палитра) — docs/agents/PROFILES.md;
-             SyncMenu (цвет, меню и журнал), SyncScreen (настройки синхронизации и её вопросы) — docs/agents/SYNC.md;
-             SavedPagesScreen, VideoWindow (картинка в картинке) — docs/agents/SAVED_PAGES.md;
-             Browsing (действия с вкладками), AddressEditor (ввод адреса), BottomPanel, Menu (нижний лист), ErrorConsent, Components (кнопки, окно-вопрос, toast), Theme (Lk), Lucide
-app/src/debug/                     проверки по adb: TestErrorActivity (пробная ошибка, пропажа движка), TestPhotoActivity (поиск по своей картинке), TestSiteDataActivity (очистка на отдельном профиле), TestProfilesActivity (шифрование и аватарка), TestSyncActivity (ядро синхронизации и его скорость), TestRulesActivity (скорость правил блокировки), TestLookActivity (окно на боку и крупный шрифт без настроек телефона), TestViewsActivity (виды с выдуманными данными: чужие вкладки, капсулы, журнал, скриншот, цвета профилей), TestShotActivity (скриншот всей страницы), TestIconsActivity (значки страниц одного сайта), TestIncognitoActivity (вкладки инкогнито командами)
-app/src/main/assets/locales/       тексты программы, файл на язык; `ru.json` — исходный
-app/src/main/assets/page-translate.js  скрипт перевода, копия с ПК
-app/src/main/assets/page-save.js  скрипт сохранения страницы
-app/src/main/assets/site-icon.js  значок для сайта без своего, копия с ПК (`DomainIcon.cs`)
-app/src/main/assets/ext/chrome.js  `chrome.*` для расширений
-app/src/test/                      тесты на JVM: data, downloads, errors, ext, l10n, profiles, sync, ui, web; `resources/sync-vectors.json` — копия с ПК
-docs/agents/WEBVIEW.md             что умеет WebView, числа и обходы — читать перед работой со страницами
-docs/SPEC.md                       каким должен быть браузер: требования и решения
-docs/agents/TESTING.md             проверка на телефоне: порядок, запреты, ловушки
-docs/SOURCES_NOTES.md              что откуда взято в образцах (ПК, видеоплеер)
-docs/checks/                       что проверить руками: ACCEPTANCE.md — общий список, stage-<N>.md — подробно по этапам
-check-services.ps1                 живы ли внешние сервисы (перевод, подсказки, погода…), настоящими запросами: LiveServicesTest.kt, туда же — новые сервисы; обычные тесты его пропускают
-tools/phone.sh                     проверка на телефоне по adb: нажатия, снимки, запись анимаций, копия данных пользователя
-tools/sync_check.sh                проверка синхронизации на поддельном хранилище (fake_s3.py) со вторым «устройством» (SyncPeer.kt в тестах)
-tools/incognito_check/             страница, которая оставляет все виды следов
-tools/ext_check/                   тестовые расширения и страницы для них
-tools/lucide2kt.mjs                значки: список внутри, создаёт ui/Lucide.kt; сами значки — `node_modules/lucide-react/dist/esm/icons` видеоплеера для ПК
-tools/make_icon.py                 иконка приложения из ../MyBrowserWindows/Assets/app.ico
+             Profiles, Avatars, ColorPicker (profile list, windows, avatars, palette) — docs/agents/PROFILES.md;
+             SyncMenu (color, menu and journal), SyncScreen (sync settings and its questions) — docs/agents/SYNC.md;
+             SavedPagesScreen, VideoWindow (picture in picture) — docs/agents/SAVED_PAGES.md;
+             Browsing (actions on tabs), AddressEditor (address input), BottomPanel, Menu (bottom sheet), ErrorConsent, Components (buttons, question window, toast), Theme (Lk), Lucide
+app/src/debug/                     checks over adb: TestErrorActivity (a trial error, the engine going missing), TestPhotoActivity (search by own picture), TestSiteDataActivity (clearing on a separate profile), TestProfilesActivity (encryption and avatar), TestSyncActivity (sync core and its speed), TestRulesActivity (speed of blocking rules), TestLookActivity (window on its side and large font without the phone's settings), TestViewsActivity (views with made-up data: other devices' tabs, capsules, journal, screenshot, profile colors), TestShotActivity (screenshot of the whole page), TestIconsActivity (icons of the pages of one site), TestIncognitoActivity (incognito tabs by commands)
+app/src/main/assets/locales/       program texts, one file per language; `ru.json` is the source
+app/src/main/assets/page-translate.js  translation script, a copy from the PC
+app/src/main/assets/page-save.js  page saving script
+app/src/main/assets/site-icon.js  icon for a site without its own, a copy from the PC (`DomainIcon.cs`)
+app/src/main/assets/ext/chrome.js  `chrome.*` for extensions
+app/src/test/                      JVM tests: data, downloads, errors, ext, l10n, profiles, sync, ui, web; `resources/sync-vectors.json` is a copy from the PC
+docs/agents/WEBVIEW.md             what WebView can do, numbers and workarounds — read before working with pages
+docs/SPEC.md                       what the browser must be like: requirements and decisions
+docs/agents/TESTING.md             checking on the phone: order, prohibitions, traps
+docs/SOURCES_NOTES.md              what was taken from where in the models (PC, video player)
+docs/checks/                       what to check by hand: ACCEPTANCE.md — the common list, stage-<N>.md — detail by stages
+check-services.ps1                 whether external services are alive (translation, suggestions, weather…), with real requests: LiveServicesTest.kt, add new services there; ordinary tests skip it
+tools/phone.sh                     checking on the phone over adb: taps, screenshots, recording animations, a copy of the user's data
+tools/sync_check.sh                sync check on a fake storage (fake_s3.py) with a second "device" (SyncPeer.kt in the tests)
+tools/incognito_check/             a page that leaves every kind of trace
+tools/ext_check/                   test extensions and pages for them
+tools/lucide2kt.mjs                icons: the list is inside, creates ui/Lucide.kt; the icons themselves are `node_modules/lucide-react/dist/esm/icons` of the PC video player
+tools/make_icon.py                 app icon from ../MyBrowserWindows/Assets/app.ico
 ```
-**Видимого текста в коде нет** — только через ключ: `L.t("…")`, сам текст в `ru.json`; файлы других языков не трогать (`docs/LOCALIZATION.md`).
-Вопросы пользователю — только своим окном (`ConfirmDialog`).
-Высота строки с текстом — `dp.forText()` (`Components`), иначе крупный шрифт телефона обрежется.
+**No visible text in the code** — only through a key: `L.t("…")`, the text itself in `ru.json`; do not touch other languages' files (`docs/LOCALIZATION.md`).
+Questions to the user — only with our own window (`ConfirmDialog`).
+Height of a line with text — `dp.forText()` (`Components`), otherwise the phone's large font will be clipped.

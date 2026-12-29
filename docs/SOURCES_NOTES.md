@@ -1,91 +1,91 @@
-# Где в образцах лежит нужное (по этапам)
+# Where the needed things are in the models (by stages)
 
-Сверено 23.12.2026. Номера строк могут сдвинуться: искать по имени. `ПК` = `../MyBrowserWindows`,
-`VP` = `S:\Programs\MyPrograms\Video\VideoPlayer_Android\app\src\main\java\com\lokal\video`. Образцы только читать.
+Verified 23.12.2026. Line numbers may shift: search by name. `PC` = `../MyBrowserWindows`,
+`VP` = `S:\Programs\MyPrograms\Video\VideoPlayer_Android\app\src\main\java\com\lokal\video`. The models are read-only.
 
-## Этап 1. Каркас
-| Нужно | Где |
+## Stage 1. Skeleton
+| Needed | Where |
 |---|---|
-| Тема, шрифты DM Sans/Mono, стили текста | VP `ui/Theme.kt` (`Lk` :18, `sansStyle` :65), шрифты — `res/font` |
-| Значки lucide | VP `ui/Lucide.kt` :29, генератор — `tools/lucide2kt.mjs` в корне видеоплеера |
-| Кнопки, переключатель, выбор, `toast` | VP `ui/Components.kt`: `IconBtn` :49, `PillButton` :62, `SwitchRow` :118, `ChoiceRow` :136, `toast` :168 |
-| Меню (нижний лист) | VP `ui/Menu.kt`: `MenuAction` :33, `MenuSpec` :36, `ContextSheet` :40 |
-| Окно-вопрос, поле ввода | VP `ui/VideoDialogs.kt`: `ConfirmDialog` :50, `LkTextField` :65 |
-| Переходы и сохранённый стек | VP `ui/Nav.kt` (`Nav` :60), оболочка — `ui/App.kt` (`App` :59) |
-| Настройки в SharedPreferences | VP `data/Prefs.kt` :16 |
-| JSON: атомарная запись, копия битого файла, версии | VP `data/JsonStore.kt` :16; отложенная запись — `data/AppData.kt` `DebouncedWriter` :48; ПК `Core/ProfileFiles.cs` `JsonFiles` :62 |
-| Файлы профиля (обычные и зашифрованные за одним интерфейсом) | ПК `Core/ProfileFiles.cs`: `ProfileFiles` :13, `FolderFiles` :170, `VaultFiles` :240 |
-| Модели | ПК `Core/Bookmarks.cs` :12, `Core/BrowsingHistory.cs` :7, `Core/Profiles.cs` :12–72, `Core/Models.cs` `UiSettings` :317; поля записей — `docs/SYNC.md` 5.1–5.4 |
-| BugSnag | ПК `Core/ErrorReports.cs`: `Allow` :38, `Forbid` :56, `Report` :89, `Clean` :250; ключ — `Core/ErrorReportsKey.cs`; вопрос о согласии — `ErrorConsent.cs`; описание — `docs/ARCHITECTURE.md`, «Отчёты об ошибках» |
+| Theme, DM Sans/Mono fonts, text styles | VP `ui/Theme.kt` (`Lk` :18, `sansStyle` :65), fonts — `res/font` |
+| lucide icons | VP `ui/Lucide.kt` :29, generator — `tools/lucide2kt.mjs` in the video player root |
+| Buttons, switch, choice, `toast` | VP `ui/Components.kt`: `IconBtn` :49, `PillButton` :62, `SwitchRow` :118, `ChoiceRow` :136, `toast` :168 |
+| Menu (bottom sheet) | VP `ui/Menu.kt`: `MenuAction` :33, `MenuSpec` :36, `ContextSheet` :40 |
+| Question window, input field | VP `ui/VideoDialogs.kt`: `ConfirmDialog` :50, `LkTextField` :65 |
+| Transitions and saved stack | VP `ui/Nav.kt` (`Nav` :60), shell — `ui/App.kt` (`App` :59) |
+| Settings in SharedPreferences | VP `data/Prefs.kt` :16 |
+| JSON: atomic write, copy of a broken file, versions | VP `data/JsonStore.kt` :16; deferred write — `data/AppData.kt` `DebouncedWriter` :48; PC `Core/ProfileFiles.cs` `JsonFiles` :62 |
+| Profile files (plain and encrypted behind one interface) | PC `Core/ProfileFiles.cs`: `ProfileFiles` :13, `FolderFiles` :170, `VaultFiles` :240 |
+| Models | PC `Core/Bookmarks.cs` :12, `Core/BrowsingHistory.cs` :7, `Core/Profiles.cs` :12–72, `Core/Models.cs` `UiSettings` :317; record fields — `docs/SYNC.md` 5.1–5.4 |
+| BugSnag | PC `Core/ErrorReports.cs`: `Allow` :38, `Forbid` :56, `Report` :89, `Clean` :250; key — `Core/ErrorReportsKey.cs`; consent question — `ErrorConsent.cs`; description — `docs/ARCHITECTURE.md`, "Error reports" |
 
-## Этап 2. Вкладки и страница
-| Нужно | Где |
+## Stage 2. Tabs and page
+| Needed | Where |
 |---|---|
-| Короткий адрес | ПК `MainWindow.xaml.cs` `Short` :1119 |
-| «Адрес или поиск», адрес поисковика | ПК `Core/Models.cs` `UrlUtil` :765: `TryNormalizeSite` :820, `NormalizeAddress` :873, `SearchUrl` :880 |
-| Подсказки | ПК `MainWindow.Suggest.cs`: закладки `MatchBookmarks` :144, `BookmarkScore` :157; адреса Google и Яндекса — `FetchSuggestionsAsync` :206 |
-| Неверная раскладка | ПК `Core/KeyboardLayout.cs` :7 |
-| Запись истории | ПК `Core/BrowsingHistory.cs`: `Record` :89, `UpdateTitle` :111 |
-| Сохранение вкладок | ПК `Core/Profiles.cs`: `TabState` :42 |
-| Образец «потянуть вниз» | VP `ui/LibraryParts.kt` `PullToRescan` :83 (только вид; сигнал — `docs/agents/WEBVIEW.md`) |
+| Short address | PC `MainWindow.xaml.cs` `Short` :1119 |
+| "Address or search", search engine address | PC `Core/Models.cs` `UrlUtil` :765: `TryNormalizeSite` :820, `NormalizeAddress` :873, `SearchUrl` :880 |
+| Suggestions | PC `MainWindow.Suggest.cs`: bookmarks `MatchBookmarks` :144, `BookmarkScore` :157; Google and Yandex addresses — `FetchSuggestionsAsync` :206 |
+| Wrong keyboard layout | PC `Core/KeyboardLayout.cs` :7 |
+| History record | PC `Core/BrowsingHistory.cs`: `Record` :89, `UpdateTitle` :111 |
+| Saving tabs | PC `Core/Profiles.cs`: `TabState` :42 |
+| Model for "pull down" | VP `ui/LibraryParts.kt` `PullToRescan` :83 (look only; the signal — `docs/agents/WEBVIEW.md`) |
 
-## Этап 3. Главный экран
-| Нужно | Где |
+## Stage 3. Home screen
+| Needed | Where |
 |---|---|
-| Значок сайта из корня | ПК `IconFetch.cs`: `FetchBestAsync` :29, `DeclaredFromHtmlAsync` :61 |
-| Локальные сети не запрашивать | ПК `Core/Models.cs`: `IsLocalNetwork` :780, `IsLocalAddress` :792; `docs/SYNC.md` 5.2 |
-| Перетаскивание строк списка | VP `ui/Settings.kt` `ReorderableFolders` :189 |
+| Site icon from the root | PC `IconFetch.cs`: `FetchBestAsync` :29, `DeclaredFromHtmlAsync` :61 |
+| Do not request local networks | PC `Core/Models.cs`: `IsLocalNetwork` :780, `IsLocalAddress` :792; `docs/SYNC.md` 5.2 |
+| Dragging list rows | VP `ui/Settings.kt` `ReorderableFolders` :189 |
 
-## Этап 4. Экран вкладок
-Готового нет. Картинки в памяти и на диске — VP `data/Thumbs.kt` :16. Снимок страницы — `docs/agents/WEBVIEW.md`.
+## Stage 4. Tabs screen
+Nothing ready. Pictures in memory and on disk — VP `data/Thumbs.kt` :16. Page snapshot — `docs/agents/WEBVIEW.md`.
 
-## Этап 5. Файлы, загрузки, ссылки
-| Нужно | Где |
+## Stage 5. Files, downloads, links
+| Needed | Where |
 |---|---|
-| Очередь загрузок (логика) | VP `data/DownloadManager.kt`: `enqueue` :221, `cancel` :506, `retry` :556 (выкинуть всё про yt-dlp) |
-| Сервис и уведомление | VP `data/DownloadService.kt` :44, `build` :150 |
-| Экран загрузок | VP `ui/DownloadsScreen.kt`: `DownloadsScreen` :197, `DownloadRow` :238, `formatBytes` :77 |
-| `alert`/`confirm`/`prompt` | ПК `ScriptDialogs.cs` :18, :61 |
-| Файл из чужой программы | VP `data/OpenedFile.kt` :18 |
+| Download queue (logic) | VP `data/DownloadManager.kt`: `enqueue` :221, `cancel` :506, `retry` :556 (throw out everything about yt-dlp) |
+| Service and notification | VP `data/DownloadService.kt` :44, `build` :150 |
+| Downloads screen | VP `ui/DownloadsScreen.kt`: `DownloadsScreen` :197, `DownloadRow` :238, `formatBytes` :77 |
+| `alert`/`confirm`/`prompt` | PC `ScriptDialogs.cs` :18, :61 |
+| A file from another app | VP `data/OpenedFile.kt` :18 |
 
-## Этап 6. История и закладки
-| Нужно | Где |
+## Stage 6. History and bookmarks
+| Needed | Where |
 |---|---|
-| Дерево закладок | ПК `Core/Bookmarks.cs`: `BookmarkStore` :34, `FindByUrl` :105, `Remove` :203, `Move` :210, `Key` :131 |
-| История по дням, поиск | ПК `Core/BrowsingHistory.cs` `DayText` :198; `HistoryPanel.cs`: `Matches` :242, `Fill` :252, подгрузка `More` :282 |
-| Экран поиска | VP `ui/SearchScreen.kt` :54 |
+| Bookmark tree | PC `Core/Bookmarks.cs`: `BookmarkStore` :34, `FindByUrl` :105, `Remove` :203, `Move` :210, `Key` :131 |
+| History by days, search | PC `Core/BrowsingHistory.cs` `DayText` :198; `HistoryPanel.cs`: `Matches` :242, `Fill` :252, lazy loading `More` :282 |
+| Search screen | VP `ui/SearchScreen.kt` :54 |
 
-## Этап 7. Меню, фото, перевод, настройки
-| Нужно | Где |
+## Stage 7. Menu, photo, translation, settings
+| Needed | Where |
 |---|---|
-| Перевод | ПК `Core/Translation/`: `page-translate.js`, `PageTranslator.cs` (`GoogleTranslator` :25, `Encode` :82, `Decode` :98), `PageLanguage.cs`; связь со страницей — `PageTranslation.cs` (`Translate` :122, `ShowOriginal` :186) |
-| Поиск по фото | ПК `MainWindow.ImageSearch.cs`: адрес Lens :28, поля формы :137, уменьшение до 1600 — `ScaledPngAsync` :185. Как отправить из WebView — `docs/agents/WEBVIEW.md` |
-| Настройки: список и страницы | VP `ui/Settings.kt`: `SettingsScreen` :95, `SettingsMenu` :114; «Кеш и данные» — `ui/DataSettings.kt` :62 |
+| Translation | PC `Core/Translation/`: `page-translate.js`, `PageTranslator.cs` (`GoogleTranslator` :25, `Encode` :82, `Decode` :98), `PageLanguage.cs`; link with the page — `PageTranslation.cs` (`Translate` :122, `ShowOriginal` :186) |
+| Search by photo | PC `MainWindow.ImageSearch.cs`: Lens address :28, form fields :137, shrinking to 1600 — `ScaledPngAsync` :185. How to send from WebView — `docs/agents/WEBVIEW.md` |
+| Settings: list and pages | VP `ui/Settings.kt`: `SettingsScreen` :95, `SettingsMenu` :114; "Cache and data" — `ui/DataSettings.kt` :62 |
 
-## Этап 8. Профили
-| Нужно | Где |
+## Stage 8. Profiles
+| Needed | Where |
 |---|---|
-| Ключи и MBV1 | ПК `Core/ProfileVault.cs`: `Create` :34, `Rewrap` :44, `Unlock` :62, `SealBytes` :109, `OpenBytes` :120, `EncryptStream` :417, `DecryptStream` :497; `docs/SYNC.md` 3.4, ловушки Java — 3.5 |
-| Оборванное шифрование | ПК `Core/ProfileVault.cs` `SealFolder` :138, `Verify` :216; `ProfileSealing.cs`; `Core/ProfileRecovery.cs` |
-| Окна пароля, порядок действий | ПК `DialogHost.Password.cs`: `AskPassword` :13, `AskNewPassword` :16; `ProfilePasswords.cs`: `Set` :14, `Change` :142, `Remove` :169 |
+| Keys and MBV1 | PC `Core/ProfileVault.cs`: `Create` :34, `Rewrap` :44, `Unlock` :62, `SealBytes` :109, `OpenBytes` :120, `EncryptStream` :417, `DecryptStream` :497; `docs/SYNC.md` 3.4, Java traps — 3.5 |
+| Interrupted encryption | PC `Core/ProfileVault.cs` `SealFolder` :138, `Verify` :216; `ProfileSealing.cs`; `Core/ProfileRecovery.cs` |
+| Password windows, order of actions | PC `DialogHost.Password.cs`: `AskPassword` :13, `AskNewPassword` :16; `ProfilePasswords.cs`: `Set` :14, `Change` :142, `Remove` :169 |
 
-## Этапы 9–10. Синхронизация
-| Нужно | Где |
+## Stages 9–10. Sync
+| Needed | Where |
 |---|---|
-| Протокол и порядок работы | ПК `docs/SYNC.md`, раздел 10; примеры — `docs/sync-vectors.json` |
-| Ключ, MBS1, хеш | ПК `Core/Sync/SyncCrypto.cs` :22, :28, :42, :58 |
-| Подпись S3 | ПК `Core/Sync/S3Client.cs` `Build` :141 |
-| diff и merge | ПК `Core/Sync/SyncState.cs`: `Diff` :73, `Merge` :115 |
-| Проход | ПК `Core/Sync/SyncEngine.cs` `RunAsync` :109; хранилище в памяти — `Core/Sync/SyncSettings.cs` `MemoryStore` :80 |
-| Записи профиля | ПК `Core/Sync/SyncProfile.cs`: `Capture` :52, `Apply` :124, `ApplyHistory` :190 |
-| Связь с приложением, ритм, вопросы | ПК `SyncHub.cs`: `RunAsync` :124, `TestAsync` :163, `MeasureAsync` :178, `SyncHost` :285, `ConfirmMassDeleteAsync` :694 |
-| Экран | ПК `SettingsPage.Sync.cs` |
+| Protocol and order of work | PC `docs/SYNC.md`, section 10; examples — `docs/sync-vectors.json` |
+| Key, MBS1, hash | PC `Core/Sync/SyncCrypto.cs` :22, :28, :42, :58 |
+| S3 signature | PC `Core/Sync/S3Client.cs` `Build` :141 |
+| diff and merge | PC `Core/Sync/SyncState.cs`: `Diff` :73, `Merge` :115 |
+| A pass | PC `Core/Sync/SyncEngine.cs` `RunAsync` :109; in-memory storage — `Core/Sync/SyncSettings.cs` `MemoryStore` :80 |
+| Profile records | PC `Core/Sync/SyncProfile.cs`: `Capture` :52, `Apply` :124, `ApplyHistory` :190 |
+| Link with the app, rhythm, questions | PC `SyncHub.cs`: `RunAsync` :124, `TestAsync` :163, `MeasureAsync` :178, `SyncHost` :285, `ConfirmMassDeleteAsync` :694 |
+| Screen | PC `SettingsPage.Sync.cs` |
 
-## Этапы 11–12. Расширения
-| Нужно | Где |
+## Stages 11–12. Extensions
+| Needed | Where |
 |---|---|
-| CRX, id, manifest | ПК `Core/Extensions/ExtensionPackage.cs`: `IdFromKey` :32, `ParseCrx` :50, `ExtractZip` :110, `ManifestInfo` :412 |
-| Библиотека, скачивание из магазина | ПК `Core/Extensions/ExtensionLibrary.cs`: `InstallCrx` :160, `DownloadCrxAsync` :285 |
-| Данные расширения (LevelDB) | ПК `Core/Extensions/ExtensionLibrary.cs`: `PackData` :424, `StagePackedData` :450 (читателя LevelDB там нет, на Android писать свой) |
-| Подмена `chrome.*` | ПК `Core/Extensions/Bridge/shim.js`, `bridge.js`; ответы программы — `ExtensionRuntime.cs` `HandleAsync` :499 |
-| Права по-русски | ПК `Core/Extensions/PermissionText.cs` :10 |
+| CRX, id, manifest | PC `Core/Extensions/ExtensionPackage.cs`: `IdFromKey` :32, `ParseCrx` :50, `ExtractZip` :110, `ManifestInfo` :412 |
+| Library, downloading from the store | PC `Core/Extensions/ExtensionLibrary.cs`: `InstallCrx` :160, `DownloadCrxAsync` :285 |
+| Extension data (LevelDB) | PC `Core/Extensions/ExtensionLibrary.cs`: `PackData` :424, `StagePackedData` :450 (there is no LevelDB reader there, write your own on Android) |
+| Substituting `chrome.*` | PC `Core/Extensions/Bridge/shim.js`, `bridge.js`; the program's answers — `ExtensionRuntime.cs` `HandleAsync` :499 |
+| Permissions in Russian | PC `Core/Extensions/PermissionText.cs` :10 |

@@ -1,16 +1,16 @@
-# Этап 3 — что проверить руками
+# Stage 3 — what to check by hand
 
-Сборка 1.0.22 уже на телефоне.
+Build 1.0.22 is already on the phone.
 
-1. Главный экран → «Добавить» → адрес и подпись → кнопка появляется, через пару секунд у неё значок сайта.
-2. Нажать кнопку → сайт открывается в новой вкладке.
-3. Добавить больше кнопок, чем помещается в ряд → над нижним рядом виден край следующего.
-4. Потянуть экран вниз → видны все кнопки, движение за пальцем; потянуть вверх или «Назад» → обычный вид.
-5. Удержать кнопку и отпустить → «Изменить» и «Удалить». Удержать и повести → кнопка переставляется.
-6. Удержать фон → «Столбиков 2 / 3 / 4», кнопки перестраиваются сразу.
-7. Удержать фон → «Сменить фон» → своё фото; под нижней панелью оно размыто. Снова удержать → «Вернуть стандартный фон».
-8. Удержать фон → «Изменить кнопки» → перетащить за точки слева, удалить, добавить.
-9. Перезапустить приложение → кнопки, фон и столбики на месте.
-10. Анимации: экран вкладок, меню, поле адреса, переход со страницы и на неё — быстро и без миганий.
+1. Home screen → "Add" → address and label → the button appears, in a couple of seconds it has the site icon.
+2. Tap the button → the site opens in a new tab.
+3. Add more buttons than fit in a row → the edge of the next one is visible above the bottom row.
+4. Pull the screen down → all buttons are visible, the movement follows the finger; pull up or "Back" → the normal view.
+5. Long-press a button and release → "Edit" and "Delete". Long-press and drag → the button moves.
+6. Long-press the background → "Columns 2 / 3 / 4", the buttons rearrange at once.
+7. Long-press the background → "Change background" → own photo; under the bottom panel it is blurred. Long-press again → "Restore default background".
+8. Long-press the background → "Edit buttons" → drag by the dots on the left, delete, add.
+9. Restart the app → buttons, background and columns in place.
+10. Animations: tabs screen, menu, address field, transition from a page and onto it — fast and without blinking.
 
-«+» и микрофон в строке поиска пока отвечают «Пока не готово» (этап 7).
+"+" and the microphone in the search line answer "Not ready yet" for now (stage 7).

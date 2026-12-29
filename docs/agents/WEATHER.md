@@ -1,18 +1,18 @@
-# Погода
+# Weather
 
-По просьбе пользователя (24.12.2026): под датой на главном экране — температура и значок, выбранный город, °C или °F, цветной или одноцветный значок. По умолчанию выключена.
+At the user's request (24.12.2026): under the date on the home screen — temperature and icon, a chosen city, °C or °F, a color or single-color icon. Off by default.
 
-- **Источник** — Open-Meteo (`web/OpenMeteo.kt`): без ключа, до 10 000 запросов в день, только для некоммерческого использования. Просит CC BY 4.0: ссылку на себя и на лицензию рядом
-  с данными и пометку об изменениях (округление). Всё это — внизу страницы «Погода»; на самом главном экране ссылки нет, так решил пользователь.
-- **Поиск города** — `geocoding-api.open-meteo.com`, данные GeoNames (CC BY). Одна буква не ищется, две — только точное имя, с трёх — по началу названия. Ничего не нашлось — в ответе нет `results`.
-  Разговорных названий нет: «Питер» — это сёла, поэтому под названием пишем страну и область.
-- **Когда спрашиваем** — `WeatherNow.keep` работает, только пока погоду видно (`KeepWeather`: главный экран или страница настроек): раз в 30 минут, после неудачи — через минуту. Правила — `WeatherRhythm`.
-  Последний ответ лежит в `weather.json`, чтобы после запуска показаться сразу; старше 3 часов не показывается.
-- **Настройки** — `Weather*` в `settings.json`, только этот телефон, в синхронизацию не идут (в `CommonRecords` их нет). Уходят название при поиске и координаты города до сотых, адреса и место телефона — нет.
-- **Первый запуск не на русском** — сайт Weather.com (`Settings.first`), записывается сразу и только там, где программы ещё не было: смена языка потом ничего не меняет.
-- **Размер** — `WeatherSize`, 50–150 %; 100 % — чуть крупнее даты. Записывается, когда палец отпустил ползунок.
-- **Нажатие** открывает новую вкладку с адресом из `weatherPage`: Яндекс Погода (по умолчанию, сразу на выбранном городе — `?lat=&lon=`), Gismeteo (ссылка пользователя, всегда Петербург), Weather.com (по координатам) или свой адрес; негодный — Яндекс.
-  Нажатия ловит слой кнопок, он лежит поверх часов: место погоды — `HomeState.weather`.
-- **ПК** — то же самое на табло: `MyBrowserWindows`, `Assets/tablo/tablo.js`, раздел «ПОГОДА». Тексты, значки и правила менять в обеих версиях.
-- **Значки** — `ui/WeatherIcon.kt`: одноцветные — Lucide, цветом часов; цветные рисуются сами на поле 24×24. Все сразу, на трёх фонах: `TestViewsActivity --es view weather`.
-- Часы с погодой занимают больше места: цвет цифр (`ClockFace.isDark`) считается по этой площади.
+- **Source** — Open-Meteo (`web/OpenMeteo.kt`): no key, up to 10,000 requests a day, non-commercial use only. Asks for CC BY 4.0: a link to itself and to the license next
+  to the data and a note on changes (rounding). All this is at the bottom of the "Weather" page; there is no link on the home screen itself, the user decided so.
+- **City search** — `geocoding-api.open-meteo.com`, GeoNames data (CC BY). One letter is not searched, two — only the exact name, from three — by the start of the name. Nothing found — the answer has no `results`.
+  There are no colloquial names: "Питер" (colloquial for St. Petersburg) gives villages, so the country and region are written under the name.
+- **When we ask** — `WeatherNow.keep` works only while the weather is visible (`KeepWeather`: the home screen or the settings page): every 30 minutes, after a failure in a minute. The rules are `WeatherRhythm`.
+  The last answer lies in `weather.json` to be shown at once after launch; older than 3 hours is not shown.
+- **Settings** — `Weather*` in `settings.json`, this phone only, they do not go to sync (not in `CommonRecords`). The name during search and the city coordinates to hundredths go out, the phone's addresses and location do not.
+- **The first launch not in Russian** — the Weather.com site (`Settings.first`), written at once and only where the program was not yet: changing the language later changes nothing.
+- **Size** — `WeatherSize`, 50–150 %; 100 % is slightly larger than the date. Written when the finger releases the slider.
+- **A tap** opens a new tab with the address from `weatherPage`: Yandex Weather (default, straight at the chosen city — `?lat=&lon=`), Gismeteo (the user's link, always St. Petersburg), Weather.com (by coordinates) or an own address; a bad one — Yandex.
+  Taps are caught by the button layer, it lies over the clock: the weather's place is `HomeState.weather`.
+- **PC** — the same on the tablo: `MyBrowserWindows`, `Assets/tablo/tablo.js`, section "WEATHER". Change texts, icons and rules in both versions.
+- **Icons** — `ui/WeatherIcon.kt`: single-color ones are Lucide, in the clock's color; color ones are drawn by ourselves on a 24×24 field. All at once, on three backgrounds: `TestViewsActivity --es view weather`.
+- A clock with weather takes more room: the digit color (`ClockFace.isDark`) is computed over this area.

@@ -13,7 +13,7 @@ class HistoryRowsTest {
     private val zone = ZoneId.of("Europe/Moscow")
     private val today = LocalDate.of(2026, 12, 23)
     private fun at(id: String, day: LocalDate, hour: Int, minute: Int = 0) =
-        HistoryEntry(id, "https://site.ru/$id", "Страница $id", LocalDateTime.of(day.year, day.month, day.dayOfMonth, hour, minute).atZone(zone).toInstant().toEpochMilli())
+        HistoryEntry(id, "https://site.ru/$id", "Page $id", LocalDateTime.of(day.year, day.month, day.dayOfMonth, hour, minute).atZone(zone).toInstant().toEpochMilli())
 
     @Test fun underTheirDays() {
         val yesterday = today.minusDays(1)
@@ -33,7 +33,7 @@ class HistoryRowsTest {
 
     @Test fun search() {
         val items = listOf(at("one", today, 5), at("two", today, 4))
-        assertEquals(listOf("two"), History.search(items, "TWO страница").map { it.id })
+        assertEquals(listOf("two"), History.search(items, "TWO page").map { it.id })
         assertEquals(2, History.search(items, " ").size)
         assertEquals(0, History.search(items, "three").size)
     }

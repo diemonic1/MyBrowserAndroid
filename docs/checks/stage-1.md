@@ -1,11 +1,11 @@
-# Этап 1 — что проверить руками
+# Stage 1 — what to check by hand
 
-Сборка 1.0.12 уже на телефоне. Это каркас: многие кнопки отвечают «Пока не готово».
+Build 1.0.12 is already on the phone. It is a skeleton: many buttons answer "Not ready yet".
 
-1. Открыть MyBrowser → главный экран с лесом и вопрос про отчёты об ошибках. Ответить, как хочется.
-2. Меню (☰) → «Настройки» → переключатель отчётов показывает ваш ответ, внизу версия.
-3. Нажать поле «Найти или открыть» → открывается Google (ввод адреса — на этапе 2), счётчик вкладок становится 1.
-4. «Назад» с Google → главный экран, счётчик остаётся 1.
-5. Кнопка со счётчиком → список с одной вкладкой. Нажать её → снова Google, без загрузки заново. Крестик → «Нет открытых вкладок».
-6. Плюс в квадрате → главный экран.
-7. Закрыть приложение и открыть → главный экран, вкладка на месте, вопрос больше не появляется.
+1. Open MyBrowser → the home screen with the forest and the question about error reports. Answer as you like.
+2. Menu (☰) → "Settings" → the reports switch shows your answer, the version is at the bottom.
+3. Tap the field "Search or type URL" → Google opens (address input is at stage 2), the tab counter becomes 1.
+4. "Back" from Google → home screen, the counter stays 1.
+5. The counter button → a list with one tab. Tap it → Google again, without reloading. The cross → "No open tabs".
+6. The plus in a square → home screen.
+7. Close the app and open → home screen, the tab in place, the question no longer appears.

@@ -1,18 +1,18 @@
-# Этап 6 — что проверить руками
+# Stage 6 — what to check by hand
 
-Сборка 1.0.36 уже на телефоне.
+Build 1.0.36 is already on the phone.
 
-## История
-1. «☰» → «История» (или часы на экране вкладок) → страницы по дням: «Сегодня», «Вчера», дальше даты.
-2. Лупа, набрать часть названия или адреса → остались только подходящие. Русское слово в английской раскладке тоже находится.
-3. Крестик у строки → запись исчезла. Корзина вверху → вопрос → история пуста.
-4. Нажать на запись → страница открылась: со страницы — в той же вкладке, с главного экрана — в новой.
+## History
+1. "☰" → "History" (or the clock on the tabs screen) → pages by days: "Today", "Yesterday", then dates.
+2. The magnifier, type part of a title or address → only the matching ones remain. A Russian word typed in the English layout is found too.
+3. The cross on a row → the record is gone. The bin at the top → question → the history is empty.
+4. Tap a record → the page opened: from a page — in the same tab, from the home screen — in a new one.
 
-## Закладки
-5. Открыть сайт, «☰» → «Добавить в закладки» → окно с названием, адресом и папкой → «Добавить». В меню теперь «Убрать из закладок».
-6. «☰» → «Закладки» → папка с плюсом создаёт папку, плюс — закладку.
-7. Удержать строку и повести → она переставляется; у края экрана список едет сам. Удержать и отпустить (или три точки) → меню.
-8. «Переместить» → дерево папок → закладка оказалась в выбранной папке. Папку в саму себя положить не предлагает.
-9. «Удалить» у папки с закладками → вопрос, сколько всего удалится.
-10. Поиск ищет сразу во всех папках и показывает, где лежит закладка.
-11. Закрыть приложение и открыть снова → закладки, порядок и история на месте.
+## Bookmarks
+5. Open a site, "☰" → "Add to bookmarks" → a window with title, address and folder → "Add". The menu now has "Remove from bookmarks".
+6. "☰" → "Bookmarks" → the folder with a plus creates a folder, the plus a bookmark.
+7. Long-press a row and drag → it moves; at the screen edge the list scrolls by itself. Long-press and release (or the three dots) → menu.
+8. "Move" → folder tree → the bookmark is in the chosen folder. It does not offer to put a folder into itself.
+9. "Delete" on a folder with bookmarks → a question saying how much will be deleted in total.
+10. Search looks in all folders at once and shows where a bookmark lies.
+11. Close the app and open again → bookmarks, order and history in place.

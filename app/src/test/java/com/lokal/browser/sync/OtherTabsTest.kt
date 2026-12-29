@@ -6,12 +6,12 @@ import org.junit.Assert.assertSame
 import org.junit.Test
 
 class OtherTabsTest {
-    private val tab = SharedTab("a1", "https://ya.ru/", "Я")
-    private val known = OtherTabs(mapOf("pc" to DeviceTabs("ПК", "v", listOf(tab, SharedTab(null, "https://old/", "")))))
+    private val tab = SharedTab("a1", "https://ya.ru/", "Ya")
+    private val known = OtherTabs(mapOf("pc" to DeviceTabs("PC", "v", listOf(tab, SharedTab(null, "https://old/", "")))))
 
     @Test fun onlySitesGoToTheCloud() {
-        val text = OtherTabs.tabsText(listOf(tab, SharedTab("b", "about:blank", ""), SharedTab("плохой", "https://x/", "\"")))
-        assertEquals("""[{"Id":"a1","Url":"https://ya.ru/","Title":"Я"},{"Url":"https://x/","Title":"\""}]""", text)
+        val text = OtherTabs.tabsText(listOf(tab, SharedTab("b", "about:blank", ""), SharedTab("bad id", "https://x/", "\"")))
+        assertEquals("""[{"Id":"a1","Url":"https://ya.ru/","Title":"Ya"},{"Url":"https://x/","Title":"\""}]""", text)
         assertEquals("[]", OtherTabs.tabsText(emptyList()))
         assertEquals(listOf(tab, SharedTab(null, "https://x/", "\"")), OtherTabs.readTabs(text))
     }
@@ -39,10 +39,10 @@ class OtherTabsTest {
         assertEquals(asked.requests, asked.received(asked.devices, emptySet(), emptyMap(), day).requests)
         assertEquals(asked, asked.received(emptyMap(), setOf("pc"), emptyMap(), 40 * day))
         assertEquals(0, asked.received(asked.devices, emptySet(), emptyMap(), 31 * day).requests.size)
-        assertEquals(0, asked.received(mapOf("pc" to DeviceTabs("ПК", "w", emptyList())), emptySet(), emptyMap(), day).requests.size)
+        assertEquals(0, asked.received(mapOf("pc" to DeviceTabs("PC", "w", emptyList())), emptySet(), emptyMap(), day).requests.size)
         assertEquals(OtherTabs(), asked.received(emptyMap(), emptySet(), emptyMap(), day))
         // A device without tabs isn't offered.
-        assertEquals(0, OtherTabs(mapOf("pc" to DeviceTabs("ПК", "w", emptyList()))).shown().size)
+        assertEquals(0, OtherTabs(mapOf("pc" to DeviceTabs("PC", "w", emptyList()))).shown().size)
     }
 
     @Test fun survivesTheFile() {

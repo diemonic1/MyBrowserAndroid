@@ -88,7 +88,7 @@ object Translator {
 
     /**
      * Lays the translation out over the pieces. The translator changes the order of words («John's <a>red car</a>» →
-     * «<a>Красная машина</a> Джона»), but the nodes of the page stand still, so plain text goes into the node on the right side of the link.
+     * «<a>red car</a> of John»), but the nodes of the page stand still, so plain text goes into the node on the right side of the link.
      */
     fun decodeParts(parts: List<TextPart>, html: String): List<String> {
         val pieces = pieces(html)

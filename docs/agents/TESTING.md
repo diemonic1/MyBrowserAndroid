@@ -1,26 +1,26 @@
-# Проверка на телефоне
+# Checking on the phone
 
-Телефон личный, синхронизация подключена к настоящему облаку пользователя. Правила о ней — в `CLAUDE.md`.
+The phone is personal, sync is connected to the user's real cloud. The rules about it are in `CLAUDE.md`.
 
-## Порядок
-1. `gradlew.bat testDebugUnitTest`, `gradlew.bat assembleDebug`. Обе задачи одной командой могут не уложиться в две минуты и оборваться на тестах: смотреть на число и время результатов.
-2. Что можно — в пробном приложении (`-Pprobe`), без данных пользователя.
-3. В настоящем — только через `. tools/phone.sh`: `save_data` до проверок, `restore_data` после. Нажатия и снимки она пускает, только когда на экране наш браузер.
-4. Журнал падений (`crashes`) пуст. Не проверенное называть не проверенным.
+## Order
+1. `gradlew.bat testDebugUnitTest`, `gradlew.bat assembleDebug`. Both tasks in one command may not fit into two minutes and break off on the tests: look at the number and time of the results.
+2. What can be — in the probe app (`-Pprobe`), without the user's data.
+3. In the real one only through `. tools/phone.sh`: `save_data` before the checks, `restore_data` after. It lets taps and screenshots through only while our browser is on screen.
+4. The crash log (`crashes`) is empty. Call unchecked things unchecked.
 
-## Чего не делать
-- Чужие приложения, файлы и настройки не трогать, галерею и рабочий стол не снимать. Наше приложение и папки профилей не удалять, даже после `save_data`.
-- Очистку cookies не запускать: там настоящие входы, в том числе в Google; картинки и запросы при проверках видны в его аккаунте.
-- Настоящих падений не вызывать: отчёты об ошибках включены и уйдут в BugSnag.
+## What not to do
+- Do not touch other apps, files and settings, do not capture the gallery and the launcher. Do not delete our app and profile folders, even after `save_data`.
+- Do not run cookie clearing: there are real logins there, including Google; pictures and requests during checks are visible in their account.
+- Do not cause real crashes: error reports are enabled and will go to BugSnag.
 
-## Ловушки
-- Телефон бывает виден по adb дважды (USB и Wi-Fi), USB отваливается. `phone.sh` сам выбирает Wi-Fi; для `gradlew installDebug` задать `ANDROID_SERIAL`, иначе поставит дважды. Пропал посреди проверки — `adb connect <адрес>:5555`.
-- После `uiautomator dump` первое нажатие может пропасть: проверять снимком. Первая загрузка файла открывает системный запрос на уведомления, `phone.sh` на нём останавливается; вернуться — `start`.
-- `restore_data` до перезапуска теряет отметку об удалённом профиле, и его папка остаётся в WebView. После удаления профиля сначала перезапустить приложение; забыли — `TestSiteDataActivity --ez delete true --es name p-<id>`.
-- Свои страницы: сервер на ПК и `adb reverse tcp:8765 tcp:8765`. Для `https` — самоподписанный сертификат и «Всё равно открыть».
-- Страницы и фон расширений видны через DevTools: `adb forward tcp:9333 localabstract:webview_devtools_remote_<pid>`.
-- В тестах на JVM `org.json` компилируется по заглушке Android (нет `keySet()`), а `com.sun.*` недоступен.
+## Traps
+- The phone is sometimes seen by adb twice (USB and Wi-Fi), USB drops off. `phone.sh` picks Wi-Fi itself; for `gradlew installDebug` set `ANDROID_SERIAL`, otherwise it installs twice. Disappeared mid-check — `adb connect <address>:5555`.
+- After `uiautomator dump` the first tap may be lost: check with a screenshot. The first file download opens the system notification request, `phone.sh` stops on it; to return — `start`.
+- `restore_data` before a restart loses the mark of a deleted profile, and its folder stays in WebView. After deleting a profile restart the app first; forgot — `TestSiteDataActivity --ez delete true --es name p-<id>`.
+- Own pages: a server on the PC and `adb reverse tcp:8765 tcp:8765`. For `https` — a self-signed certificate and "Open anyway".
+- Extension pages and background are visible through DevTools: `adb forward tcp:9333 localabstract:webview_devtools_remote_<pid>`.
+- In JVM tests `org.json` is compiled against the Android stub (no `keySet()`), and `com.sun.*` is unavailable.
 
-## Для сравнения
-SM-S9210, отладочные сборки 1.0.25–1.0.68, 23.12.2026: холодный запуск (`am start -W`) — 488–527 мс; одна простая страница без расширений — 233 МБ PSS и около 130 МБ у процесса страниц;
-100 вкладок со снимками — 356 МБ; медленных кадров при листании вкладок — 4,5 %, закладок — 1,9 %, истории — 5,5 %.
+## For comparison
+SM-S9210, debug builds 1.0.25–1.0.68, 23.12.2026: cold start (`am start -W`) 488–527 ms; one simple page without extensions 233 MB PSS and about 130 MB in the page process;
+100 tabs with snapshots 356 MB; slow frames when scrolling tabs 4.5 %, bookmarks 1.9 %, history 5.5 %.

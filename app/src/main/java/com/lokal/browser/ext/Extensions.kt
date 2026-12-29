@@ -375,7 +375,7 @@ object Extensions {
         try { return action() } finally { busy = busy - id }
     }
 
-    /** The user has pressed "Установить". */
+    /** The user has pressed "Install". */
     fun install(id: String) {
         if (id in busy || AppData.extensions.installed.any { it.id == id }) return
         if (!isSupported) return onMessage(L.t("extensions.webview_too_old"))

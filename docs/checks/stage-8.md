@@ -1,15 +1,15 @@
-# Этап 8 — что проверить руками
+# Stage 8 — what to check by hand
 
-Сборка 1.0.48 уже на телефоне. Профили — первая кнопка внизу.
+Build 1.0.48 is already on the phone. Profiles are the first button at the bottom.
 
-## Главное
-1. **Ваш профиль цел.** Открыть Google, YouTube → вход на месте; вкладки, закладки и кнопки прежние.
-2. **Новый профиль.** «Новый профиль» → имя → открылся пустым, на сайтах вход не выполнен. Вернуться в «Основной» → всё как было.
-3. **Пароль.** «⋮» у нового профиля → «Задать пароль» → перейти в «Основной» и обратно → просит пароль; неверный не пускает.
-4. **Само закрывается.** Открыть профиль с паролем, свернуть браузер на 5 минут, вернуться → открыт профиль без пароля.
-5. **Недавние программы.** Профиль с паролем открыт → в списке недавних страницы не видно. Обычный скриншот при этом делается.
+## Main
+1. **Your profile is intact.** Open Google, YouTube → the login is in place; tabs, bookmarks and buttons as before.
+2. **New profile.** "New profile" → name → it opened empty, not signed in on sites. Return to "Main" → everything as it was.
+3. **Password.** "⋮" at the new profile → "Set password" → switch to "Main" and back → it asks for the password; a wrong one does not let in.
+4. **Closes by itself.** Open a password-protected profile, minimize the browser for 5 minutes, return → a profile without a password is open.
+5. **Recent apps.** A password-protected profile is open → the page is not visible in the recents list. An ordinary screenshot is still taken.
 
-## Остальное
-6. «Сменить аватарку» → выбрать фото → кружок сменился. «Убрать аватарку» → буква.
-7. Сменить пароль → старый не подходит, новый подходит. Снять пароль → открывается без вопроса, данные на месте.
-8. Удалить профиль с паролем → просит пароль, потом подтверждение → профиля нет.
+## The rest
+6. "Change avatar" → choose a photo → the circle changed. "Remove avatar" → the letter.
+7. Change the password → the old one does not fit, the new one does. Remove the password → it opens without a question, the data in place.
+8. Delete a password-protected profile → it asks for the password, then confirmation → the profile is gone.

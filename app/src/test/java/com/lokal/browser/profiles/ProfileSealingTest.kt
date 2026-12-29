@@ -15,7 +15,7 @@ import java.io.IOException
 class ProfileSealingTest {
     @get:Rule val tmp = TemporaryFolder()
     private val keys = ProfileVaultTest.KEYS
-    private val data = mapOf("bookmarks.json" to "закладки", "history.json" to "история", "tab-icons/ya.ru.png" to "значок", "tab-shots/1" to "снимок")
+    private val data = mapOf("bookmarks.json" to "bookmarks", "history.json" to "history", "tab-icons/ya.ru.png" to "icon", "tab-shots/1" to "snapshot")
 
     /** The phone went off: nothing after this is done, no `catch` helps. */
     private class PowerCut : Error()
@@ -26,20 +26,20 @@ class ProfileSealingTest {
         fun step(path: String? = null) {
             if (at-- != 0) return
             broke = true
-            if (half && path != null) File(root, "$path.tmp").apply { parentFile!!.mkdirs() }.writeText("истор")
+            if (half && path != null) File(root, "$path.tmp").apply { parentFile!!.mkdirs() }.writeText("histo")
             throw how()
         }
         override fun write(path: String, data: ByteArray) { step(path); super.write(path, data) }
         override fun delete(path: String) { step(); super.delete(path) }
     }
 
-    private fun folder() = tmp.newFolder().also { f -> FolderFiles(f).run { data.forEach { (p, t) -> write(p, t.toByteArray()) }; write(ProfileSealing.AVATAR, "лицо".toByteArray()) } }
+    private fun folder() = tmp.newFolder().also { f -> FolderFiles(f).run { data.forEach { (p, t) -> write(p, t.toByteArray()) }; write(ProfileSealing.AVATAR, "face".toByteArray()) } }
     private fun open(f: File) = FolderFiles(f).run { listAll().filter { it != ProfileSealing.AVATAR && it != VaultFiles.FILE }.associateWith { String(read(it)!!) } }
     private fun sealed(f: File) = FolderFiles(f).read(VaultFiles.FILE)?.let { v -> ProfileVault.unpack(v, keys.privateKey).mapValues { String(it.value) } }
 
     private fun assertWhole(f: File, crypto: ProfileCrypto?) {
         if (crypto == null) { assertEquals(data, open(f)); assertNull(sealed(f)) } else { assertEquals(data, sealed(f)); assertEquals(emptyMap<String, String>(), open(f)) }
-        assertEquals("лицо", String(FolderFiles(f).read(ProfileSealing.AVATAR)!!))
+        assertEquals("face", String(FolderFiles(f).read(ProfileSealing.AVATAR)!!))
     }
 
     @Test fun thereAndBack() {
@@ -154,7 +154,7 @@ class ProfileSealingTest {
         val old = FolderFiles(f)
         old.close()
         ProfileSealing.seal(FolderFiles(f), keys) { }
-        old.write("history.json", "поздно".toByteArray())
+        old.write("history.json", "late".toByteArray())
         old.delete(VaultFiles.FILE)
         assertWhole(f, keys.crypto)
     }

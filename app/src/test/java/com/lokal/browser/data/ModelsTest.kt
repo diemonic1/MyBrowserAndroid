@@ -13,14 +13,14 @@ class ModelsTest {
     private fun ids(b: List<Bookmark>) = b.map { it.id }
 
     @Test fun bookmarkHasTheSyncFields() {
-        val o = Bookmark("a", "Имя", "https://ya.ru/").toJson()
+        val o = Bookmark("a", "Name", "https://ya.ru/").toJson()
         assertEquals(setOf("t", "u", "p"), o.keys().asSequence().toSet())
         assertEquals("", o.getString("p"))
-        assertTrue(Bookmark.fromJson("f", JSONObject("""{"t":"Папка","p":""}""")).isFolder)
+        assertTrue(Bookmark.fromJson("f", JSONObject("""{"t":"Folder","p":""}""")).isFolder)
     }
 
     @Test fun bookmarksSurviveAFile() {
-        val b = book(Bookmark("f", "Папка"), Bookmark("a", "A", "u:a", "f", "Chrome"), order = mapOf("" to listOf("f"), "x" to emptyList()))
+        val b = book(Bookmark("f", "Folder"), Bookmark("a", "A", "u:a", "f", "Chrome"), order = mapOf("" to listOf("f"), "x" to emptyList()))
         val r = Bookmarks.fromJson(again(b.toJson()))
         assertEquals(b.items, r.items)
         assertEquals(mapOf("" to listOf("f")), r.order)
@@ -53,19 +53,19 @@ class ModelsTest {
     }
 
     @Test fun tabs() {
-        val t = Tabs(listOf(TabState("1", "https://ya.ru/", "Я"), TabState("2", "about:blank", "")), "1")
+        val t = Tabs(listOf(TabState("1", "https://ya.ru/", "Ya"), TabState("2", "about:blank", "")), "1")
         assertEquals(t, Tabs.fromJson(again(t.toJson())))
         assertNull(Tabs.fromJson(again(t.copy(activeId = "9").toJson())).activeId)
     }
 
     @Test fun profiles() {
         val crypto = ProfileCrypto("s", 600000, "w", "p")
-        val list = listOf(ProfileInfo("default", "Основной"), ProfileInfo("abc", "Работа", true, "2026-01-01T00:00:00Z", crypto))
+        val list = listOf(ProfileInfo("default", "Основной"), ProfileInfo("abc", "Work", true, "2026-01-01T00:00:00Z", crypto))
         assertEquals(list, Profiles.fromJson(again(Profiles(list).toJson())).items)
         val coloured = list.map { it.copy(color = "#FF0000") }
         assertEquals(coloured, Profiles.fromJson(again(Profiles(coloured).toJson())).items)
         assertFalse("Color" in Profiles(list).toJson().toString())
-        assertEquals(list, Profiles.fromJson(Profiles(list.map { it.copy(color = "красный") }).toJson()).items)
+        assertEquals(list, Profiles.fromJson(Profiles(list.map { it.copy(color = "red") }).toJson()).items)
         assertEquals("default", Profiles.fromJson(JSONObject()).items.single().id)
         // The default profile can't have a password, an id can't be a path.
         assertFalse(Profiles.fromJson(Profiles(listOf(list[0].copy(crypto = crypto))).toJson()).items.single().hasPassword)
@@ -74,7 +74,7 @@ class ModelsTest {
     }
 
     @Test fun settings() {
-        val s = Settings(SearchEngine.Yandex, SearchEngine.Google, false, false, 3, "background-1.webp", weatherOn = true, weatherCity = City("Казань", "Россия", 55.79, 49.12), weatherFahrenheit = true, weatherColored = false, weatherSize = 85, weatherSite = WeatherSite.Other, weatherSiteUrl = "a.ru")
+        val s = Settings(SearchEngine.Yandex, SearchEngine.Google, false, false, 3, "background-1.webp", weatherOn = true, weatherCity = City("Kazan", "Russia", 55.79, 49.12), weatherFahrenheit = true, weatherColored = false, weatherSize = 85, weatherSite = WeatherSite.Other, weatherSiteUrl = "a.ru")
         assertEquals(s, Settings.fromJson(again(s.toJson())))
         assertEquals(Settings(), Settings.fromJson(JSONObject("""{"SearchEngine":"Bing"}""")))
         assertNull(Settings.fromJson(JSONObject()).errorReports)
@@ -86,7 +86,7 @@ class ModelsTest {
     @Test fun home() {
         assertEquals(4, Settings.fromJson(JSONObject("""{"HomeColumns":9,"HomeBackground":"../x"}""")).homeColumns)
         assertNull(Settings.fromJson(JSONObject("""{"HomeBackground":"../x"}""")).homeBackground)
-        val b = listOf(HomeButton("1", "https://ya.ru", "Я"), HomeButton("2", "https://a.ru", ""))
+        val b = listOf(HomeButton("1", "https://ya.ru", "Ya"), HomeButton("2", "https://a.ru", ""))
         assertEquals(b, Home.fromJson(again(Home.toJson(b + b))))
         assertEquals(listOf(2, 3, 1), listOf(1, 2, 3).moved(0, 2))
         assertEquals(listOf(3, 1, 2), listOf(1, 2, 3).moved(2, 0))
@@ -94,8 +94,8 @@ class ModelsTest {
     }
 
     @Test fun deletedAndLastProfiles() {
-        val locked = ProfileInfo("b", "Б", crypto = ProfileCrypto("s", 1, "w", "p"))
-        val all = Profiles(listOf(ProfileInfo("default", "А"), locked, ProfileInfo("c", "В")), last = "c")
+        val locked = ProfileInfo("b", "B", crypto = ProfileCrypto("s", 1, "w", "p"))
+        val all = Profiles(listOf(ProfileInfo("default", "A"), locked, ProfileInfo("c", "C")), last = "c")
         assertEquals("c", all.first.id)
         // One with a password never opens by itself.
         assertEquals("default", all.copy(last = "b").first.id)

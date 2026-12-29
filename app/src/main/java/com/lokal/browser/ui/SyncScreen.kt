@@ -50,7 +50,7 @@ import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.launch
 import java.io.IOException
 
-// Settings → "Синхронизация" (docs/SPEC.md, 9; PC SettingsPage.Sync.cs). What it does — sync/SyncHub.
+// Settings → "Sync" (docs/SPEC.md, 9; PC SettingsPage.Sync.cs). What it does — sync/SyncHub.
 
 /** What is asked on the way to turning the sync on or off. */
 private sealed interface Ask {

@@ -1,16 +1,16 @@
-# Отчёты об ошибках (BugSnag)
+# Error reports (BugSnag)
 
-Требования — `docs/SPEC.md`, 11. Перенос `../MyBrowserWindows/Core/ErrorReports.cs`: тот же проект и ключ, пометка `app.type = "android"`.
-Готовый SDK BugSnag не используется намеренно: он сам добавляет данные о телефоне.
+Requirements — `docs/SPEC.md`, 11. A port of `../MyBrowserWindows/Core/ErrorReports.cs`: the same project and key, mark `app.type = "android"`.
+The ready BugSnag SDK is deliberately not used: it adds data about the phone by itself.
 
-- `errors/ErrorText.kt` — очистка текста, `ErrorEvent.kt` — что именно отправляется, `ErrorQueue.kt` — очередь и отправка
-  (всё проверяется на JVM), `ErrorReports.kt` — перехват ошибок и связь с Android, `ErrorConsentText.kt` — тексты согласия.
-- Без согласия ничего не копится; отказ удаляет очередь. Закрыл вопрос без ответа — спросим при следующем запуске.
-- Не больше 20 за запуск, одинаковые (тип + место) — один раз. Нет сети или 408/429/5xx — отправим при следующем запуске.
-- Падения вне Kotlin и «приложение не отвечает» находятся при следующем запуске (`ApplicationExitInfo`, Android 11+).
-- Открыт профиль с паролем → `ErrorReports.paused = true` (ставит `ProfileManager`; метка в файле переживает падение): ничего не отправляется, падение в это время — тоже.
-- **Новое поле в отчёте — сначала сверить с `ErrorConsentText.WHAT`.** Адреса, пути, имена в отчёт не класть.
-- Ожидаемую ошибку сообщать `ErrorReports.report(e, unhandled = false)`.
+- `errors/ErrorText.kt` — text cleaning, `ErrorEvent.kt` — what exactly is sent, `ErrorQueue.kt` — the queue and sending
+  (all checked on the JVM), `ErrorReports.kt` — catching errors and the link with Android, `ErrorConsentText.kt` — consent texts.
+- Without consent nothing accumulates; a refusal deletes the queue. Closed the question without answering — we ask at the next launch.
+- No more than 20 per launch, identical ones (type + place) once. No network or 408/429/5xx — sent at the next launch.
+- Crashes outside Kotlin and "app not responding" are found at the next launch (`ApplicationExitInfo`, Android 11+).
+- A password-protected profile is open → `ErrorReports.paused = true` (set by `ProfileManager`; a mark in a file survives a crash): nothing is sent, nor is a crash during this time.
+- **A new field in a report — first check against `ErrorConsentText.WHAT`.** Do not put addresses, paths, names into a report.
+- Report an expected error with `ErrorReports.report(e, unhandled = false)`.
 
-Пробная ошибка (только в debug-сборке и только при включённых отчётах; отправлять с согласия пользователя):
-`adb shell am start -n com.lokal.browser/.TestErrorActivity` (`--ez crash true` — настоящее падение).
+A trial error (only in a debug build and only with reports enabled; send with the user's consent):
+`adb shell am start -n com.lokal.browser/.TestErrorActivity` (`--ez crash true` — a real crash).

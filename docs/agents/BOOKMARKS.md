@@ -1,25 +1,25 @@
-# Закладки и история
+# Bookmarks and history
 
-## Закладки
-- `data/Bookmarks.kt` — неизменяемое дерево в форме синхронизации: `Items` = `bm/`, `Order` = `bmo/`. Менять только через
-  `AppData.changeBookmarks { it.put(…) / remove(…) / reorder(…) }`, экрану отдают `inFolder`, `path`, `folders`, `search`, `find`.
-- Папка записи (`parent`) и папка, где она показана (`folderOf`), могут различаться: папка пропала или получился круг. Любая правка
-  записывает всех туда, где они показаны (как `Capture` на ПК), иначе правка в стороне вернула бы круг.
-- `put` со знакомым id — изменение, с новым — добавление в конец папки. Другая папка — перенос в её конец. Внутрь себя папка не кладётся.
-- Удаление папки убирает всё её содержимое и их `bmo/`; пустой порядок не пишется.
-- «Эта страница в закладках» — `find`, адрес без `#якоря`, `/` в конце и регистра, как `BookmarkStore.Key` на ПК; `www.` различается.
-- Закладка с ПК может быть с любым адресом (`javascript:`, `chrome://`): открываются только `http(s)` (`openSaved`), при правке прежний адрес не проверяется.
-- Строка списка: нажал — открыл, удержал и отпустил — меню, удержал и повёл — перестановка. Перетаскивание в `LazyColumn`: перед каждой
-  перестановкой `requestScrollToItem`, иначе список уезжает вслед за своей первой строкой.
-- Значки закладок — `web/BookmarkIcons.kt`, как на ПК: сначала значок самой страницы `bookmark-icons/p_<sha1 от Bookmarks.key>.png` (выбран или импортирован на ПК, приезжает
-  синхронизацией), и только без него — значок сайта (`HOME.md`, из корня сайта, когда строка показана). Для истории сеть не спрашивается.
+## Bookmarks
+- `data/Bookmarks.kt` is an immutable tree in the sync form: `Items` = `bm/`, `Order` = `bmo/`. Change only through
+  `AppData.changeBookmarks { it.put(…) / remove(…) / reorder(…) }`, the screen gets `inFolder`, `path`, `folders`, `search`, `find`.
+- A record's folder (`parent`) and the folder where it is shown (`folderOf`) may differ: the folder vanished or a cycle formed. Any edit
+  writes everyone to where they are shown (like `Capture` on the PC), otherwise an edit elsewhere would bring the cycle back.
+- `put` with a known id is a change, with a new one an addition to the end of the folder. Another folder is a move to its end. A folder is not put inside itself.
+- Deleting a folder removes all its content and their `bmo/`; an empty order is not written.
+- "This page is bookmarked" is `find`, the address without `#anchor`, trailing `/` and case, like `BookmarkStore.Key` on the PC; `www.` is distinguished.
+- A bookmark from the PC can have any address (`javascript:`, `chrome://`): only `http(s)` ones open (`openSaved`), on edit the old address is not checked.
+- A list row: tap — open, long-press and release — menu, long-press and drag — reorder. Dragging in `LazyColumn`: before each
+  reorder `requestScrollToItem`, otherwise the list scrolls away after its first row.
+- Bookmark icons are `web/BookmarkIcons.kt`, as on the PC: first the page's own icon `bookmark-icons/p_<sha1 of Bookmarks.key>.png` (chosen or imported on the PC, arrives
+  by sync), and only without it the site icon (`HOME.md`, from the site root, when the row is shown). For history the network is not asked.
 
-## История
-- `History.rows` раскладывает записи по дням один раз на список; ключ дня с номером: после перевода часов день может встретиться дважды,
-  а одинаковые ключи роняют `LazyColumn`.
-- Удаление пользователем — `AppData.deleteHistory`: пишется сразу, а не через 10 секунд.
-- Поиск (`data/Find.kt`, общий с вкладками и закладками) считается не в главном потоке.
+## History
+- `History.rows` splits records by days once per list; the day key carries a number: after the clock is changed a day may occur twice,
+  and equal keys crash `LazyColumn`.
+- Deletion by the user is `AppData.deleteHistory`: written at once, not after 10 seconds.
+- Search (`data/Find.kt`, shared with tabs and bookmarks) is computed off the main thread.
 
-## Дальше
-- Удалённое пользователем и вытесненное пределом 5000 различает синхронизация, как на ПК: история полная и пропавшая запись не новее самой старой — вытеснена.
-- Выбрать значок закладки вручную на телефоне нельзя, только на ПК.
+## Further
+- What the user deleted and what the 5000 limit pushed out are told apart by sync, as on the PC: the history is full and a vanished record is not newer than the oldest one — it was pushed out.
+- A bookmark icon cannot be chosen by hand on the phone, only on the PC.

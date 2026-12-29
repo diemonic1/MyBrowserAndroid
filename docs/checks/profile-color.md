@@ -1,19 +1,19 @@
-# Цвет профиля — что проверить руками
+# Profile color — what to check by hand
 
-Нужны обновлённые версии на ПК (2.0.151 или новее) и на телефоне (1.0.123 или новее).
+Updated versions are needed on the PC (2.0.151 or newer) and on the phone (1.0.123 or newer).
 
-## На телефоне
-1. «Настройки» → «Профили» → у каждого профиля свой цветной квадратик, буква в кружке — на том же цвете. У профиля с картинкой видна картинка.
-2. Нажать квадратик → палитра. Повести пальцем по полю и по полоске → буква и код цвета меняются сразу, метка идёт за пальцем, в том числе за край поля.
-3. «Отмена», «Назад» или нажатие мимо окна → цвет прежний.
-4. Выбрать цвет → «Сохранить» → цвет плавно сменился в списке, на кнопке профиля внизу и в её списке.
-5. Выбрать очень светлый цвет → буква стала тёмной и читается.
-6. «⋮» у профиля → «Вернуть цвет по умолчанию» → прежний цвет; самого пункта больше нет.
-7. Закрыть браузер и открыть → выбранный цвет на месте.
+## On the phone
+1. "Settings" → "Profiles" → each profile has its own colored square, the letter in the circle is on the same color. A profile with a picture shows the picture.
+2. Tap the square → palette. Drag a finger over the field and the strip → the letter and color code change at once, the marker follows the finger, past the field edge too.
+3. "Cancel", "Back" or a tap outside the window → the old color.
+4. Choose a color → "Save" → the color changes smoothly in the list, on the profile button at the bottom and in its list.
+5. Choose a very light color → the letter became dark and is readable.
+6. "⋮" at a profile → "Restore default color" → the old color; the item itself is gone.
+7. Close the browser and open → the chosen color is in place.
 
-## Вместе с ПК
-8. Цвета профилей, которым цвет не выбирали, одинаковы на телефоне и на ПК.
-9. Сменить цвет на телефоне → через минуту такой же на ПК. И обратно: с ПК на телефон.
-10. Вернуть цвет по умолчанию на одном → на втором тоже.
-11. Создать на ПК профиль и сразу выбрать ему цвет → на телефоне он появился с этим цветом.
-12. Удалить пробный профиль на одном устройстве, на втором ответить «Оставить» → профиль вернулся с тем же цветом.
+## Together with the PC
+8. The colors of profiles for which no color was chosen are the same on the phone and the PC.
+9. Change the color on the phone → in a minute the same on the PC. And the reverse: from the PC to the phone.
+10. Restore the default color on one → on the second too.
+11. Create a profile on the PC and choose a color for it at once → it appeared on the phone with that color.
+12. Delete a trial profile on one device, on the second answer "Keep" → the profile came back with the same color.

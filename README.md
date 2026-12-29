@@ -1,30 +1,30 @@
-# MyBrowser для Android
+# MyBrowser for Android
 
-Браузер для телефона — пара к MyBrowser для Windows (`../MyBrowserWindows`). Kotlin, Jetpack Compose, страницы показывает системный Android WebView. Android 8.0 и новее.
+A phone browser — the companion of MyBrowser for Windows (`../MyBrowserWindows`). Kotlin, Jetpack Compose, pages are shown by the system Android WebView. Android 8.0 and newer.
 
-Умеет: вкладки со снимками, главный экран с кнопками сайтов, история и закладки, загрузки, поиск по фото и голосом, перевод страниц, версия для ПК, профили (в том числе с паролем),
-синхронизация с ПК через своё S3-хранилище, расширения из Chrome Web Store (проверены Steam Currency Converter, uBlock Origin Lite, AdBlock).
+It can do: tabs with thumbnails, a home screen with site buttons, history and bookmarks, downloads, search by photo and by voice, page translation, desktop site, profiles (including password-protected ones),
+sync with the PC through your own S3 storage, extensions from the Chrome Web Store (checked: Steam Currency Converter, uBlock Origin Lite, AdBlock).
 
-## Сборка
-Нужны Android SDK и любая Java в `JAVA_HOME` или `PATH`. Проще всего поставить Android Studio и открыть в ней папку проекта.
+## Build
+You need the Android SDK and any Java in `JAVA_HOME` or `PATH`. The easiest way is to install Android Studio and open the project folder in it.
 
-Из командной строки: путь к SDK — в `local.properties` (`sdk.dir=C:/Users/<имя>/AppData/Local/Android/Sdk`) или в переменной
-`ANDROID_HOME`. Нужны платформа 36 и build-tools 36.0.0. Gradle 8.13, JDK 17 и библиотеки `gradlew` скачает сам, недостающие части SDK — тоже, если приняты
-лицензии (`sdkmanager --licenses` или SDK Manager в Android Studio).
+From the command line: the SDK path goes in `local.properties` (`sdk.dir=C:/Users/<name>/AppData/Local/Android/Sdk`) or in the variable
+`ANDROID_HOME`. Platform 36 and build-tools 36.0.0 are needed. `gradlew` downloads Gradle 8.13, JDK 17 and the libraries itself, and missing parts of the SDK too, if the
+licenses are accepted (`sdkmanager --licenses` or SDK Manager in Android Studio).
 
 ```
-gradlew.bat testDebugUnitTest      # тесты на JVM
+gradlew.bat testDebugUnitTest      # JVM tests
 gradlew.bat assembleDebug          # app/build/outputs/apk/debug/MyBrowser_v1.0.<build>.apk
-gradlew.bat installDebug           # на подключённый телефон
+gradlew.bat installDebug           # to the connected phone
 ```
 
-На Mac и Linux — `./gradlew`. Номер сборки (`build-number.json`) растёт при каждой сборке APK. Готовые APK — в Releases.
+On Mac and Linux — `./gradlew`. The build number (`build-number.json`) grows with every APK build. Ready APKs are in Releases.
 
-**Подпись.** Без настройки берётся обычный отладочный ключ. Чтобы подписывать своим, скопируйте `keystore.properties.example`
-в `keystore.properties` (в git он не попадает). APK с другим ключом не встанет поверх уже установленного приложения.
+**Signing.** Without setup the ordinary debug key is used. To sign with your own, copy `keystore.properties.example`
+to `keystore.properties` (it does not get into git). An APK with a different key will not install over an already installed app.
 
-## Где что
-- `CLAUDE.md` — правила и структура кода, `docs/agents/` — устройство по темам.
-- `docs/checks/ACCEPTANCE.md` — что проверить руками.
-- `docs/SPEC.md` — каким должен быть браузер: требования, решения, открытые вопросы.
-- `THIRD_PARTY_NOTICES.md` — чужой код.
+## What is where
+- `CLAUDE.md` — rules and code structure, `docs/agents/` — how it works, by topic.
+- `docs/checks/ACCEPTANCE.md` — what to check by hand.
+- `docs/SPEC.md` — what the browser must be like: requirements, decisions, open questions.
+- `THIRD_PARTY_NOTICES.md` — third-party code.

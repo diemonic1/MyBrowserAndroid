@@ -61,7 +61,7 @@ import java.util.UUID
 
 private val RowHeight = 64.dp
 
-/** "Изменить кнопки": the list of the main screen's buttons, the first is the lower left one. */
+/** "Edit buttons": the list of the main screen's buttons, the first is the lower left one. */
 @Composable
 fun EditButtonsScreen() {
     val buttons = AppData.home

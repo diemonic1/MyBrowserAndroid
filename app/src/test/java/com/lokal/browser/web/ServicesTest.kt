@@ -28,17 +28,17 @@ class ServicesTest {
 
     @Test fun namedByBothIsHigherAndTheOwnListWins() {
         val got = Services.merge(
-            Services.own("gmail"), listOf(service("Один", "https://one.ru/"), service("two.ru", "https://two.ru/"), service("Gmail", "https://gmail.com/")),
-            listOf(service("Два", "https://www.two.ru/")),
+            Services.own("gmail"), listOf(service("One", "https://one.ru/"), service("two.ru", "https://two.ru/"), service("Gmail", "https://gmail.com/")),
+            listOf(service("Two", "https://www.two.ru/")),
         )
-        assertEquals(listOf("Gmail — Google Почта", "Два", "Один"), got.map { it.text })
+        assertEquals(listOf("Gmail — Google Почта", "Two", "One"), got.map { it.text })
         assertEquals(4, Services.merge(emptyList(), List(9) { service("$it", "https://s$it.ru/") }, emptyList()).size)
     }
 
     @Test fun oneAddressIsThereOnce() {
-        val own = listOf(Suggestion(Suggestion.Kind.Bookmark, "Моя", "https://vk.ru/"), Suggestion(Suggestion.Kind.History, "Фигма", "https://www.figma.com/"), Suggestion(Suggestion.Kind.History, "Ещё", "https://e.ru/"))
+        val own = listOf(Suggestion(Suggestion.Kind.Bookmark, "Mine", "https://vk.ru/"), Suggestion(Suggestion.Kind.History, "Figma page", "https://www.figma.com/"), Suggestion(Suggestion.Kind.History, "More", "https://e.ru/"))
         val got = Suggest.join(own, listOf(service("ВК", "https://vk.ru"), service("Figma", "https://figma.com/")), listOf(Suggestion(Suggestion.Kind.Search, "вк видео")))
-        assertEquals(listOf("Моя", "Figma", "Ещё", "вк видео"), got.map { it.text })
+        assertEquals(listOf("Mine", "Figma", "More", "вк видео"), got.map { it.text })
     }
 
     @Test fun addressNamesTheSection() {

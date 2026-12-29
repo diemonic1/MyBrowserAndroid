@@ -59,7 +59,7 @@ object CommonRecords {
 
     /**
      * New profiles and changes of old ones. Isn't done here on purpose: a profile deleted elsewhere (the user is asked), and a password with
-     * other keys (the data have to be encrypted first — the user does it with "Задать пароль").
+     * other keys (the data have to be encrypted first — the user does it with "Set password").
      */
     fun apply(profiles: Profiles, changes: Map<String, String?>): Profiles {
         var items = profiles.items
@@ -183,7 +183,7 @@ object CommonRecords {
 
     /**
      * The record is deleted together with its whole profile, which lives here until the user decides: what is here stays, and the state of
-     * the sync remembers it for "Оставить" ([restore]). [shared] — what the cloud says of another record.
+     * the sync remembers it for "Keep" ([restore]). [shared] — what the cloud says of another record.
      */
     fun keeps(key: String, value: String?, shared: (key: String) -> String?): Boolean =
         value == null && OF_PROFILE.any(key::startsWith) && shared("profile/" + key.substringAfter('/')) == null
@@ -211,7 +211,7 @@ object CommonRecords {
     /** Deleted on another device, but still here. */
     private fun isGoneElsewhere(it: SyncItem) = it.deleted && it.hasLocal && it.local != null
 
-    /** "Оставить": the profile and all that belongs to it are alive again, for everyone. Returns the keys of the records brought back. */
+    /** "Keep": the profile and all that belongs to it are alive again, for everyone. Returns the keys of the records brought back. */
     fun restore(state: SyncState, id: String, now: Long, device: String): List<String> = OF_PROFILE.map { it + id }.filter { key ->
         state.items[key]?.takeIf(::isGoneElsewhere)?.let { it.change(it.local, now, device) } != null
     }

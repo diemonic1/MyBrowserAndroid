@@ -1,5 +1,5 @@
-"""Страницы и три своих расширения (c — для инкогнито) для проверки на телефоне (docs/agents/EXTENSIONS.md). python tools/ext_check/server.py — сервер на 8770;
-с аргументом build — только собрать zip в .cache/ext/test (и показать их id и ключи)."""
+"""Pages and three own extensions (c is for incognito) for checking on the phone (docs/agents/EXTENSIONS.md). python tools/ext_check/server.py: a server on 8770;
+with the argument build, only assemble the zips into .cache/ext/test (and show their ids and keys)."""
 import base64, hashlib, http.server, os, sys, zipfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, '..', '..', '.cache', 'ext', 'test')

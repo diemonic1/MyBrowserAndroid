@@ -47,17 +47,17 @@ class SyncStateTest {
     }
 
     @Test fun unknownFieldsSurviveAnEdit() {
-        val state = SyncState(SyncItem.readAll("""{"bm/a":{"v":{"t":"А","u":"https://a.ru/","p":"","z":[1]},"s":5,"d":"pc","l":{"t":"А","u":"https://a.ru/","p":""},"hl":true}}"""))
-        val here = mapOf("bm/a" to """{"t":"Б","u":"https://a.ru/","p":""}""")
+        val state = SyncState(SyncItem.readAll("""{"bm/a":{"v":{"t":"A","u":"https://a.ru/","p":"","z":[1]},"s":5,"d":"pc","l":{"t":"A","u":"https://a.ru/","p":""},"hl":true}}"""))
+        val here = mapOf("bm/a" to """{"t":"B","u":"https://a.ru/","p":""}""")
         state.diff(here, 100, "me", join = false, PhoneRecords::keepUnknown)
         val item = state.items.getValue("bm/a")
-        assertTrue(JsonText.same("""{"t":"Б","u":"https://a.ru/","p":"","z":[1]}""", item.value))
+        assertTrue(JsonText.same("""{"t":"B","u":"https://a.ru/","p":"","z":[1]}""", item.value))
         assertEquals(100L to "me", item.time to item.device)
         val before = state.toJson()
         state.diff(here, 200, "me", join = false, PhoneRecords::keepUnknown)
         assertEquals(before, state.toJson())
         // A field the phone does know and has removed stays removed.
-        assertEquals("""{"t":"Б","p":""}""", PhoneRecords.keepUnknown("bm/a", """{"t":"А","u":"x","p":""}""", """{"t":"Б","p":""}"""))
+        assertEquals("""{"t":"B","p":""}""", PhoneRecords.keepUnknown("bm/a", """{"t":"A","u":"x","p":""}""", """{"t":"B","p":""}"""))
     }
 
     private fun records(b: Bookmarks, history: List<HistoryEntry> = emptyList()) = PhoneRecords(MemFiles(), b, history)
@@ -73,15 +73,15 @@ class SyncStateTest {
     }
 
     @Test fun captureAndApply() {
-        val start = Bookmarks().put(Bookmark("f", "Папка")).put(Bookmark("x", "Икс", "https://x.ru/", "f", from = "Chrome")).put(Bookmark("y", "Игрек", "https://y.ru/"))
-        val r = records(start, listOf(HistoryEntry("h1", "https://a.ru/", "А", 5, "site1")))
+        val start = Bookmarks().put(Bookmark("f", "Folder")).put(Bookmark("x", "X", "https://x.ru/", "f", from = "Chrome")).put(Bookmark("y", "Y", "https://y.ru/"))
+        val r = records(start, listOf(HistoryEntry("h1", "https://a.ru/", "A", 5, "site1")))
         assertEquals(
             mapOf(
-                "bmo/" to """["f","y"]""", "bm/f" to """{"t":"Папка","p":""}""", "bmo/f" to """["x"]""",
-                "bm/x" to """{"t":"Икс","u":"https://x.ru/","f":"Chrome","p":"f"}""", "bm/y" to """{"t":"Игрек","u":"https://y.ru/","p":""}""",
+                "bmo/" to """["f","y"]""", "bm/f" to """{"t":"Folder","p":""}""", "bmo/f" to """["x"]""",
+                "bm/x" to """{"t":"X","u":"https://x.ru/","f":"Chrome","p":"f"}""", "bm/y" to """{"t":"Y","u":"https://y.ru/","p":""}""",
             ), r.capture(),
         )
-        assertEquals(mapOf("h/h1" to """{"u":"https://a.ru/","t":"А","d":5,"s":"site1"}"""), r.captureHistory())
+        assertEquals(mapOf("h/h1" to """{"u":"https://a.ru/","t":"A","d":5,"s":"site1"}"""), r.captureHistory())
         assertEquals(r.capture(), records(Bookmarks()).apply(r.capture()).capture())
         assertEquals(r.captureHistory(), records(Bookmarks()).applyHistory(r.captureHistory()).captureHistory())
         // The folder is deleted elsewhere, a bookmark was put into it here.
@@ -93,8 +93,8 @@ class SyncStateTest {
     }
 
     @Test fun adoptsIdsOfTheSame() {
-        val mine = Bookmarks().put(Bookmark("f1", "Работа")).put(Bookmark("a1", "А", "https://a/", "f1")).put(Bookmark("a2", "А", "https://a/", "f1")).put(Bookmark("b1", "Б", "https://b/"))
-        val theirs = Bookmarks().put(Bookmark("F", "Работа")).put(Bookmark("A", "А", "https://a/", "F")).put(Bookmark("B", "Б", "https://other/"))
+        val mine = Bookmarks().put(Bookmark("f1", "Work")).put(Bookmark("a1", "A", "https://a/", "f1")).put(Bookmark("a2", "A", "https://a/", "f1")).put(Bookmark("b1", "B", "https://b/"))
+        val theirs = Bookmarks().put(Bookmark("F", "Work")).put(Bookmark("A", "A", "https://a/", "F")).put(Bookmark("B", "B", "https://other/"))
         val remote = records(theirs).capture().mapValues { SyncItem(it.value, 1, "pc") }
         val r = records(mine).adoptIds(remote)
         // One of the two twins takes the id, the other stays itself; another address is another bookmark.

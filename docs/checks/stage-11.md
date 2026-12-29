@@ -1,34 +1,34 @@
-# Этап 11 — расширения: что проверить руками
+# Stage 11 — extensions: what to check by hand
 
-Сборка 1.0.63 уже на телефоне, расширений в ней нет. Меню → «Расширения». Вкл/выкл действует на открытый профиль; открытую страницу после этого обновить.
+Build 1.0.63 is already on the phone, it has no extensions. Menu → "Extensions". On/off acts on the open profile; reload an open page after it.
 
 ## 1. Steam Currency Converter
-1. «+» → вставить `https://chromewebstore.google.com/detail/ocabaebkfcojookdnihccpcngaaigfan` → права → «Установить». Появилось выключенным.
-2. Включить и один раз открыть магазин Steam: до этого список валют в окне пуст, курсы расширение берёт там.
-3. Меню → «Расширения» → нажать на строку → «Открыть» → справа выбрать свою валюту.
-4. Обновить страницу игры → цена в вашей валюте вместо цены магазина. Проверить поиск, наборы, корзину.
-5. Закрыть браузер и открыть снова → валюта сохранилась. Выключить → цены обычные.
+1. "+" → paste `https://chromewebstore.google.com/detail/ocabaebkfcojookdnihccpcngaaigfan` → permissions → "Install". It appeared disabled.
+2. Enable it and open the Steam store once: before that the currency list in its window is empty, the extension takes the rates there.
+3. Menu → "Extensions" → tap the row → "Open" → choose your currency on the right.
+4. Reload a game page → the price in your currency instead of the store price. Check search, bundles, cart.
+5. Close the browser and open again → the currency is kept. Disable → ordinary prices.
 
-## 2. D!EMONIC Ads Block — на телефоне ещё не запускался
-Его пакета в папках проекта нет, агент проверял похожее тестовое расширение. Нужна синхронизация с ПК (`stage-10.md`).
-1. «С других устройств» → «Установить», включить.
-2. Настройки расширения такие же, как на ПК. **Это главное:** данные с настоящего ПК телефон ещё не читал.
-3. Открыть 3–5 сайтов, где он убирает рекламу на ПК → на телефоне убирает то же.
-4. Поменять настройку → страница после обновления меняется.
-5. Экспорт настроек в файл с телефона не работает — известно.
+## 2. D!EMONIC Ads Block — not yet run on the phone
+Its package is not in the project folders, the agent checked a similar test extension. Sync with the PC is needed (`stage-10.md`).
+1. "From other devices" → "Install", enable.
+2. The extension settings are the same as on the PC. **This is the main thing:** the phone has not yet read data from the real PC.
+3. Open 3–5 sites where it removes ads on the PC → on the phone it removes the same.
+4. Change a setting → the page changes after a reload.
+5. Exporting settings to a file from the phone does not work — known.
 
-## 3. Список
-| Сделать | Должно получиться |
+## 3. List
+| Do | Expected |
 |---|---|
-| Открыть другой профиль | расширения там выключены |
-| Удалить расширение | вопрос; после повторной установки данных нет |
-| Удалить своё расширение на ПК | пропало и на телефоне |
-| Выложить на ПК новую версию своего | на телефоне обновилась, настройки целы |
-| Кнопка обновления | Steam: новая версия, если она есть; иначе сообщение |
-| uBlock Origin Lite, AdBlock | пока не ставить: этап 12 |
+| Open another profile | extensions are disabled there |
+| Delete an extension | a question; after reinstalling there is no data |
+| Delete your own extension on the PC | gone on the phone too |
+| Publish a new version of your own on the PC | updated on the phone, settings intact |
+| The update button | Steam: the new version if there is one; otherwise a message |
+| uBlock Origin Lite, AdBlock | do not install yet: stage 12 |
 
-## 4. Удобство
-- Страницы с включёнными расширениями открываются и листаются как без них.
-- Окно и настройки расширения открываются и закрываются плавно, «Назад» закрывает.
-- Поле внизу окна при открытой клавиатуре может быть закрыто; «Назад» прячет клавиатуру.
-- Профиль с паролем: включить расширение, закрыть профиль, открыть → настройки на месте.
+## 4. Convenience
+- Pages with enabled extensions open and scroll as without them.
+- The extension window and settings open and close smoothly, "Back" closes.
+- A field at the bottom of the window may be covered with the keyboard open; "Back" hides the keyboard.
+- A password-protected profile: enable an extension, close the profile, open → the settings are in place.

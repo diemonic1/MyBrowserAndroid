@@ -1,95 +1,95 @@
-# Расширения
+# Extensions
 
-В WebView расширений нет: всё ниже сделано приложением.
+WebView has no extensions: everything below is done by the app.
 
-## Устройство (`ext/`)
-| Файл | Что |
+## Structure (`ext/`)
+| File | What |
 |---|---|
-| `CrxFile`, `ExtPackage`, `ExtManifest`, `MatchPattern`, `PermissionText` | пакет, id, пути, manifest, `matches`, права словами; тексты — на языке программы, если он есть у расширения |
-| `WebStore`, `ExtensionLibrary` | скачивание из магазина; пакеты телефона и общий список `ext/<id>` |
-| `ExtStorage`, `LevelDb` | `chrome.storage` профиля; чтение данных с ПК (`x-…`) |
-| `Extensions` | всё вместе: профиль, установка, вкл/выкл, обновление, вкладки, будильники |
-| `ExtTabs` | номера вкладок и что из них видно расширению (инкогнито — `INCOGNITO.md`) |
-| `RunningExtension` | включённое расширение: скрипты, фон, данные в памяти |
-| `PageExtensions` | расширения на странице сайта: миры, скрипты, фреймы |
-| `ExtRouter`, `ExtApi`, `ExtFetch`, `ExtFiles` | сообщения и порты; ответы на `chrome.*`; запросы; файлы по адресам |
-| `NetRequest`, `RuleIndex`, `ExtRules` | правила `declarativeNetRequest`: запрос, указатель и сравнение, списки расширения |
-| `SlimPackage` | что из пакета магазина хранить |
-| `ExtWeb` | страницы самого расширения: фон, окно, настройки |
-| `assets/ext/chrome.js` | сам `chrome.*`, один файл для всех трёх мест |
+| `CrxFile`, `ExtPackage`, `ExtManifest`, `MatchPattern`, `PermissionText` | package, id, paths, manifest, `matches`, permissions in words; texts are in the program language if the extension has it |
+| `WebStore`, `ExtensionLibrary` | downloading from the store; the phone's packages and the common list `ext/<id>` |
+| `ExtStorage`, `LevelDb` | the profile's `chrome.storage`; reading data from the PC (`x-…`) |
+| `Extensions` | everything together: profile, installation, on/off, update, tabs, alarms |
+| `ExtTabs` | tab numbers and which of them an extension sees (incognito — `INCOGNITO.md`) |
+| `RunningExtension` | an enabled extension: scripts, background, data in memory |
+| `PageExtensions` | extensions on a site's page: worlds, scripts, frames |
+| `ExtRouter`, `ExtApi`, `ExtFetch`, `ExtFiles` | messages and ports; answers to `chrome.*`; requests; files by address |
+| `NetRequest`, `RuleIndex`, `ExtRules` | `declarativeNetRequest` rules: request, index and comparison, the extension's lists |
+| `SlimPackage` | what of a store package to keep |
+| `ExtWeb` | the extension's own pages: background, popup window, settings |
+| `assets/ext/chrome.js` | `chrome.*` itself, one file for all three places |
 
-Экраны — `ui/ExtensionsScreen.kt`, `ui/ExtensionWindow.kt`.
+Screens — `ui/ExtensionsScreen.kt`, `ui/ExtensionWindow.kt`.
 
-- Пакет — zip в `files/data/extensions/`, на диск не распаковывается. Файлы отдаются по `https://<id>.mb-ext.invalid/…` (`shouldInterceptRequest`).
-- Скрипты сайта — `addJavaScriptOnEvent` в отдельном мире расширения (`getExecutionWorld`). `document_start` и `document_end` вставляет движок, `document_idle` — приложение.
-  Старый WebView без миров — расширения не работают вовсе.
-- Фон (service worker или страница) — скрытый WebView, заводится по надобности. Будильники — только пока браузер на экране.
-- Включено или нет и данные — в файлах профиля: `extensions.json`, `ext/<id>/…`. У профиля с паролем они в `data.vault`.
-- В записи `ext/<id>` — ещё название `n` и значок `i` (png до 8 КБ): `Extensions.refresh` дописывает их для установленных здесь, если нет; чужие не меняет (`SharedExtension.describe`).
-- Из облака ничего само не ставится и не включается (`docs/SPEC.md`, 10): только список «С других устройств» с кнопкой. Данные `x-…` берутся один раз, до первого запуска; профилю с паролем не приходят.
-- `<style>`, который расширение добавило на страницу с запретом в CSP, `chrome.js` применяет через `adoptedStyleSheets`. Скрипт, вставленный в саму страницу, CSP не обходит.
+- A package is a zip in `files/data/extensions/`, not unpacked to disk. Files are served at `https://<id>.mb-ext.invalid/…` (`shouldInterceptRequest`).
+- Site scripts — `addJavaScriptOnEvent` in the extension's own separate world (`getExecutionWorld`). `document_start` and `document_end` are injected by the engine, `document_idle` by the app.
+  An old WebView without worlds — extensions do not work at all.
+- The background (service worker or page) is a hidden WebView, started as needed. Alarms — only while the browser is on screen.
+- Enabled or not, and the data, are in the profile's files: `extensions.json`, `ext/<id>/…`. For a password-protected profile they are in `data.vault`.
+- The `ext/<id>` record also has the name `n` and icon `i` (png up to 8 KB): `Extensions.refresh` adds them for those installed here if missing; does not change others' (`SharedExtension.describe`).
+- Nothing is installed or enabled from the cloud by itself (`docs/SPEC.md`, 10): only the "From other devices" list with a button. `x-…` data is taken once, before the first run; a password-protected profile does not receive it.
+- A `<style>` that an extension added to a page with a CSP ban is applied by `chrome.js` through `adoptedStyleSheets`. A script inserted into the page itself does not bypass CSP.
 
-## Блокировка запросов
-`Extensions.intercept` ← `Page.shouldInterceptRequest` и service worker профиля. Поток движка, не главный. Любая ошибка — запрос проходит, один отчёт за запуск.
+## Request blocking
+`Extensions.intercept` ← `Page.shouldInterceptRequest` and the profile's service worker. An engine thread, not the main one. Any error — the request passes, one report per launch.
 
-- **Указатель** — файл на каждый список, `cache/ext-rules/<пакет>/`, отображается в память. Нет или испорчен — строится из пакета; от удалённых и старых версий стирается.
-  Правило лежит под одним редким словом шаблона, иначе под четвёркой букв, иначе под доменом, поэтому для адреса сравниваются единицы. Поменял формат — поменяй `MAGIC`.
-- **Свои правила расширения**: динамические и включённые списки — `ext/<id>/rules.json` профиля, сессионные — только в памяти. Новая версия расширения — списки снова как в manifest.
-- **Порядок**: больший приоритет; при равном allow → allowAllRequests → block → redirect. Из нескольких расширений: block, потом redirect.
-- **Ответы**: block — 403 (у фрейма — пустая страница), сама страница — «Страница заблокирована»; redirect — файл из пакета или `data:`.
-- **Тип запроса WebView не говорит.** `NetType.guess` судит по `Accept`, расширению файла, методу, `Range`, `Origin`. POST — это `xhr`, а не `ping`: иначе не работает YouTube (`WEBVIEW.md`). Не уверен — несколько типов, правило подходит, если подошёл любой.
-- **Кто спрашивает** — `Origin` или `Referer`, без них — страница вкладки. Сайт с `no-referrer` во фрейме будет посчитан страницей вкладки.
-- Граница сайта (`SiteDomain`) — короткий список вместо Public Suffix List: в редких зонах «свой» и «чужой» могут перепутаться.
+- **Index** — a file per list, `cache/ext-rules/<package>/`, memory-mapped. Missing or broken — built from the package; those of removed and old versions are erased.
+  A rule lies under one rare word of the pattern, otherwise under four letters, otherwise under the domain, so only a few are compared for an address. Changed the format — change `MAGIC`.
+- **The extension's own rules**: dynamic ones and enabled lists — the profile's `ext/<id>/rules.json`, session ones — in memory only. A new extension version — lists again as in the manifest.
+- **Order**: higher priority; on equal allow → allowAllRequests → block → redirect. Across several extensions: block, then redirect.
+- **Responses**: block — 403 (for a frame, an empty page), for the page itself — "Page blocked"; redirect — a file from the package or `data:`.
+- **WebView does not tell the request type.** `NetType.guess` judges by `Accept`, file extension, method, `Range`, `Origin`. POST is `xhr`, not `ping`: otherwise YouTube does not work (`WEBVIEW.md`). Not sure — several types, a rule fits if any one fits.
+- **Who asks** — `Origin` or `Referer`, without them the tab's page. A site with `no-referrer` in a frame will be counted as the tab's page.
+- The site boundary (`SiteDomain`) is a short list instead of the Public Suffix List: in rare zones "own" and "third-party" may be confused.
 
-| Замер (SM-S9210, `TestRulesActivity`) | uBlock Origin Lite | AdBlock |
+| Measurement (SM-S9210, `TestRulesActivity`) | uBlock Origin Lite | AdBlock |
 |---|---|---|
-| правил в списках по умолчанию | 18 893 | 67 131 |
-| один запрос: середина / 99 % | 0,09 / 0,29 мс | 0,065 / 0,15 мс |
-| первый запрос после запуска | 1,2 мс | 0,3 мс |
-| подготовка указателя, один раз | 1,1 с | 2,6 с |
-| указатель на диске | 5,2 МБ | 10,1 МБ |
-| пакет на диске | 9,0 МБ | 24 МБ (целый — 80) |
+| rules in the default lists | 18,893 | 67,131 |
+| one request: median / 99 % | 0.09 / 0.29 ms | 0.065 / 0.15 ms |
+| first request after launch | 1.2 ms | 0.3 ms |
+| preparing the index, once | 1.1 s | 2.6 s |
+| index on disk | 5.2 MB | 10.1 MB |
+| package on disk | 9.0 MB | 24 MB (whole — 80) |
 
-В куче программы указатель места почти не занимает. Вся программа с открытыми вкладками и фоном расширения — 311 МБ с uBlock Origin Lite, 343–354 МБ с AdBlock (`dumpsys meminfo`, PSS); без расширений — 233 МБ с одной простой страницей (вкладки другие, поэтому сравнение грубое).
+In the program heap the index takes almost no space. The whole program with open tabs and the extension background — 311 MB with uBlock Origin Lite, 343–354 MB with AdBlock (`dumpsys meminfo`, PSS); without extensions — 233 MB with one simple page (the tabs differ, so the comparison is rough).
 
-**WebView не даёт, такие правила пропускаются:** `modifyHeaders`, `upgradeScheme`, redirect на другой адрес (`transform`, `regexSubstitution`, `url` кроме `data:`), условия `responseHeaders`;
-WebSocket и тело POST не видны. Поэтому uBlock Origin Lite не чистит адреса от меток и не показывает своё окно на опасных страницах (`strict-block`).
+**WebView does not allow, such rules are skipped:** `modifyHeaders`, `upgradeScheme`, redirect to another address (`transform`, `regexSubstitution`, `url` except `data:`), `responseHeaders` conditions;
+WebSocket and the POST body are not visible. So uBlock Origin Lite does not strip tracking parameters from addresses and does not show its window on dangerous pages (`strict-block`).
 
-**Скрытие элементов** — сами расширения через `scripting`: uBlock Origin Lite — `registerContentScripts` (тысячи сайтов в `excludeMatches`, поэтому `*://*.site/*` сравниваются по хосту, а не
-выражением), AdBlock — фон и `insertCSS`, для него есть `webNavigation`.
+**Element hiding** — the extensions themselves through `scripting`: uBlock Origin Lite — `registerContentScripts` (thousands of sites in `excludeMatches`, so `*://*.site/*` are compared by host, not
+by expression), AdBlock — the background and `insertCSS`, `webNavigation` exists for it.
 
-**AdBlock**: `SlimPackage` после проверки подписи выбрасывает карты исходников и списки чужих языков. Движок пишет о них в консоль «No subscription content file» — это только предупреждение.
+**AdBlock**: `SlimPackage` after checking the signature throws out source maps and lists of other languages. The engine writes "No subscription content file" about them to the console — just a warning.
 
-## Что есть из `chrome.*`
-- Есть: `storage` (local, sync, session, onChanged), `runtime` (сообщения, порты, getURL, onInstalled, onStartup, openOptionsPage), `tabs`, `action`, `alarms`, `scripting`
-  (executeScript, insertCSS, registerContentScripts), `declarativeNetRequest`, `webNavigation` (onCommitted, onHistoryStateUpdated, onCompleted, getFrame, getAllFrames), `i18n`, `permissions.contains`, `fetch` к своим `host_permissions`.
-- Для вида, ничего не делают: `contextMenus`, `notifications`, `commands`, `webRequest`, `idle`, `getMatchedRules` (поэтому счётчик AdBlock — 0). Окно одно, `windows` отвечает за него.
-- Нет: `cookies`, `debugger`, `offscreen`, `sidePanel`, `identity`, `userScripts`.
-- `storage.sync` живёт только на телефоне.
+## What there is of `chrome.*`
+- Present: `storage` (local, sync, session, onChanged), `runtime` (messages, ports, getURL, onInstalled, onStartup, openOptionsPage), `tabs`, `action`, `alarms`, `scripting`
+  (executeScript, insertCSS, registerContentScripts), `declarativeNetRequest`, `webNavigation` (onCommitted, onHistoryStateUpdated, onCompleted, getFrame, getAllFrames), `i18n`, `permissions.contains`, `fetch` to own `host_permissions`.
+- For looks only, do nothing: `contextMenus`, `notifications`, `commands`, `webRequest`, `idle`, `getMatchedRules` (so the AdBlock counter is 0). There is one window, `windows` answers for it.
+- Absent: `cookies`, `debugger`, `offscreen`, `sidePanel`, `identity`, `userScripts`.
+- `storage.sync` lives on the phone only.
 
-## Безопасность — не ослаблять
-- CRX: проверяются все подписи, нужна подпись магазина, id выводится из ключа и должен совпасть. Свой пакет из облака — id из ключа и хеш zip.
-- Мост есть только в мире расширения и на его страницах. Скрипту на сайте доступны лишь `FOR_CONTENT` в `ExtApi`: сообщения и storage.
-- Каждое расширение — свой мир, свой порт, свой `ExtRouter` и `ExtStorage`. `MatchPattern` не пускает `*` на `*.invalid`, `PageExtensions` не принимает фреймы с этих адресов:
-  иначе одно расширение попадёт на страницы другого.
-- Сайт получает только `web_accessible_resources`. Пути — через `PackagePath`: `..` за корень — отказ. Размеры и число файлов ограничены (`ExtPackage`).
-- `ExtFetch`: каждый адрес, и после перенаправления, — по `host_permissions`; местная сеть — только если хост назван в manifest прямо.
-- `executeScript` и `insertCSS`: чужой фрейм — только с правом на его сайт.
-- Закрытие профиля: `Extensions.close()` всё останавливает и забывает.
+## Security — do not weaken
+- CRX: all signatures are checked, the store signature is required, the id is derived from the key and must match. Own package from the cloud — id from the key and hash of the zip.
+- The bridge exists only in the extension's world and on its pages. A script on a site has access only to `FOR_CONTENT` in `ExtApi`: messages and storage.
+- Each extension has its own world, port, `ExtRouter` and `ExtStorage`. `MatchPattern` does not let `*` onto `*.invalid`, `PageExtensions` does not accept frames from these addresses:
+  otherwise one extension would get onto another's pages.
+- A site gets only `web_accessible_resources`. Paths go through `PackagePath`: `..` beyond the root — refusal. Sizes and file count are limited (`ExtPackage`).
+- `ExtFetch`: every address, including after a redirect, is checked against `host_permissions`; the local network only if the host is named in the manifest explicitly.
+- `executeScript` and `insertCSS`: a third-party frame only with the right to its site.
+- Closing a profile: `Extensions.close()` stops and forgets everything.
 
-## Ограничения
-- Ответы частей расширения друг другу передаются текстом (`JsonText.quote`): сырой JSON ломал `sendMessage` (так не работали курсы Steam).
-- `localStorage` и IndexedDB страниц расширения лежат в WebView и у профиля с паролем не шифруются.
-- Файл из окна расширения не скачать (экспорт настроек). Страница расширения внутри сайта (iframe) — без `chrome`.
-- `sender.url` не меняется после `history.pushState`. После удаления остаётся пустая папка `ext/<id>`.
-- `ExtFetch` узнаёт адрес сервера отдельно от соединения: подмена DNS между ними теоретически возможна.
-- `LevelDb` проверен только на файлах, собранных по описанию формата, не на базе с ПК.
+## Limitations
+- Answers of extension parts to each other are passed as text (`JsonText.quote`): raw JSON broke `sendMessage` (that is why Steam rates did not work).
+- `localStorage` and IndexedDB of extension pages lie in WebView and are not encrypted for a password-protected profile.
+- A file cannot be downloaded from the extension window (settings export). An extension page inside a site (iframe) has no `chrome`.
+- `sender.url` does not change after `history.pushState`. After removal an empty folder `ext/<id>` remains.
+- `ExtFetch` learns the server address separately from the connection: DNS substitution between them is theoretically possible.
+- `LevelDb` is checked only on files assembled from the format description, not on a database from the PC.
 
-- Расширение старого образца (manifest 2) не усыпляется, когда браузер ушёл в фон: его таймеры идут, пока Android не заморозит программу.
+- An old-style extension (manifest 2) is not put to sleep when the browser goes to the background: its timers run until Android freezes the program.
 
-## Проверка
-`ExtRulesTest.realPackages` гоняет настоящие пакеты, если они лежат в `.cache/ext/crx/<id>.crx`. Страницы видны через DevTools: `adb forward tcp:9333 localabstract:webview_devtools_remote_<pid>`.
-`tools/ext_check/`: `server.py` — страницы (порт 8770, `adb reverse`), `server.py build` — тестовые расширения А (всё сразу) и Б (сосед, который пробует залезть в чужое).
-`c` — «шпион» для инкогнито: в его фоне `seen` — всё услышанное, `await look()` — 80 вызовов, которые могли бы показать страницу. Страницы ему — `tools/incognito_check/server.py`, `/ext`.
-Блокировщики на настоящих рекламных адресах не проверять: на телефоне пользователя их режет что-то ещё, а блокировщик подставляет заглушки, которые «загрузились». Свои адреса (`/ad_728x90.js`, `/prebid.js`) и журнал сервера.
-Страница `/a` печатает, до чего дотянулась; отчёты — `.cache/ext/pages.log`. В поддельное облако их кладёт `peer ext-own` (`SyncPeer.kt`).
+## Checking
+`ExtRulesTest.realPackages` runs real packages if they lie in `.cache/ext/crx/<id>.crx`. Pages are visible through DevTools: `adb forward tcp:9333 localabstract:webview_devtools_remote_<pid>`.
+`tools/ext_check/`: `server.py` — pages (port 8770, `adb reverse`), `server.py build` — test extensions A (everything at once) and B (a neighbour that tries to get into others' things).
+`c` is the "spy" for incognito: in its background `seen` is everything heard, `await look()` is 80 calls that could show a page. Pages for it — `tools/incognito_check/server.py`, `/ext`.
+Do not check blockers on real ad addresses: on the user's phone something else cuts them too, and a blocker substitutes stubs that "loaded". Use own addresses (`/ad_728x90.js`, `/prebid.js`) and the server log.
+Page `/a` prints what it could reach; reports are in `.cache/ext/pages.log`. `peer ext-own` (`SyncPeer.kt`) puts them into the fake cloud.

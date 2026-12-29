@@ -100,9 +100,9 @@ class TestSyncActivity : Activity() {
         val a = Device()
         val b = Device()
         val items = LinkedHashMap<String, Bookmark>()
-        for (i in 0 until 70) items["f$i"] = Bookmark("f$i", "Папка $i", parent = if (i < 10) "" else "f${i % 10}")
-        for (i in 0 until 900) items["b$i"] = Bookmark("b$i", "Закладка номер $i", "https://example.com/page/$i?query=value", "f${i % 70}")
-        a.records = PhoneRecords(a.files, Bookmarks(items).asShown(), List(5000) { HistoryEntry("%016x".format(it), "https://site${it % 300}.ru/article/$it", "Заголовок страницы номер $it", 1_766_000_000_000 - it * 60_000L) })
+        for (i in 0 until 70) items["f$i"] = Bookmark("f$i", "Folder $i", parent = if (i < 10) "" else "f${i % 10}")
+        for (i in 0 until 900) items["b$i"] = Bookmark("b$i", "Bookmark number $i", "https://example.com/page/$i?query=value", "f${i % 70}")
+        a.records = PhoneRecords(a.files, Bookmarks(items).asShown(), List(5000) { HistoryEntry("%016x".format(it), "https://site${it % 300}.ru/article/$it", "Page title number $it", 1_766_000_000_000 - it * 60_000L) })
         for (i in 0 until 200) a.files.write("tab-icons/site$i.ru.png", ByteArray(8_000).also { java.util.Random(i.toLong()).nextBytes(it) })
         fun engine(d: Device, id: String) = SyncEngine(d, cloud, key, "test", id, id)
         val ea = engine(a, "aaa")
@@ -112,7 +112,7 @@ class TestSyncActivity : Activity() {
         timed("B first: everything is new") { eb.run(true) }
         timed("A reads B") { ea.run(true) }
         for (i in 1..5) timed("A quiet $i") { ea.run() }
-        val more = List(10) { HistoryEntry("new$it", "https://new.ru/$it", "Новая $it", 1_766_000_100_000 + it) }
+        val more = List(10) { HistoryEntry("new$it", "https://new.ru/$it", "New $it", 1_766_000_100_000 + it) }
         b.records = b.records.copy(history = (more.reversed() + b.records.history).take(5000))
         timed("B sends 10 new pages") { eb.run(true) }
         timed("A takes them") { ea.run(true) }

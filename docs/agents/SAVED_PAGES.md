@@ -1,41 +1,41 @@
-# Сохранённые страницы и видео в маленьком окне
+# Saved pages and video in the small window
 
-## Сохранение (`web/PageSaver.kt`, `assets/page-save.js`)
-- Файлы собирает скрипт внутри самой страницы (свой мир `mybrowser-save`): сайт с проверкой на робота (Cloudflare у slowroads.io) программе напрямую
-  отвечает 403. Чужие файлы без CORS скрипт прочесть не может — их качает программа (`need`).
-- Два вида, выбирается сам (`kind`): **игра** — большой `canvas` (от четверти экрана) или от трёх игровых файлов (модели, звуки, wasm) среди
-  загруженных и в Cache Storage; всё остальное — **снимок** страницы.
-  - Игра: исходный html, всё загруженное, весь Cache Storage и всё, что названо в её скриптах и стилях (`NAMED`), со всех фреймов. Имена, которые
-    скрипт складывает из кусков, так не найти.
-  - Снимок: копия того, что сейчас на странице, без скриптов (`script-src 'none'`), с картинками, стилями и теневыми деревьями. Пароли не пишутся.
-- Игра без большого `canvas` и звуков (на одном html) сохранится снимком и играть не будет.
-- Slow Roads: 79 МБ, около 13 с, все 413 названных файлов на месте.
+## Saving (`web/PageSaver.kt`, `assets/page-save.js`)
+- Files are collected by a script inside the page itself (own world `mybrowser-save`): a site with a robot check (Cloudflare at slowroads.io) answers the program directly
+  with 403. The script cannot read third-party files without CORS — the program downloads them (`need`).
+- Two kinds, chosen automatically (`kind`): **game** — a large `canvas` (a quarter of the screen or more) or three or more game files (models, sounds, wasm) among
+  those loaded and in Cache Storage; everything else is a **snapshot** of the page.
+  - Game: the original html, everything loaded, the whole Cache Storage and everything named in its scripts and styles (`NAMED`), from all frames. Names that
+    a script assembles from pieces cannot be found this way.
+  - Snapshot: a copy of what is on the page now, without scripts (`script-src 'none'`), with pictures, styles and shadow trees. Passwords are not written.
+- A game without a large `canvas` and sounds (on html alone) will be saved as a snapshot and will not play.
+- Slow Roads: 79 MB, about 13 s, all 413 named files in place.
 
-## Открытие (`web/SavedCopy.kt`, `Page.openCopy`)
-- Страница живёт по своему настоящему адресу, `shouldInterceptRequest` отдаёт файлы с телефона: работают `localStorage`, `#…` в адресе, ссылки.
-- Service worker сайта ни к какой вкладке не относится: его запросам отвечают все открытые копии (`SavedCopy.shown`).
-- Снимок открывается через `loadDataWithBaseURL`: по адресу worker сайта подсунул бы живую страницу.
-- `Range`: ответ 206 с `Content-Range`, но поток — с начала файла: движок пропускает до нужного места сам (`skip`, `available`).
-- Сайт не ответил, а копия есть — открывается она (`Browser.onUnreachable`). Из копии на живую — «Открыть из интернета» или набрать адрес.
-- Проверка без сети, не трогая телефон: CDP `Network.emulateNetworkConditions offline` + `setBypassServiceWorker`; ответы `shouldInterceptRequest` это не гасит.
+## Opening (`web/SavedCopy.kt`, `Page.openCopy`)
+- The page lives at its real address, `shouldInterceptRequest` serves files from the phone: `localStorage`, `#…` in the address and links work.
+- A site's service worker belongs to no tab: all open copies answer its requests (`SavedCopy.shown`).
+- A snapshot is opened through `loadDataWithBaseURL`: at the address, the site's worker would slip in the live page.
+- `Range`: a 206 response with `Content-Range`, but the stream is from the start of the file: the engine skips to the needed place itself (`skip`, `available`).
+- The site did not answer and there is a copy — it opens (`Browser.onUnreachable`). From a copy to the live one — "Open live page" or type the address.
+- Checking offline without touching the phone: CDP `Network.emulateNetworkConditions offline` + `setBypassServiceWorker`; this does not suppress `shouldInterceptRequest` responses.
 
-## Копии открытых страниц (чтение без интернета)
-- Каждая открытая страница через 2,5 с после загрузки сохраняется сама: `Page.keepSoon` → `PageSaver.keep` → `AppData.recent` (`recent-pages.json`, файлы в `recent/`). Всегда снимок, тихо.
-  Не чаще раза в 5 минут для одного адреса; не сохраняются игры и страницы с полем пароля. Выключатель — `Settings.keepPages`, только этот телефон.
-- Пределы: 300 МБ и 30 дней всего (`SavedPages.within`); на страницу 20 МБ, файл 4 МБ, 300 файлов, 20 с — один зависший файл раньше держал копию больше минуты.
-- Оплачиваемая сеть (`cheap`): картинки — только своего сайта и только из кеша, чужие при показе ищет кеш движка. Стили качаются всегда. Адреса локальной сети программа сама не запрашивает.
-- Тексты сжаты gzip (`Entry.packed`): один блокировщик рекламы добавляет в страницу 700 КБ стилей.
-- **Сайт не ответил** (`onReceivedError`): сохранённая вручную → копия → кеш движка (`openFromCache`: страница с `LOAD_CACHE_ONLY`, её файлы с `LOAD_CACHE_ELSE_NETWORK`) → ошибка. Сверху полоска `OfflineStrip`.
-- `SavedPage.from` — адрес, с которого сайт перенаправил: без сети спрашивают именно его.
-- Копию подставлять **после** страницы ошибки движка (`errorCame`): раньше она терялась, и вкладка оставалась пустой с адресом `data:…`.
-- После копии в списке «Назад» две записи: попытка и `data:…`. Их перешагивает `BackSteps`.
-- Вкладка с копией копию не запоминает (`tab.saved` пуст): в следующий раз снова спросит сайт. Своего списка «Назад» у копии нет — `Page.saveState` отдаёт прежний или ничего.
-- Копии удаляются вместе с историей (и по одной записи), кешем и данными сайтов.
-- Проверка: `adb reverse` на свой сервер с ПК, `adb reverse --remove` — «сайт пропал», можно и с перезапуском приложения. Настоящие сайты — CDP offline и «Обновить».
+## Copies of opened pages (reading without internet)
+- Every opened page is saved by itself 2.5 s after loading: `Page.keepSoon` → `PageSaver.keep` → `AppData.recent` (`recent-pages.json`, files in `recent/`). Always a snapshot, silently.
+  No more than once in 5 minutes for one address; games and pages with a password field are not saved. The switch is `Settings.keepPages`, this phone only.
+- Limits: 300 MB and 30 days in total (`SavedPages.within`); per page 20 MB, a file 4 MB, 300 files, 20 s — one hung file used to hold a copy for more than a minute.
+- Metered network (`cheap`): pictures only of the own site and only from cache, third-party ones are looked up in the engine cache when shown. Styles are always downloaded. The program does not request local network addresses itself.
+- Texts are gzip-compressed (`Entry.packed`): one ad blocker adds 700 KB of styles to a page.
+- **The site did not answer** (`onReceivedError`): saved by hand → copy → engine cache (`openFromCache`: the page with `LOAD_CACHE_ONLY`, its files with `LOAD_CACHE_ELSE_NETWORK`) → error. A strip `OfflineStrip` on top.
+- `SavedPage.from` is the address the site redirected from: without network that one is asked for.
+- Substitute the copy **after** the engine's error page (`errorCame`): before, it was lost, and the tab stayed empty with the address `data:…`.
+- After a copy the "Back" list has two entries: the attempt and `data:…`. `BackSteps` steps over them.
+- A tab with a copy does not remember the copy (`tab.saved` is empty): next time it asks the site again. A copy has no "Back" list of its own — `Page.saveState` returns the previous one or nothing.
+- Copies are deleted together with history (also one record at a time), cache and site data.
+- Check: `adb reverse` to own server on the PC, `adb reverse --remove` — "the site is gone", also with an app restart. Real sites — CDP offline and "Reload".
 
-## Видео в маленьком окне (`web/PageVideo.kt`, `ui/VideoWindow.kt`)
-- Идёт видео **со звуком** и не меньше 20 000 px² → `setAutoEnterEnabled` (Android 12+) или `onUserLeaveHint` (8–11). Без звука — обычно реклама и превью, не берём.
-- Видео поднимается над страницей как `popover` (верхний слой: ничто его не обрезает, касание не нужно); фрейм просит об этом страницу над собой.
-  Элемент, который и так на полном экране, `popover` делать нельзя — исчезает.
-- **Страница не меняет размера**, уменьшается только её изображение (`asVideoWindow`): YouTube каждые 0,3 с останавливает плеер меньше ~200 px.
-- Крестик окна — пауза. Кнопка паузы — `RemoteAction`; из `adb` её не послать, приёмник закрыт для чужих.
+## Video in the small window (`web/PageVideo.kt`, `ui/VideoWindow.kt`)
+- A video **with sound** and at least 20,000 px² is playing → `setAutoEnterEnabled` (Android 12+) or `onUserLeaveHint` (8–11). Without sound it is usually ads and previews, we do not take them.
+- The video is raised above the page as a `popover` (top layer: nothing clips it, no touch needed); a frame asks the page above it for this.
+  An element that is already fullscreen must not be made a `popover` — it disappears.
+- **The page does not change size**, only its image shrinks (`asVideoWindow`): YouTube every 0.3 s stops a player smaller than ~200 px.
+- The window's cross is pause. The pause button is a `RemoteAction`; it cannot be sent from `adb`, the receiver is closed to others.

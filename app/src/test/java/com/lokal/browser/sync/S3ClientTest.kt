@@ -97,7 +97,7 @@ class S3ClientTest {
         assertArrayEquals(data, r.data)
         assertTrue(client.get("my/devices/a/c", r.etag).run { notModified && this.data == null && etag == r.etag })
         assertFalse(client.get("my/devices/a/c", "\"old\"").notModified)
-        assertNull(client.get("my/devices/a/нет").data)
+        assertNull(client.get("my/devices/a/none").data)
         assertArrayEquals(ByteArray(0), client.get("my/other").data)
         for (size in listOf(1, 2, 1000)) {
             pageSize = size
@@ -126,7 +126,7 @@ class S3ClientTest {
     }
 
     @Test fun wrongKeysAreNotRepeatedAndNotTold() {
-        for ((code, text) in mapOf("InvalidAccessKeyId" to "не знает такого ключа", "SignatureDoesNotMatch" to "секретный ключ", "RequestTimeTooSkewed" to "Часы телефона", "Другое" to "проверьте ключи")) {
+        for ((code, text) in mapOf("InvalidAccessKeyId" to "не знает такого ключа", "SignatureDoesNotMatch" to "секретный ключ", "RequestTimeTooSkewed" to "Часы телефона", "Other" to "проверьте ключи")) {
             requests.clear()
             instead = { error(403, code) }
             val e = assertThrows(S3Exception::class.java) { client.list("a") }

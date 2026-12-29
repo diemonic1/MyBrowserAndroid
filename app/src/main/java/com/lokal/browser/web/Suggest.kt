@@ -96,7 +96,7 @@ object Suggest {
     }
 }
 
-/** Text typed in the wrong layout: «ghbdtn» → «привет» (PC Core/KeyboardLayout.cs). The result is in lower case. */
+/** Text typed in the wrong layout: «ghbdtn» → the Russian for "hello" (PC Core/KeyboardLayout.cs). The result is in lower case. */
 object KeyboardLayout {
     private const val EN = "`qwertyuiop[]asdfghjkl;'zxcvbnm,./~{}:\"<>?"
     private const val RU = "ёйцукенгшщзхъфывапролджэячсмитьбю.ёхъжэбю,"

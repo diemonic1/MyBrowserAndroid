@@ -15,7 +15,7 @@ class ProfileColorSyncTest {
     private val cloud = TestCloud()
     private val clock = TestDevice.Clock()
     private fun device(id: String, pc: Boolean = false, profile: Boolean = true) =
-        TestDevice(cloud, id, pc, clock).also { if (profile) it.addProfile(ProfileInfo("p1", "Работа", createdUtc = "2026-01-01T00:00:00Z")) }
+        TestDevice(cloud, id, pc, clock).also { if (profile) it.addProfile(ProfileInfo("p1", "Work", createdUtc = "2026-01-01T00:00:00Z")) }
 
     private var TestDevice.color: String?
         get() = profile("p1")!!.color
@@ -80,7 +80,7 @@ class ProfileColorSyncTest {
         sync(a)
         val made = a.inCloud()!!
         sync(old, old)
-        old.changeProfile("p1") { it.copy(storedName = "Другое имя") }
+        old.changeProfile("p1") { it.copy(storedName = "Another name") }
         sync(old)
         old.restart()
         sync(old)
@@ -89,7 +89,7 @@ class ProfileColorSyncTest {
         // The new one sees only the folder of the old one.
         cloud.files.keys.removeAll { it.startsWith("mybrowser/devices/aaa/") }
         sync(c)
-        assertEquals(RED to "Другое имя", c.color to c.profile("p1")!!.name)
+        assertEquals(RED to "Another name", c.color to c.profile("p1")!!.name)
         c.color = null
         sync(c, old)
         assertTrue(old.inCloud()!!.deleted)
@@ -136,11 +136,11 @@ class ProfileColorSyncTest {
         sync(b)
         assertEquals(listOf("profile/p1"), b.engine.deletedElsewhere("profile/"))
         assertEquals(RED, b.color)
-        // "Оставить", as SyncHub.answer does.
+        // "Keep", as SyncHub.answer does.
         b.engine.restoreProfile("p1")
         sync(b, a)
         assertEquals(RED to RED, b.color to a.color)
-        // "Удалить".
+        // "Delete".
         a.removeProfile("p1")
         sync(a, b)
         b.removeProfile("p1")
@@ -168,16 +168,16 @@ class ProfileColorSyncTest {
         val b = device("bbb")
         b.color = RED
         sync(b, a)
-        a.color = "зелёный"
+        a.color = "green"
         sync(a, b, b)
         assertEquals(RED, b.color)
-        assertEquals("\"зелёный\"", b.inCloud()!!.value)
+        assertEquals("\"green\"", b.inCloud()!!.value)
         a.color = BLUE
         sync(a, b)
         assertEquals(BLUE, b.color)
     }
 
-    private val all = Profiles.fromJson(JSONObject()).let { it.copy(items = it.items + ProfileInfo("p1", "Работа", color = RED)) }
+    private val all = Profiles.fromJson(JSONObject()).let { it.copy(items = it.items + ProfileInfo("p1", "Work", color = RED)) }
 
     @Test fun strangeRecordsAreSkippedAndAnUnknownProfileIsWaitedFor() {
         fun check(key: String, value: String?, done: Boolean, color: String? = RED, alive: Boolean = true) {

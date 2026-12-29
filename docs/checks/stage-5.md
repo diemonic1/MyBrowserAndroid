@@ -1,19 +1,19 @@
-# Этап 5 — что проверить руками
+# Stage 5 — what to check by hand
 
-Сборка 1.0.34 уже на телефоне.
+Build 1.0.34 is already on the phone.
 
-## Главное
-1. **Bitwarden.** Открыть сайт, для которого в Bitwarden есть запись, нажать на поле логина → над клавиатурой предложение Bitwarden, выбрать →
-   логин и пароль подставились. То же на сайте, где вход открывается отдельным окном. Войти на сайт, которого в Bitwarden нет → он предлагает сохранить.
-2. **Браузер по умолчанию.** Настройки → «Сделать MyBrowser» → выбрать в окне Android. Нажать ссылку в мессенджере → она открылась в нашей новой вкладке.
-3. **Фото на сайт.** Любой сайт с загрузкой фото (например, поиск по картинке) → «Сделать фото» / «Выбрать из галереи» / «Выбрать файл» → фото загрузилось.
-4. **Видео на весь экран.** YouTube → значок на весь экран → видео повернулось и заняло весь экран, «Назад» возвращает страницу.
-5. **Загрузка.** Скачать любой файл → вопрос с именем и размером → «Скачать» → ход в уведомлении и в «Меню → Загрузки».
-   Android один раз спросит разрешение на уведомления. Нажать на скачанный файл в списке → он открылся.
+## Main
+1. **Bitwarden.** Open a site for which Bitwarden has an entry, tap the login field → a Bitwarden suggestion above the keyboard, choose it →
+   login and password are filled in. The same on a site where sign-in opens in a separate window. Sign in to a site Bitwarden does not have → it offers to save.
+2. **Default browser.** Settings → "Make MyBrowser default" → choose in the Android window. Tap a link in a messenger → it opened in our new tab.
+3. **Photo to a site.** Any site with photo upload (for example search by picture) → "Take photo" / "Choose from gallery" / "Choose file" → the photo uploaded.
+4. **Fullscreen video.** YouTube → fullscreen icon → the video rotated and took the whole screen, "Back" returns the page.
+5. **Download.** Download any file → a question with name and size → "Download" → progress in the notification and in "Menu → Downloads".
+   Android asks for the notification permission once. Tap the downloaded file in the list → it opened.
 
-## Остальное
-6. Задержать палец на ссылке и на картинке → меню: новая вкладка, скопировать, поделиться, скачать, найти картинку.
-7. Крестик у идущей загрузки → «Отменено», стрелка → качается заново.
-8. Сайт просит камеру или микрофон → сначала наш вопрос, потом Android. Ответ запомнен и виден в «Настройки → Разрешения сайтов». Так же с защищённым видео (Netflix, Spotify): вопрос только наш, после «Разрешить» видео играет.
-9. Карты, «Где я» с включённой геолокацией → после вопроса сайт показывает место.
-10. Ссылка с номером телефона, на почту, на Telegram → вопрос, потом открывается нужная программа.
+## The rest
+6. Hold a finger on a link and on a picture → menu: new tab, copy, share, download, find the picture.
+7. The cross on a running download → "Canceled", the arrow → it downloads again.
+8. A site asks for the camera or microphone → first our question, then Android. The answer is remembered and visible in "Settings → Sites and permissions". The same with protected video (Netflix, Spotify): the question is only ours, after "Allow" the video plays.
+9. Maps, "my location" with geolocation on → after the question the site shows the place.
+10. A link with a phone number, to e-mail, to Telegram → a question, then the right app opens.

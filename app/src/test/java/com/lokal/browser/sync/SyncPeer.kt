@@ -10,7 +10,7 @@ import java.net.InetAddress
 import java.net.ServerSocket
 
 /**
- * Not a test: the second device for checks on the phone (docs/agents/SYNC.md, "Проверка на телефоне"). A "PC" in memory that talks to the
+ * Not a test: the second device for checks on the phone (docs/agents/SYNC.md, "Checking on the phone without the cloud"). A "PC" in memory that talks to the
  * storage of tools/fake_s3.py. Started by tools/sync_check.sh; takes one command per connection to 127.0.0.1:9101.
  */
 object SyncPeer {
@@ -51,7 +51,7 @@ object SyncPeer {
         for ((hash, data) in packages) put("k-$hash", data, listed = false)
         for ((name, data) in shared) put(name, data)
         put("b-c", BlobPlace.write(packages.entries.associate { (hash, data) -> hash to BlobPlace("k-$hash", 0, data.size) }).toByteArray())
-        put("manifest", SyncManifest("Пакеты", SyncManifest.utc(System.currentTimeMillis()), files).toJson().toByteArray(), listed = false)
+        put("manifest", SyncManifest("Packs", SyncManifest.utc(System.currentTimeMillis()), files).toJson().toByteArray(), listed = false)
     }
 
     private fun sync(pc: TestDevice, clock: TestDevice.Clock) {
@@ -67,7 +67,7 @@ object SyncPeer {
             "links" -> for (i in 1..a[2].toInt()) pc.edit(profile) { it.put(Bookmark("${a[1]}$i", "${a[1]} $i", "https://${a[1]}$i.invalid/", "")) }
             "delete" -> pc.edit(profile) { b -> a.drop(1).fold(b) { all, id -> all.remove(id) } }
             "clear" -> pc.edit(profile) { b -> b.items.keys.fold(b) { all, id -> all.remove(id) } }
-            "history" -> pc.setHistory(List(a[1].toInt()) { HistoryEntry("${System.currentTimeMillis()}-$it", "https://pc$it.invalid/", "Страница ПК $it", System.currentTimeMillis() - it * 60_000L) } + pc.history(profile), profile)
+            "history" -> pc.setHistory(List(a[1].toInt()) { HistoryEntry("${System.currentTimeMillis()}-$it", "https://pc$it.invalid/", "PC page $it", System.currentTimeMillis() - it * 60_000L) } + pc.history(profile), profile)
             "set" -> pc.settings[a[1]] = a.drop(2).joinToString(" ")
             "site" -> pc.site(a[1], a[2], a[3])
             "profile" -> pc.addProfile(ProfileInfo(a[1], a[2], createdUtc = "2026-12-01T00:00:00Z"))
@@ -83,7 +83,7 @@ object SyncPeer {
             "show" -> {}
             // Files of a profile in the folders of all devices: closed with its key or open to whoever knows the password of the sync.
             "seals" -> return store.list("$root/devices/").filter { it.endsWith("-${a[1]}") || "/k-" in it }.joinToString("\n") { path ->
-                "${path.removePrefix("$root/devices/")} ${if (SyncCrypto.open(key, path, store.get(path).data!!)[0].toInt() == 1) "закрыт" else "ОТКРЫТ"}"
+                "${path.removePrefix("$root/devices/")} ${if (SyncCrypto.open(key, path, store.get(path).data!!)[0].toInt() == 1) "sealed" else "OPEN"}"
             }
             "ext" -> pc.settings["ext/${a[1]}"] = "{\"s\":\"Store\"}"
             "unext" -> pc.settings.remove("ext/${a[1]}")
@@ -102,12 +102,12 @@ object SyncPeer {
         val shown = pc.open
         val b = pc.bookmarks(shown)
         return listOf(
-            "профиль $shown: закладок ${b.items.size}: ${b.items.values.take(12).joinToString { it.title }}",
-            "история ${pc.history(shown).size}: ${pc.history(shown).take(4).joinToString { it.title.ifEmpty { it.url } }}",
-            "настройки ${pc.settings}", "приложения ${pc.sites().values}", "аватарки ${pc.avatars.mapValues { SyncCrypto.hash(it.value) }}",
-            "профили ${pc.profiles().map { "${it.id}=${it.storedName}${it.typedName?.let { n -> " (набрано $n)" }.orEmpty()}${if (it.hasPassword) " (пароль)" else ""}" }}",
-            "значки ${pc.files[shown]?.files?.keys?.filter { "icons" in it }}",
-            "устройства ${pc.engine.devices.map { it.name }}, пропущено ${pc.engine.skipped}, удалены в другом месте ${pc.engine.deletedElsewhere("profile/")}, вопросов ${pc.asked}",
+            "profile $shown: bookmarks ${b.items.size}: ${b.items.values.take(12).joinToString { it.title }}",
+            "history ${pc.history(shown).size}: ${pc.history(shown).take(4).joinToString { it.title.ifEmpty { it.url } }}",
+            "settings ${pc.settings}", "apps ${pc.sites().values}", "avatars ${pc.avatars.mapValues { SyncCrypto.hash(it.value) }}",
+            "profiles ${pc.profiles().map { "${it.id}=${it.storedName}${it.typedName?.let { n -> " (typed $n)" }.orEmpty()}${if (it.hasPassword) " (password)" else ""}" }}",
+            "icons ${pc.files[shown]?.files?.keys?.filter { "icons" in it }}",
+            "devices ${pc.engine.devices.map { it.name }}, skipped ${pc.engine.skipped}, deleted elsewhere ${pc.engine.deletedElsewhere("profile/")}, questions ${pc.asked}",
         ).joinToString("\n")
     }
 }

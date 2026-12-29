@@ -1,34 +1,34 @@
-# Этап 12 — блокировка рекламы: что проверить руками
+# Stage 12 — ad blocking: what to check by hand
 
-Сборка 1.0.65 уже на телефоне, расширений в ней нет. Меню → «Расширения» → «+» → вставить ссылку → «Установить» → включить → обновить страницу.
-Включать **одно** из двух: вместе они делают одно и то же дважды.
+Build 1.0.65 is already on the phone, it has no extensions. Menu → "Extensions" → "+" → paste the link → "Install" → enable → reload the page.
+Enable **one** of the two: together they do the same thing twice.
 
 - uBlock Origin Lite: `https://chromewebstore.google.com/detail/ddkjiahejlhfcafbddmgiahcphecmpfh`
-- AdBlock: `https://chromewebstore.google.com/detail/gighmmpiobklfepjocnamgkkbiglidom` — качает 83 МБ, у агента это заняло около минуты. После включения сам открывает страницу `getadblock.com`, как на ПК.
+- AdBlock: `https://chromewebstore.google.com/detail/gighmmpiobklfepjocnamgkkbiglidom` — downloads 83 MB, it took the agent about a minute. After enabling it opens the `getadblock.com` page by itself, as on the PC.
 
-Агент проверил с каждым расширением gazeta.ru, lenta.ru, sport-express.ru и w3schools.com: только первый экран главной страницы (у w3schools — урока HTML), реклама пропала.
+The agent checked gazeta.ru, lenta.ru, sport-express.ru and w3schools.com with each extension: only the first screen of the main page (for w3schools, of an HTML lesson), the ads were gone.
 
-## 1. Свои сайты — главное
-Открыть 5–10 сайтов, где реклама мешает больше всего, лучше и статьи, и видео.
-1. Реклама пропала, на её месте нет больших пустот.
-2. Сайт не сломан: меню, поиск, картинки, видео, комментарии, вход, корзина.
-3. Сайт сломан → выключить расширение и обновить. Помогло — записать адрес для агента.
+## 1. Your own sites — the main thing
+Open 5–10 sites where ads bother you most, preferably both articles and video.
+1. The ads are gone, there are no large gaps in their place.
+2. The site is not broken: menu, search, pictures, video, comments, sign-in, cart.
+3. The site is broken → disable the extension and reload. It helped — write down the address for the agent.
 
-## 2. Не проверено агентом
-| Сделать | Должно получиться |
+## 2. Not checked by the agent
+| Do | Expected |
 |---|---|
-| YouTube: 3–4 ролика | ролик играет. Пропадёт ли реклама — неизвестно, агент YouTube не открывал |
-| Ads Block вместе с uBlock Origin Lite | сайты открываются |
-| Сайт, где просят выключить блокировщик | как на ПК с тем же расширением |
-| uBlock Origin Lite: окно → ползунок на «без фильтрации» → обновить | реклама на этом сайте вернулась, на других нет |
-| uBlock Origin Lite: окно → «Убрать элемент» | элемент пропал |
-| AdBlock: окно → «Приостановить на этом сайте» | реклама на нём вернулась |
-| AdBlock: настройки → другой список | включается. Списки чужих языков не действуют, см. ниже |
-| Закрыть браузер, через день открыть | реклама убирается сразу |
-| Профиль с паролем | расширение включается, настройки после закрытия на месте |
-| Страница, которую расширение запрещает целиком | «Страница заблокирована» с названием расширения |
+| YouTube: 3–4 videos | a video plays. Whether the ads disappear is unknown, the agent did not open YouTube |
+| Ads Block together with uBlock Origin Lite | sites open |
+| A site that asks to turn off the blocker | as on the PC with the same extension |
+| uBlock Origin Lite: window → slider to "no filtering" → reload | the ads on this site are back, not on others |
+| uBlock Origin Lite: window → "Remove an element" | the element is gone |
+| AdBlock: window → "Pause on this site" | the ads on it are back |
+| AdBlock: settings → another list | it turns on. Lists of other languages have no effect, see below |
+| Close the browser, open a day later | ads are removed at once |
+| A password-protected profile | the extension enables, settings are in place after closing |
+| A page the extension forbids entirely | "Page blocked" with the extension name |
 
-## 3. Известно, не ошибка
-- Счётчик в окне AdBlock всегда 0.
-- AdBlock по умолчанию пропускает «ненавязчивую рекламу» — это его настройка «Приемлемая реклама».
-- Из пакета AdBlock хранятся списки на русском, английском, языке телефона и общие. Остальные в настройках видны, но ничего не блокируют.
+## 3. Known, not a bug
+- The counter in the AdBlock window is always 0.
+- AdBlock by default lets through "non-intrusive ads" — that is its "Acceptable Ads" setting.
+- From the AdBlock package the lists in Russian, English, the phone's language and the common ones are kept. The others are visible in the settings but block nothing.

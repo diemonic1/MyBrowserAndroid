@@ -300,7 +300,7 @@ object Downloads {
     }
 }
 
-/** "3,4 МБ" */
+/** "3.4 MB" */
 fun sizeText(bytes: Long): String = when {
     bytes < 1024 -> L.t("size.bytes", "size" to bytes)
     bytes < 1024 * 1024 -> L.t("size.kilobytes", "size" to bytes / 1024)

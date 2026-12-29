@@ -100,7 +100,7 @@ fun BookmarkDialog(b: Bookmark) {
     if (choosing) FolderDialog(b, parent, onDismiss = { choosing = false }) { parent = it; choosing = false }
 }
 
-/** "Переместить". */
+/** "Move". */
 @Composable
 fun MoveDialog(b: Bookmark) = FolderDialog(b, AppData.bookmarks.folderOf(b.id), onDismiss = { Ui.moving = null }) { folder ->
     Ui.moving = null

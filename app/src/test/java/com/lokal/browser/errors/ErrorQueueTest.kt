@@ -63,7 +63,7 @@ class ErrorQueueTest {
         assertEquals("1.0.5", e.getJSONObject("app").getString("version"))
         val first = e.getJSONArray("exceptions").getJSONObject(0)
         assertEquals("java.lang.IllegalStateException", first.getString("errorClass"))
-        assertEquals("see <адрес>", first.getString("message"))
+        assertEquals("see <address>", first.getString("message"))
         assertTrue(first.getJSONArray("stacktrace").getJSONObject(0).getBoolean("inProject"))
         assertEquals(2, e.getJSONArray("exceptions").length())
         assertFalse(body.toString().contains("secret"))

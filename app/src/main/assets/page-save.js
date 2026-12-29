@@ -1,15 +1,15 @@
-// Сохранение страницы на телефон (web/PageSaver.kt). Живёт в отдельном «мире» страницы, запускается по просьбе пользователя или само (auto):
-// тогда тихо, только снимок, с пределами по размеру, а при оплачиваемом интернете (cheap) — без повторных запросов за картинками.
-// kind() — игра это (сохранять вместе со скриптами) или обычная страница; collect() — отдаёт программе все её файлы.
+// Saving a page to the phone (web/PageSaver.kt). Lives in a separate "world" of the page, runs on the user's request or by itself (auto):
+// then quietly, the snapshot only, with size limits, and on metered internet (cheap) without repeated requests for pictures.
+// kind(): whether this is a game (save with scripts) or an ordinary page; collect(): gives the program all its files.
 (() => {
   if (globalThis.__mbSave) return;
   const port = mybrowserSave, PART = 1 << 20, AT_ONCE = 6, MAX_FILES = 6000, MAX_MISSES = 400;
   const AUTO_FILES = 300, AUTO_FILE = 4e6, AUTO_ALL = 20e6, AUTO_MS = 20000;
   const waits = new Map();
-  // Каждое сохранение со своим номером: остаток прерванного не смешается с новым.
+  // Every save has its own number: leftovers of an interrupted one do not mix with the new one.
   let nextId = 0, run = 0;
 
-  // Вопрос программе; ответ приходит, когда она записала.
+  // A question to the program; the answer comes once it has written.
   const ask = (what, more, data) => new Promise(done => {
     const id = ++nextId;
     waits.set(id, done);
@@ -18,7 +18,7 @@
   });
   const answered = id => { const w = waits.get(id); waits.delete(id); w && w(); };
 
-  // Файлы идут по одному, по частям: память телефона не бесконечна.
+  // Files go one by one, in parts: phone memory is not infinite.
   let line = Promise.resolve();
   const send = (mine, urls, type, headers, data) => (line = line.then(async () => {
     if (run !== mine) return;
@@ -39,7 +39,7 @@
     const area = innerWidth * innerHeight;
     const canvas = [...document.querySelectorAll('canvas')].some(c => { const r = c.getBoundingClientRect(); return r.width * r.height >= area / 4; });
     const files = new Set([...loaded().map(e => e.name), ...await cached()].filter(u => GAME.test(u)));
-    // Страницу, где вводят пароль, сама программа не запоминает.
+    // The program itself does not remember a page where a password is typed.
     return { app: area >= screen.width * screen.height / 4 && (canvas || files.size >= 3), secret: !!document.querySelector('input[type=password]') };
   }
 
@@ -52,7 +52,7 @@
     const styles = new Set();
     const base = location.href.split('#')[0], seen = new Set(), queue = [], origins = new Set([location.origin]);
     let running = 0, misses = 0;
-    // sure — страница это уже загружала; иначе имя найдено в её файлах и может оказаться чем угодно.
+    // sure: the page has already loaded it; otherwise the name was found in its files and may turn out to be anything.
     const add = (address, sure, from = document.baseURI) => {
       let u; try { u = new URL(address, from); } catch { return; }
       if (!/^https?:$/.test(u.protocol)) return;
@@ -64,7 +64,7 @@
     const scan = (text, from) => {
       for (const [, name] of text.matchAll(NAMED)) {
         add(name, false, from);
-        // Скрипты грузят файлы и относительно самой страницы.
+        // Scripts load files relative to the page itself too.
         if (!/^(\/|https?:)/i.test(name)) add(name, false);
       }
     };
@@ -73,14 +73,14 @@
     async function take(url, sure) {
       if (!sure && misses >= MAX_MISSES || auto && all >= AUTO_ALL) return;
       const own = new URL(url).origin === location.origin, saving = cheap && !styles.has(url);
-      // Картинки чужих сайтов при показе копии возьмутся из кеша, если они ещё там.
+      // Pictures of other sites will come from the cache when the copy is shown, if they are still there.
       if (saving && !own) return;
       let r, data;
       try {
         r = await fetch(url, { cache: saving ? 'only-if-cached' : 'force-cache', mode: saving ? 'same-origin' : 'cors', credentials: own ? 'include' : 'omit', signal: AbortSignal.timeout(auto ? 10000 : 90000) });
         if (r.ok) data = await r.arrayBuffer();
       } catch {
-        // Чужой сайт не даёт читать свои файлы скрипту — их скачает сама программа.
+        // Another site does not let a script read its files: the program downloads them itself.
         if (sure && !saving && run === mine) await ask('need', { url });
         return;
       }
@@ -104,14 +104,14 @@
       try { for (const s of await navigator.serviceWorker.getRegistrations()) add((s.active || s.waiting || s.installing).scriptURL, true); } catch { }
       scan(document.documentElement.outerHTML, base);
     } else {
-      // Сами — когда странице нечем заняться: копирование большой страницы её ненадолго останавливает.
+      // By itself: when the page has nothing to do; copying a large page stops it for a moment.
       if (auto) await new Promise(r => requestIdleCallback(r, { timeout: 3000 }));
       if (run !== mine) return;
       const { html, files } = picture(auto, styles);
       seen.add(base);
       await send(mine, [base], 'text/html; charset=utf-8', {}, new TextEncoder().encode(html).buffer);
       for (const u of files) add(u, true);
-      // Сами не повторяем того, чего на странице не видно: это бывают счётчики посещений.
+      // By ourselves we do not repeat what cannot be seen on the page: those tend to be visit counters.
       for (const e of loaded()) if ((auto ? ['css'] : ['img', 'css', 'link', 'other', 'image', 'input']).includes(e.initiatorType) && !/\.m?js($|\?)/i.test(e.name)) add(e.name, true);
     }
 
@@ -124,7 +124,7 @@
         else await new Promise(r => setTimeout(r, 50));
       }
     }));
-    // Один зависший файл не должен губить копию, о которой никто не просил.
+    // One stuck file must not ruin a copy that nobody asked for.
     if (auto) { await Promise.race([work, new Promise(r => setTimeout(r, AUTO_MS))]); late = true; } else await work;
     await line;
     if (run !== mine) return;
@@ -132,7 +132,7 @@
     run = 0;
   }
 
-  // Страница такой, какая она сейчас на экране, без скриптов.
+  // The page as it is on screen now, without scripts.
   function picture(auto, styles) {
     const out = document.implementation.createHTMLDocument(''), files = new Set();
     const rules = s => { try { return [...s.cssRules].map(r => r.cssText).join('\n'); } catch { return ''; } };
@@ -200,7 +200,7 @@
     put('base', { href: document.baseURI });
     head.prepend(...first);
     for (const s of document.adoptedStyleSheets) head.append(style(rules(s)));
-    // Свои элементы сайта без скриптов так и остались бы спрятанными.
+    // The site's own elements would stay hidden without scripts.
     head.append(style(':not(:defined){visibility:visible!important;opacity:1!important}'));
     return { html: (document.compatMode === 'BackCompat' ? '' : '<!DOCTYPE html>') + root.outerHTML, files };
   }

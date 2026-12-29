@@ -1,6 +1,6 @@
-// Перевод страницы на месте, копия Core/Translation/page-translate.js ПК-версии. Живёт в отдельном «мире» страницы: сайт его
-// не видит и не ломает. Программа сама забирает фразы (next) и возвращает перевод (apply) — см. web/PageTranslation.kt. Меняется
-// только текст узлов, разметка и обработчики сайта остаются на месте.
+// In-place page translation, a copy of Core/Translation/page-translate.js of the PC version. Lives in a separate "world" of the page: the site
+// does not see it and cannot break it. The program takes the phrases itself (next) and returns the translation (apply), see web/PageTranslation.kt. Only
+// the text of nodes changes, the site's markup and handlers stay in place.
 (() => {
   if (globalThis.__mbTranslate) return;
 
@@ -11,7 +11,7 @@
   const LETTER = /\p{L}/u;
   const tag = (e) => e.tagName.toUpperCase();
 
-  function off(e) { // сайт просит не переводить, поле ввода, значки-буквы
+  function off(e) { // the site asks not to translate, an input field, icon letters
     if (SKIP.has(tag(e)) || e.isContentEditable) return true;
     const t = e.getAttribute('translate');
     if (t === 'no') return true;
@@ -22,13 +22,13 @@
   const parentOf = (n) => n.parentElement || (n.getRootNode() instanceof ShadowRoot ? n.getRootNode().host : null);
 
   let on = false;
-  let done = new WeakMap();      // узел → { o: оригинал, t: перевод }
-  let waiting = new WeakMap();   // узел → текст, который сейчас переводится
-  let units = new WeakMap();     // блок → фразы, ждущие, пока блок покажется
+  let done = new WeakMap();      // node → { o: original, t: translation }
+  let waiting = new WeakMap();   // node → the text being translated now
+  let units = new WeakMap();     // block → phrases waiting for the block to show up
   let queue = [], sent = new Map(), nextId = 1, wake = null, timer = 0;
   let io = null, mo = null, dirty = new Set();
 
-  // ───────── сбор фраз: текст блока вместе с вложенными ссылками и выделением — одна фраза ─────────
+  // ───────── collecting phrases: the text of a block with its nested links and highlights is one phrase ─────────
 
   function collect(root) {
     const blocks = new Map();
@@ -38,7 +38,7 @@
       group = [];
       if (!nodes.some((p) => !p.keep && LETTER.test(source(p.n)))) return;
       if (nodes.every((p) => p.keep || !LETTER.test(source(p.n)) || fresh(p.n))) return;
-      // Пустые узлы по краям фразы переводчику не нужны.
+      // The translator does not need empty nodes at the edges of a phrase.
       while (nodes.length && !source(nodes[0].n).trim()) nodes.shift();
       while (nodes.length && !source(nodes[nodes.length - 1].n).trim()) nodes.pop();
       if (!nodes.length) return;
@@ -119,7 +119,7 @@
     }, 25);
   }
 
-  // ───────── страница меняется сама: лента, чат, меню ─────────
+  // ───────── the page changes by itself: feed, chat, menu ─────────
 
   const options = { subtree: true, childList: true, characterData: true };
   const watched = new WeakSet();
@@ -188,9 +188,9 @@
   }
 
   globalThis.__mbTranslate = {
-    /** Самые длинные строки страницы — по ним программа определяет язык (на компьютере, без сети). */
+    /** The longest strings of the page: the program determines the language from them (on the device, without network). */
     sample() {
-      if (on) restore(); // страница вернулась из памяти «назад/вперёд» переведённой
+      if (on) restore(); // the page came back from the back/forward cache translated
       const root = document.documentElement;
       const no = root.getAttribute('translate') === 'no' || root.classList.contains('notranslate')
         || !!document.querySelector('meta[name="google"][content="notranslate"], meta[name="google"][value="notranslate"]');
@@ -208,7 +208,7 @@
           found.push(t);
         }
       }
-      // Короткие подписи (меню, кнопки) — одним куском: по отдельности язык у них не определить.
+      // Short labels (menu, buttons) as one piece: their language cannot be determined one by one.
       const long = found.filter((t) => t.length >= 25).sort((a, b) => b.length - a.length).slice(0, 25).map((t) => t.slice(0, 300));
       const short = found.filter((t) => t.length < 25).slice(0, 60).join(', ');
       if (short) long.push(short.slice(0, 600));
@@ -223,7 +223,7 @@
       observe(document.body);
       collect(document.body);
     },
-    /** Ждёт, пока на экране появится непереведённый текст; пустая строка — перевод выключен. */
+    /** Waits until untranslated text appears on screen; an empty string means translation is off. */
     next() {
       if (!on) return Promise.resolve('');
       return new Promise((r) => { if (wake) wake(''); wake = r; pump(); });
@@ -235,7 +235,7 @@
       batch.forEach((u, i) => u.nodes.forEach((p, j) => {
         if (p.keep) return;
         waiting.delete(p.n);
-        // Пока фраза переводилась, сайт её сменил — новый текст уже в очереди (наблюдатель изменений).
+        // While the phrase was being translated the site changed it: the new text is already queued (mutation observer).
         if (p.n.nodeValue !== p.was) { if (p.n.isConnected && !fresh(p.n)) changed([{ type: 'characterData', target: p.n }]); return; }
         const t = texts[i][j];
         done.set(p.n, { o: p.o, t });

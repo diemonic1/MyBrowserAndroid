@@ -41,14 +41,14 @@ class OpenMeteoTest {
     }
 
     @Test fun cities() {
-        val list = OpenMeteo.parseCities("""{"results":[{"name":"Казань","latitude":55.78874,"longitude":49.12214,"country":"Россия","admin1":"Татарстан"},{"name":"Москва","latitude":55.75,"longitude":37.62,"country":"Россия","admin1":"Москва"}]}""")
-        assertEquals(listOf("Россия, Татарстан", "Россия"), list.map { it.region })
+        val list = OpenMeteo.parseCities("""{"results":[{"name":"Kazan","latitude":55.78874,"longitude":49.12214,"country":"Russia","admin1":"Tatarstan"},{"name":"Moscow","latitude":55.75,"longitude":37.62,"country":"Russia","admin1":"Moscow"}]}""")
+        assertEquals(listOf("Russia, Tatarstan", "Russia"), list.map { it.region })
         assertEquals(emptyList<City>(), OpenMeteo.parseCities("""{"generationtime_ms":0.08}"""))
         assertTrue(OpenMeteo.weatherUrl(list[0]).contains("latitude=55.79&longitude=49.12&"))
     }
 
     @Test fun whatATapOpens() {
-        val city = City("Казань", "Россия", 55.78874, 49.12214)
+        val city = City("Kazan", "Russia", 55.78874, 49.12214)
         assertEquals("https://yandex.ru/pogoda/?lat=55.79&lon=49.12", weatherPage(WeatherSite.Yandex, "a.ru", city))
         assertEquals("https://www.gismeteo.ru/weather-sankt-peterburg-4079/", weatherPage(WeatherSite.Gismeteo, "", city))
         assertEquals("https://weather.com/weather/today/l/55.79,49.12", weatherPage(WeatherSite.WeatherCom, "", city))

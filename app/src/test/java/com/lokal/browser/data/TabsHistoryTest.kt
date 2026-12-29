@@ -56,14 +56,14 @@ class TabsHistoryTest {
     }
 
     @Test fun findsTabs() {
-        val tabs = listOf(TabState("1", "https://ya.ru/", "Яндекс"), TabState("2", "https://github.com/a", "GitHub · код"), TabState("3", "https://vk.com/", ""))
+        val tabs = listOf(TabState("1", "https://ya.ru/", "Яндекс"), TabState("2", "https://github.com/a", "GitHub · code"), TabState("3", "https://vk.com/", ""))
         fun find(q: String) = TabCards.find(tabs, q).map { it.id }
         assertEquals(listOf("1", "2", "3"), find("  "))
-        assertEquals(listOf("2"), find("код GIT"))
+        assertEquals(listOf("2"), find("code GIT"))
         assertEquals(listOf("3"), find("vk"))
         assertEquals(listOf("1"), find("zyltrc"))
         assertEquals(listOf("2"), find("пшерги"))
-        assertEquals(emptyList<String>(), find("нет такого"))
+        assertEquals(emptyList<String>(), find("no such"))
     }
 
     @Test fun historyDoesNotRepeat() {

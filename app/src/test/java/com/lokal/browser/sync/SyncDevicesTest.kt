@@ -43,9 +43,9 @@ class SyncDevicesTest {
     @Test fun repeatedPassWritesNothingAlsoAfterRestart() {
         val a = pc()
         val b = phone()
-        a.folder("f"); a.link("x", parent = "f"); a.site("s", "Почта", "https://mail/"); a.settings["ui/SearchEngine"] = "\"Google\""
+        a.folder("f"); a.link("x", parent = "f"); a.site("s", "Mail", "https://mail/"); a.settings["ui/SearchEngine"] = "\"Google\""
         a.files.getValue("default").write("tab-icons/x.ru.png", byteArrayOf(1, 2, 3))
-        a.setHistory(listOf(HistoryEntry("h", "https://x/", "Икс", 5)))
+        a.setHistory(listOf(HistoryEntry("h", "https://x/", "X", 5)))
         settle(a, b)
         assertEquals("f(x)", b.tree())
         assertQuiet(a, b)
@@ -57,15 +57,15 @@ class SyncDevicesTest {
         val a = pc()
         val b = pc("bbb")
         for (d in listOf(a, b)) {
-            d.folder("f${d.id}", "Работа"); d.link("x${d.id}", "икс", "f${d.id}"); d.link("y${d.id}", "игрек")
-            d.site("s${d.id}", "Почта", if (d === a) "https://Mail.ru/" else "https://mail.ru")
+            d.folder("f${d.id}", "Work"); d.link("x${d.id}", "xray", "f${d.id}"); d.link("y${d.id}", "yankee")
+            d.site("s${d.id}", "Mail", if (d === a) "https://Mail.ru/" else "https://mail.ru")
             d.settings["ui/SearchEngine"] = if (d === a) "\"Yandex\"" else "\"Google\""
         }
-        b.link("own", "своя")
+        b.link("own", "own")
         a.sync()
         clock.now += 100_000 // the second one is connected later and still doesn't win
         settle(b, a)
-        assertEquals("Работа(икс) игрек своя", b.tree())
+        assertEquals("Work(xray) yankee own", b.tree())
         assertSameTrees(a, b)
         assertEquals(setOf("faaa", "xaaa", "yaaa", "own"), b.bookmarks().items.keys)
         assertEquals(setOf("saaa"), b.sites().keys)
@@ -79,9 +79,9 @@ class SyncDevicesTest {
     @Test fun phoneWithSimilarBookmarksGetsNoTwins() {
         val a = pc()
         val b = phone()
-        for (d in listOf(a, b)) { d.folder("f${d.id}", "Работа"); d.link("x${d.id}", "икс", "f${d.id}") }
+        for (d in listOf(a, b)) { d.folder("f${d.id}", "Work"); d.link("x${d.id}", "xray", "f${d.id}") }
         settle(a, b)
-        assertEquals("Работа(икс)", b.tree())
+        assertEquals("Work(xray)", b.tree())
         assertEquals(a.bookmarks().items, b.bookmarks().items)
         assertQuiet(a, b)
     }
@@ -89,9 +89,9 @@ class SyncDevicesTest {
     @Test fun renamedAndFilledHereFolderDeletedThereLosesNothing() {
         val a = pc()
         val b = phone()
-        a.folder("f", "Папка"); a.link("old", parent = "f")
+        a.folder("f", "Folder"); a.link("old", parent = "f")
         settle(a, b)
-        b.edit { it.put(it.items.getValue("f").copy(title = "Новое имя")) }
+        b.edit { it.put(it.items.getValue("f").copy(title = "New name")) }
         b.link("added", parent = "f")
         clock.now += 1000
         a.edit { it.remove("f") }
@@ -124,7 +124,7 @@ class SyncDevicesTest {
     @Test fun deletionsReachTheOther() {
         val a = pc()
         val b = pc("bbb")
-        a.link("x"); a.link("y"); a.site("s", "Почта", "https://mail/"); a.site("t", "Чат", "https://chat/")
+        a.link("x"); a.link("y"); a.site("s", "Mail", "https://mail/"); a.site("t", "Chat", "https://chat/")
         a.setHistory(listOf(HistoryEntry("h1", "https://1/", "1", 20), HistoryEntry("h2", "https://2/", "2", 10)))
         settle(a, b)
         b.edit { it.remove("x") }
@@ -147,10 +147,10 @@ class SyncDevicesTest {
     @Test fun fullHistoryAndTenNewOnesElsewhereThenPeace() {
         val a = pc()
         val b = phone()
-        a.setHistory(List(5000) { HistoryEntry("a%04d".format(it), "https://site.ru/$it", "Страница $it", 1_000_000L - it) })
+        a.setHistory(List(5000) { HistoryEntry("a%04d".format(it), "https://site.ru/$it", "Page $it", 1_000_000L - it) })
         settle(a, b)
         assertEquals(a.history(), b.history())
-        b.setHistory((List(10) { HistoryEntry("new$it", "https://new.ru/$it", "Новая $it", 2_000_000L - it) } + b.history()).take(5000))
+        b.setHistory((List(10) { HistoryEntry("new$it", "https://new.ru/$it", "New $it", 2_000_000L - it) } + b.history()).take(5000))
         settle(b, a)
         assertEquals(5000, a.history().size)
         assertEquals("new0", a.history().first().id)
@@ -164,7 +164,7 @@ class SyncDevicesTest {
     @Test fun clearedCloudDeletesNothingAndIsFilledAgain() {
         val a = pc()
         val b = phone()
-        a.folder("f"); a.link("x", parent = "f"); a.site("s", "Почта", "https://mail/")
+        a.folder("f"); a.link("x", parent = "f"); a.site("s", "Mail", "https://mail/")
         a.files.getValue("default").write("tab-icons/x.ru.png", byteArrayOf(1, 2, 3))
         settle(a, b)
         val names = b.ownFiles().filter { !it.startsWith("k-") }
@@ -227,7 +227,7 @@ class SyncDevicesTest {
         assertEquals("", a.tree())
     }
 
-    private fun secret(crypto: Boolean = true) = ProfileInfo("p1", "Тайный", createdUtc = "2026-01-01T00:00:00Z", crypto = ProfileVaultTest.KEYS.crypto.takeIf { crypto })
+    private fun secret(crypto: Boolean = true) = ProfileInfo("p1", "Secret", createdUtc = "2026-01-01T00:00:00Z", crypto = ProfileVaultTest.KEYS.crypto.takeIf { crypto })
 
     @Test fun profileWithAPasswordIsReadOnlyAfterIt() {
         val a = pc()
@@ -235,10 +235,10 @@ class SyncDevicesTest {
         a.addProfile(secret())
         a.keys["p1"] = ProfileVaultTest.KEYS.privateKey.copyOf()
         a.open = "p1"
-        a.link("x", "тайна", profile = "p1")
+        a.link("x", "secret", profile = "p1")
         settle(a, b)
         // The profile has come with its keys, the data are closed.
-        assertEquals("Тайный", b.profile("p1")!!.name)
+        assertEquals("Secret", b.profile("p1")!!.name)
         assertTrue(b.profile("p1")!!.hasPassword)
         assertTrue(b.bookmarks("p1").items.isEmpty())
         assertTrue("p-p1" !in b.manifest().files)
@@ -250,7 +250,7 @@ class SyncDevicesTest {
         b.open = "p1"
         settle(b, a)
         assertEquals(setOf("x"), b.bookmarks("p1").items.keys)
-        b.link("y", "ответ", profile = "p1")
+        b.link("y", "answer", profile = "p1")
         settle(b, a)
         assertEquals(setOf("x", "y"), a.bookmarks("p1").items.keys)
         assertEquals(1, b.content("p-p1")[0].toInt())
@@ -279,7 +279,7 @@ class SyncDevicesTest {
         settle(a, b)
         assertEquals(1, a.content("p-p1")[0].toInt())
         assertTrue(packs.isNotEmpty())
-        assertTrue(b.engine.skipped.getValue("p1").contains("Тайный"))
+        assertTrue(b.engine.skipped.getValue("p1").contains("Secret"))
         assertEquals(setOf("x"), b.bookmarks("p1").items.keys)
         b.setPassword("p1", ProfileVaultTest.KEYS.crypto, ProfileVaultTest.KEYS.privateKey.copyOf())
         settle(b, a)
@@ -351,10 +351,10 @@ class SyncDevicesTest {
 
     @Test fun recordsUnknownToThePhonePassThroughItUnchanged() {
         val a = pc()
-        a.settings["ui/Неизвестная"] = """{ "Новое" : 1.50 }"""
-        a.settings["ext/abcdefghijklmnopabcdefghijklmnop"] = """{"s":"Unpacked","k":"ключ","h":"b:0123456789012345678901234567890123456789"}"""
+        a.settings["ui/Unknown"] = """{ "New" : 1.50 }"""
+        a.settings["ext/abcdefghijklmnopabcdefghijklmnop"] = """{"s":"Unpacked","k":"key","h":"b:0123456789012345678901234567890123456789"}"""
         a.settings["ui/AccentColor"] = "\"#112233\""
-        a.site("s", "Почта", "https://mail/")
+        a.site("s", "Mail", "https://mail/")
         a.files.getValue("default").write("tablo/settings.json", "{}".toByteArray())
         a.files.getValue("default").write("icons/s.png", byteArrayOf(5))
         a.sync()
@@ -362,7 +362,7 @@ class SyncDevicesTest {
         settle(b)
         // The phone works, edits its own; the first device disappears, a third one comes and has only the phone's copy.
         b.link("x"); b.sync(); b.restart(); b.sync()
-        val common = listOf("ui/Неизвестная", "ui/AccentColor", "ext/abcdefghijklmnopabcdefghijklmnop")
+        val common = listOf("ui/Unknown", "ui/AccentColor", "ext/abcdefghijklmnopabcdefghijklmnop")
         val own = listOf("site/s", "sites", "f/tablo/settings.json", "f/icons/s.png")
         for ((section, keys) in listOf("c" to common, "p-default" to own)) for (key in keys) {
             val was = a.published(section, key)!!
@@ -374,7 +374,7 @@ class SyncDevicesTest {
         cloud.files.keys.removeAll { "/aaa/" in it }
         val c = pc("ccc")
         settle(c)
-        assertEquals("""{ "Новое" : 1.50 }""", c.item("ui/Неизвестная", SyncEngine.COMMON)!!.value)
+        assertEquals("""{ "New" : 1.50 }""", c.item("ui/Unknown", SyncEngine.COMMON)!!.value)
         assertEquals("\"#112233\"", c.settings["ui/AccentColor"])
         assertEquals(a.sites(), c.sites())
         assertArrayEquals("{}".toByteArray(), c.files.getValue("default").read("tablo/settings.json"))
@@ -388,29 +388,29 @@ class SyncDevicesTest {
     @Test fun killedBetweenDataAndStateTakesNothingOldForAnEdit() {
         val a = pc()
         val b = phone()
-        a.link("x", "раз")
+        a.link("x", "one")
         settle(a, b)
-        a.edit { it.put(it.items.getValue("x").copy(title = "два")) }
+        a.edit { it.put(it.items.getValue("x").copy(title = "two")) }
         a.sync()
         // The data can't be saved: the state isn't either, and after the restart the old title isn't an edit.
         b.failFlush = true
         assertThrows(java.io.IOException::class.java) { b.sync() }
         b.failFlush = false
         b.crash()
-        assertEquals("раз", b.tree())
+        assertEquals("one", b.tree())
         settle(b, a)
-        assertEquals("два", b.tree())
-        assertEquals("два", a.tree())
+        assertEquals("two", b.tree())
+        assertEquals("two", a.tree())
         // And the other way: the data are saved, the state is lost.
-        a.edit { it.put(it.items.getValue("x").copy(title = "три")) }
+        a.edit { it.put(it.items.getValue("x").copy(title = "three")) }
         a.sync()
         val state = b.files.getValue("default").read(SyncEngine.MAIN)!!
         b.sync()
         b.files.getValue("default").write(SyncEngine.MAIN, state)
         b.crash()
         settle(b, a)
-        assertEquals("три", b.tree())
-        assertEquals("три", a.tree())
+        assertEquals("three", b.tree())
+        assertEquals("three", a.tree())
         assertQuiet(a, b)
     }
 
@@ -464,14 +464,14 @@ class SyncDevicesTest {
 
     // ───────────────────────────── tabs of other devices ─────────────────────────────
 
-    private fun tab(id: String?, url: String) = SharedTab(id, url, "Т")
+    private fun tab(id: String?, url: String) = SharedTab(id, url, "T")
 
     @Test fun tabsOfAnotherDeviceAreSeenAndClosedThere() {
         val a = pc()
         val b = phone()
         a.tabs = listOf(tab("1", "https://one/"), tab("2", "https://two/"))
         settle(a, b)
-        assertEquals("Устройство aaa", b.others.shown().getValue("aaa").name)
+        assertEquals("Device aaa", b.others.shown().getValue("aaa").name)
         assertEquals(a.tabs, b.others.shown().getValue("aaa").tabs)
         assertFalse("nothing is asked — no file", "q-default" in b.ownFiles())
         cloud.read.clear()
@@ -563,7 +563,7 @@ class SyncDevicesTest {
         a.sync()
         assertEquals(mapOf(SyncKind.Bookmarks to 2, SyncKind.Settings to 1), a.engine.report().sent)
         b.sync()
-        assertEquals(mapOf("Устройство aaa" to mapOf(SyncKind.Bookmarks to 2, SyncKind.Settings to 1)), b.engine.report().got)
+        assertEquals(mapOf("Device aaa" to mapOf(SyncKind.Bookmarks to 2, SyncKind.Settings to 1)), b.engine.report().got)
         settle(a, b)
         assertTrue(a.engine.report().isEmpty)
         assertTrue(b.engine.report().isEmpty)
@@ -709,7 +709,7 @@ class SyncDevicesTest {
         settle(a, b)
         cloud.author = "bbb"
         b.engine.test()
-        assertEquals(listOf("Устройство aaa"), b.engine.devices.map { it.name })
+        assertEquals(listOf("Device aaa"), b.engine.devices.map { it.name })
         b.engine.deleteOwn()
         assertTrue(b.ownFiles().isEmpty())
         assertEquals("x", b.tree())
@@ -759,7 +759,7 @@ class SyncDevicesTest {
         val a = pc()
         val b = phone()
         val keys = ProfileVault.create("1234")
-        a.addProfile(ProfileInfo("p1", "Тайный", createdUtc = "2026-01-01T00:00:00Z"))
+        a.addProfile(ProfileInfo("p1", "Secret", createdUtc = "2026-01-01T00:00:00Z"))
         a.setPassword("p1", keys.crypto, keys.privateKey)
         settle(a, b)
         b.setPassword("p1", keys.crypto, keys.privateKey)
@@ -776,7 +776,7 @@ class SyncDevicesTest {
         assertEquals(1, b.content("p-p1")[0].toInt())
         assertTrue(b.engine.skipped.isEmpty())
         settle(a, b)
-        assertEquals("Тайный", a.profile("p1")!!.name)
+        assertEquals("Secret", a.profile("p1")!!.name)
         assertEquals(keys.crypto, a.profile("p1")!!.crypto)
     }
 
@@ -837,8 +837,8 @@ class SyncDevicesTest {
         val b = phone()
         b.link("x")
         val name = "mybrowser/devices/zzz/manifest"
-        cloud.files[name] = SyncCrypto.seal(TestDevice.KEY, name, SyncManifest("Новый ПК", "", emptyMap(), 2).toJson().toByteArray())
-        assertTrue(assertThrows(SyncException::class.java) { b.sync() }.message!!.contains("Новый ПК"))
+        cloud.files[name] = SyncCrypto.seal(TestDevice.KEY, name, SyncManifest("New PC", "", emptyMap(), 2).toJson().toByteArray())
+        assertTrue(assertThrows(SyncException::class.java) { b.sync() }.message!!.contains("New PC"))
         assertTrue(b.ownFiles().isEmpty())
     }
 

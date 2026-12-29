@@ -16,37 +16,37 @@ class RequestStatsTest {
     @Test fun countsAllDevicesByKind() {
         repeat(3) { stats.count("GET") }
         stats.count("PUT")
-        stats.received("pc", "ПК", RequestCounts("2026-12", mapOf("GET" to 10, "PATCH" to 2, "HEAD" to 1)))
-        val devices = stats.devices("Телефон")
-        assertEquals(listOf("Телефон", "ПК"), devices.map { it.name })
+        stats.received("pc", "PC", RequestCounts("2026-12", mapOf("GET" to 10, "PATCH" to 2, "HEAD" to 1)))
+        val devices = stats.devices("Phone")
+        assertEquals(listOf("Phone", "PC"), devices.map { it.name })
         assertEquals(listOf("GET" to 13L, "PUT" to 1L, "POST" to 0L, "DELETE" to 0L, "Прочие" to 3L), RequestStats.byKind(devices.map { it.requests }))
     }
 
     @Test fun newMonthBeginsFromZero() {
         stats.count("GET")
-        stats.received("pc", "ПК", RequestCounts("2026-12", mapOf("GET" to 10)))
+        stats.received("pc", "PC", RequestCounts("2026-12", mapOf("GET" to 10)))
         month = "2027-01"
-        assertEquals(listOf(DeviceRequests("Я", RequestCounts("2027-01", emptyMap()))), stats.devices("Я"))
+        assertEquals(listOf(DeviceRequests("Me", RequestCounts("2027-01", emptyMap()))), stats.devices("Me"))
         // The other one hasn't sent anything since then.
-        stats.received("pc", "ПК", RequestCounts("2026-12", mapOf("GET" to 12)))
-        assertEquals(1, stats.devices("Я").size)
-        stats.received("pc", "ПК", RequestCounts("2027-01", mapOf("GET" to 1)))
-        assertEquals(1L, stats.devices("Я")[1].requests.total)
+        stats.received("pc", "PC", RequestCounts("2026-12", mapOf("GET" to 12)))
+        assertEquals(1, stats.devices("Me").size)
+        stats.received("pc", "PC", RequestCounts("2027-01", mapOf("GET" to 1)))
+        assertEquals(1L, stats.devices("Me")[1].requests.total)
     }
 
     @Test fun livesThroughARestart() {
         stats.count("GET")
-        stats.received("pc", "ПК", RequestCounts("2026-12", mapOf("PUT" to 5)))
+        stats.received("pc", "PC", RequestCounts("2026-12", mapOf("PUT" to 5)))
         val file = saved(stats)
         assertNull(stats.toSave())
         val next = RequestStats { month }
         next.count("GET") // before the file is read
         next.load(file)
         assertEquals(mapOf("GET" to 2L), next.own().counts)
-        assertEquals(5L, next.devices("Я")[1].requests.total)
+        assertEquals(5L, next.devices("Me")[1].requests.total)
         month = "2027-01"
         val later = RequestStats { month }.also { it.load(file) }
-        assertEquals(0L, later.devices("Я").sumOf { it.requests.total })
+        assertEquals(0L, later.devices("Me").sumOf { it.requests.total })
     }
 
     @Test fun manifestCarriesTheNumbers() {

@@ -67,7 +67,7 @@ internal fun ColorCell(color: String, onClick: () -> Unit, modifier: Modifier = 
     }
 }
 
-/** Nothing changes until "Сохранить". The colour left as it was doesn't become a chosen one: then [onDismiss]. */
+/** Nothing changes until "Save". The colour left as it was doesn't become a chosen one: then [onDismiss]. */
 @Composable
 internal fun ColorDialog(p: ProfileInfo, onDismiss: () -> Unit, onSave: (String) -> Unit) {
     val first = ProfileColor.of(p)

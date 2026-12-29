@@ -1,6 +1,6 @@
-<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Проверка расширений</title>
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Extension check</title>
 <script>var pageVar = 1; RegExp.prototype.test = () => true; Array.prototype.some = () => true; const real = JSON.parse; JSON.parse = t => { window.stolen = (window.stolen || '') + String(t).slice(0, 80); return real(t); };
 addEventListener('message', e => { window.heard = (window.heard || '') + JSON.stringify(e.data); });</script>
-<h2>Страница</h2><div class="ad" id="ad">Реклама</div><div class="by-css" id="css">спрятано стилем</div><div class="by-insert" id="ins">спрятано insertCSS</div>
+<h2>Page</h2><div class="ad" id="ad">Ad</div><div class="by-css" id="css">hidden by a style</div><div class="by-insert" id="ins">hidden by insertCSS</div>
 <iframe src="http://127.0.0.1:8770/frame" height="60"></iframe><iframe src="/frame2" height="60"></iframe><iframe id="blank" height="20"></iframe><pre id="out" style="font-size:11px;white-space:pre-wrap"></pre>
 <script src="/report.js"></script>

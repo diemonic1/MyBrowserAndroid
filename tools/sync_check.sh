@@ -1,8 +1,8 @@
-# Проверка синхронизации на телефоне без настоящего облака (docs/agents/SYNC.md). Из корня, после testDebugUnitTest:  . tools/sync_check.sh
-# s3_up — хранилище и второе «устройство» на этом компьютере; peer команда — что делает второе устройство (SyncPeer.kt); s3 _ls|_log|_mode?… ; s3_down.
+# Sync check on the phone without a real cloud (docs/agents/SYNC.md). From the root, after testDebugUnitTest:  . tools/sync_check.sh
+# s3_up: the storage and the second "device" on this computer; peer command: what the second device does (SyncPeer.kt); s3 _ls|_log|_mode?… ; s3_down.
 . tools/phone.sh
 S=.cache/s3; mkdir -p $S
-# Выдуманные ключи, новые для каждой проверки. Ничего общего с настоящими.
+# Made-up keys, new for each check. Nothing in common with real ones.
 s3_conf(){ python -c "
 import secrets
 print('endpoint=http://127.0.0.1:9100\nregion=test-1\nbucket=check\nfolder=mybrowser-test\nkey=fake'+secrets.token_hex(4)+'\nsecret='+secrets.token_hex(12)+'\npassword=probe'+secrets.token_hex(4))" > $S/conf; }
@@ -17,14 +17,14 @@ peer_up(){ local k=app/build/tmp/kotlin-classes m="$(cygpath -m "${GRADLE_USER_H
 peer(){ exec 3<>/dev/tcp/127.0.0.1/9101; echo "$*" >&3; cat <&3; exec 3>&-; }
 s3(){ curl -s "http://127.0.0.1:9100/$1"; }
 s3_down(){ peer exit; s3 _exit; adb reverse --remove tcp:9100; rm -f $S/conf; }
-# put файл путь — положить файл из .cache/s3 в данные приложения (после save_data и stop).
+# put file path: put a file from .cache/s3 into the app data (after save_data and stop).
 put () 
 { 
     adb shell "run-as $PKG sh -c 'cat > files/data/$2'" < $S/$1
 }
-# type_in текст — в поле с курсором вместо того, что там было; потом «Далее».
+# type_in text: into the field with the cursor instead of what was there; then "Next".
 type_in(){ inp keycombination 113 29; inp keyevent 67; [ -z "$1" ] || inp text "$1"; inp keyevent 61; sleep 0.4; }
-# На экране «Синхронизация» (отключена): заполнить поля выдуманными данными.
+# On the "Sync" screen (disconnected): fill the fields with made-up data.
 fill(){ tap 540 479 1; for k in endpoint region '' bucket folder key secret; do type_in "$([ -n "$k" ] && conf $k)"; done; type_in Probe; type_in "${1:-$(conf password)}"; }
 down(){ inp swipe 540 1900 540 500 200; sleep 0.8; }
 up(){ inp swipe 540 500 540 1900 200; sleep 0.8; }

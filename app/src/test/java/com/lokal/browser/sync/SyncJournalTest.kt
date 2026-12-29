@@ -9,7 +9,7 @@ import org.junit.Test
 
 class SyncJournalTest {
     @get:Rule val russian = Russian()
-    private val report = SyncReport(mapOf(SyncKind.Bookmarks to 2, SyncKind.Settings to 1), mapOf("ПК" to mapOf(SyncKind.Tabs to 7)))
+    private val report = SyncReport(mapOf(SyncKind.Bookmarks to 2, SyncKind.Settings to 1), mapOf("PC" to mapOf(SyncKind.Tabs to 7)))
 
     @Test fun kindsOfRecords() {
         // The order of a folder changes with its bookmark, but alone it is a change too.
@@ -22,8 +22,8 @@ class SyncJournalTest {
     }
 
     @Test fun words() {
-        assertEquals(listOf("Отправлено: закладки — 2, настройки — 1", "Получено с «ПК»: вкладки — 7"), report.lines())
-        assertEquals(listOf("Закрыто вкладок по просьбе другого устройства: 1", "Ошибка: Нет связи"), SyncReport(closed = 1, error = "Нет связи").lines())
+        assertEquals(listOf("Отправлено: закладки — 2, настройки — 1", "Получено с «PC»: вкладки — 7"), report.lines())
+        assertEquals(listOf("Закрыто вкладок по просьбе другого устройства: 1", "Ошибка: No connection"), SyncReport(closed = 1, error = "No connection").lines())
     }
 
     @Test fun keepsTheLastOnesAndNothingEmpty() {

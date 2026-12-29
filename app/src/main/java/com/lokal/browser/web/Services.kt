@@ -18,7 +18,7 @@ import java.io.IOException
 import java.net.URI
 
 /**
- * Popular services among the suggestions (PC SiteSuggest.cs, ServiceList.cs): «вк» → vk.ru, «фигма» → figma.com. Links to sites come with the
+ * Popular services among the suggestions (PC SiteSuggest.cs, ServiceList.cs): a short or Russian name → vk.ru, figma.com. Links to sites come with the
  * search engines' suggestions; both are asked whatever is chosen for searching, each doesn't know everything. What neither gives, or gives
  * wrong, is in a small list of our own, which wins. The list is a copy of the PC's: change both.
  */
@@ -34,7 +34,7 @@ object Services {
         val names = names.split(',')
     }
 
-    /** Typed whole — first, then those whose name begins so, then those with such a word («диск» → Google Диск, Яндекс Диск). */
+    /** Typed whole — first, then those whose name begins so, then those with such a word (Russian for "disk" → Google Drive, Yandex Disk). */
     fun own(typed: String): List<Suggestion> {
         val variants = listOf(typed.lowercase(), KeyboardLayout.toRussian(typed), KeyboardLayout.toEnglish(typed)).distinct()
         return ALL.map { it to rank(it.names, variants) }.filter { it.second > 0 }.sortedByDescending { it.second }
@@ -178,7 +178,7 @@ object ServiceIcons {
     private val recent = Recent<String>(100)
     private val asked = HashSet<String>()
 
-    /** Sections of a site (Google Таблицы, Яндекс Карты) have icons of their own. */
+    /** Sections of a site (Google Sheets, Yandex Maps) have icons of their own. */
     private fun isWhole(s: Suggestion) = s.icon == null && '/' !in Services.address(s.url!!)
 
     fun of(s: Suggestion): ImageBitmap? = (if (isWhole(s)) SiteIcons.of(s.url!!) else null) ?: icons[s.url!!]

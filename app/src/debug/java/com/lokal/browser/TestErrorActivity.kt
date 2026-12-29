@@ -23,7 +23,7 @@ class TestErrorActivity : Activity() {
                 return
             }
         }
-        val error = IllegalStateException("Пробная ошибка MyBrowser для Android: https://example.com/secret, user@example.com, /storage/emulated/0/x.txt")
+        val error = IllegalStateException("Trial MyBrowser error for Android: https://example.com/secret, user@example.com, /storage/emulated/0/x.txt")
         if (intent.getBooleanExtra("crash", false)) throw error
         ErrorReports.report(error, unhandled = false)
     }

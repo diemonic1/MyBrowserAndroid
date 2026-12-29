@@ -1,15 +1,15 @@
-# Этап 4 — что проверить руками
+# Stage 4 — what to check by hand
 
-Сборка 1.0.25 уже на телефоне.
+Build 1.0.25 is already on the phone.
 
-1. Открыть 4–5 сайтов, нажать на число вкладок → карточки со снимками. Самая новая — справа внизу, пустое место бывает только слева вверху.
-2. Текущая вкладка обведена белым. Нажать на другую карточку → открывается этот сайт.
-3. Крестик → вкладка закрывается, остальные плавно сдвигаются, внизу «Вкладка закрыта · Вернуть» на 5 секунд.
-4. Смахнуть карточку влево или вправо → закрывается. Сдвинуть немного и отпустить → возвращается на место.
-5. Закрыть две-три подряд и нажать «Вернуть» → возвращаются все на свои места.
-6. Лупа слева сверху → набрать часть названия или адреса → остаются подходящие. «Назад» закрывает поиск.
-7. Закрыть все → «Нет открытых вкладок» и кнопка «Новая вкладка».
-8. Перезапустить приложение → снимки на месте.
+1. Open 4–5 sites, tap the tab count → cards with snapshots. The newest is at the bottom right, empty space occurs only at the top left.
+2. The current tab is outlined in white. Tap another card → that site opens.
+3. The cross → the tab closes, the others shift smoothly, "Tab closed · Undo" at the bottom for 5 seconds.
+4. Swipe a card left or right → it closes. Move it a little and release → it returns to its place.
+5. Close two or three in a row and tap "Undo" → all return to their places.
+6. The magnifier at the top left → type part of a title or address → the matching ones remain. "Back" closes the search.
+7. Close all → "No open tabs" and the "New tab" button.
+8. Restart the app → snapshots in place.
 
-У вкладок, открытых до этой сборки, снимок появится после первого просмотра, до этого на карточке значок сайта.
-«История» и «Закладки» внизу пока отвечают «Пока не готово» (этап 6).
+Tabs opened before this build get a snapshot after the first viewing, until then the card has the site icon.
+"History" and "Bookmarks" at the bottom answer "Not ready yet" for now (stage 6).

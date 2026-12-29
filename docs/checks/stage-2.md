@@ -1,15 +1,15 @@
-# Этап 2 — что проверить руками
+# Stage 2 — what to check by hand
 
-Сборка 1.0.17 уже на телефоне.
+Build 1.0.17 is already on the phone.
 
-1. Нажать «Найти или открыть», набрать слово → над полем подсказки; выбрать → поиск в Google в новой вкладке.
-2. Набрать адрес (`ya.ru`) → открывается сайт. Нажать на адрес → виден полностью и выделен.
-3. Листать страницу вниз → панель прячется, вверх → возвращается. Страница при этом не прыгает.
-4. Потянуть страницу вниз от самого верха → выезжает круглая стрелка, отпустить → страница обновляется.
-5. Открыть 3–4 сайта (плюс в квадрате → новый адрес), переключаться через счётчик → страницы на месте, без загрузки заново.
-6. Смахнуть приложение из недавних, открыть снова → главный экран, счётчик тот же, вкладки открываются, «Назад» внутри вкладки работает.
-7. Начать печатать в поле на сайте → панель не мешает, поле видно над клавиатурой.
-8. Включить авиарежим, обновить страницу → понятное сообщение «Нет интернета».
-9. Сайты, которыми пользуетесь каждый день: вход, ссылки, лента.
+1. Tap "Search or type URL", type a word → suggestions above the field; choose → a Google search in a new tab.
+2. Type an address (`ya.ru`) → the site opens. Tap the address → shown in full and selected.
+3. Scroll the page down → the panel hides, up → returns. The page does not jump.
+4. Pull the page down from the very top → a round arrow slides out, release → the page reloads.
+5. Open 3–4 sites (plus in a square → new address), switch through the counter → pages in place, without reloading.
+6. Swipe the app from recents, open again → home screen, the counter the same, tabs open, "Back" inside a tab works.
+7. Start typing in a field on a site → the panel does not get in the way, the field is visible above the keyboard.
+8. Turn on airplane mode, reload the page → a clear message "No internet".
+9. The sites you use every day: sign-in, links, feed.
 
-Ещё не работают (свои этапы): отправка файлов, скачивание, видео на весь экран, микрофон, «+», карточки вкладок.
+Not working yet (their own stages): file upload, downloading, fullscreen video, microphone, "+", tab cards.

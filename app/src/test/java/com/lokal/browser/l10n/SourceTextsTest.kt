@@ -15,8 +15,6 @@ class SourceTextsTest {
 
     /** Russian that stays in the code: which strings of which file, and why. */
     private val allowed = mapOf(
-        // Masks in error reports: read by the developer, and reports are grouped with them.
-        "errors/ErrorText.kt" to Regex("<\\p{IsCyrillic}+>"),
         // What people type to find a service.
         "web/Services.kt" to Regex("(?!.*\\p{Lu})[\\p{IsCyrillic}a-z0-9 ,]+"),
         // The keyboard: a word typed in another layout.
@@ -29,28 +27,28 @@ class SourceTextsTest {
 
     @Test fun everyKeyInTheCodeHasAText() {
         val missing = used().filter { (key, _) -> key !in texts }
-        assertTrue("Нет в ru.json: $missing", missing.isEmpty())
+        assertTrue("Missing in ru.json: $missing", missing.isEmpty())
     }
 
     @Test fun everyTextIsUsed() {
         val used = used().map { it.first }.toSet()
         val prefixes = sources.values.flatMap { Regex("// l10n-keys: ([\\w.*, ]+)").findAll(it).toList() }.flatMap { it.groupValues[1].split(',') }.map { it.trim().removeSuffix("*") }
         val extra = texts.filter { key -> key !in used && prefixes.none { it.isNotEmpty() && key.startsWith(it) } }
-        assertTrue("Лишние в ru.json: $extra", extra.isEmpty())
+        assertTrue("Extra in ru.json: $extra", extra.isEmpty())
     }
 
     @Test fun keysAreLiteral() {
         val computed = sources.filter { (_, t) -> "// l10n-keys:" !in t }.flatMap { (f, t) -> Regex("\\bL\\.(t|date)\\((?!\\s*\"[^\"$]*\")").findAll(t).map { "${f.name}: ${t.substring(it.range.first).take(40)}" } }
-        assertTrue("Ключ должен быть строкой (или нужен комментарий // l10n-keys:): $computed", computed.isEmpty())
+        assertTrue("A key must be a string (or a // l10n-keys: comment is needed): $computed", computed.isEmpty())
     }
 
     @Test fun keysAndPluralsAreInOrder() {
         for (key in texts) {
-            assertTrue("Ключ $key: area.name маленькими буквами", Regex("[a-z][a-z0-9_]*(\\.[a-z0-9_]+)+").matches(key))
+            assertTrue("Key $key: area.name in lowercase letters", Regex("[a-z][a-z0-9_]*(\\.[a-z0-9_]+)+").matches(key))
             val value = russian.get(key)
-            if (value is JSONObject) assertEquals("Формы $key", setOf("one", "few", "many", "other"), value.keys().asSequence().toSet()) else assertTrue("$key — не текст", value is String)
+            if (value is JSONObject) assertEquals("Forms of $key", setOf("one", "few", "many", "other"), value.keys().asSequence().toSet()) else assertTrue("$key is not a text", value is String)
         }
-        assertEquals("Одна строка на ключ", russian.length() + 2, file.trimEnd().lines().size)
+        assertEquals("One line per key", russian.length() + 2, file.trimEnd().lines().size)
         assertTrue("BOM", !file.startsWith("\uFEFF"))
     }
 
@@ -59,7 +57,19 @@ class SourceTextsTest {
             val allow = allowed.entries.firstOrNull { f.invariantSeparatorsPath.endsWith("/" + it.key) }?.value
             literals(t).filter { CYRILLIC.containsMatchIn(it) && allow?.matches(it) != true }.map { "${f.name}: «$it»" }
         }
-        assertTrue("Текст в коде — вынести в ru.json: $left", left.isEmpty())
+        assertTrue("Text in code, move it to ru.json: $left", left.isEmpty())
+    }
+
+    /** CLAUDE.md, "Language: English only": other languages live only in the translation files. Strings of the program are checked above, samples in tests may be in any language. */
+    @Test fun commentsAndNamesAreInEnglish() {
+        val stringOrComment = Regex("(//[^\\n]*|/\\*.*?\\*/)|\"\"\".*?\"\"\"|\"(?:\\\\.|\\$\\{(?:[^{}\"\\n]|\"[^\"\\n]*\")*\\}|[^\"\\\\\\n])*\"|'(?:\\\\.|[^'\\\\\\n])*'", RegexOption.DOT_MATCHES_ALL)
+        val files = File("src").walk().filter { it.extension in setOf("kt", "js") } + File("../tools").walk().filter { it.extension in setOf("sh", "py", "js", "mjs") } + File("..").listFiles()!!.filter { it.extension in setOf("ps1", "kts") }
+        val left = files.flatMap { f ->
+            val text = f.readText()
+            val rest = if (f.extension in setOf("kt", "js", "mjs", "kts")) stringOrComment.replace(text) { m -> if (m.groupValues[1].isNotEmpty()) m.value else "\n".repeat(m.value.count { it == '\n' }) } else text
+            rest.lines().withIndex().filter { CYRILLIC.containsMatchIn(it.value) }.map { "${f.name}:${it.index + 1}: ${it.value.trim()}" }
+        }.toList()
+        assertTrue("Only English in comments, names and scripts:\n" + left.joinToString("\n"), left.isEmpty())
     }
 
     @Test fun literalsAreFound() {

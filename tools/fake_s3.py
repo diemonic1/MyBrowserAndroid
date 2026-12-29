@@ -1,8 +1,8 @@
-"""Поддельное хранилище S3 для проверок синхронизации (docs/agents/SYNC.md). Только 127.0.0.1, данные в памяти, подпись проверяется.
+"""A fake S3 storage for sync checks (docs/agents/SYNC.md). 127.0.0.1 only, data in memory, the signature is checked.
 
-python tools/fake_s3.py файл-настроек порт   — ключи: key, secret, bucket, region
-Управление (без подписи): /_ls — файлы, /_log — журнал и его очистка, /_mode?... — сбои: fail=код или drop (оборвать), after=сколько
-запросов ещё пропустить, only=метод, delay=секунды на запрос; без параметров — всё в порядке. /_exit — остановить.
+python tools/fake_s3.py settings-file port   (keys: key, secret, bucket, region)
+Control (unsigned): /_ls: files, /_log: the log and its clearing, /_mode?...: failures: fail=code or drop (cut off), after=how many
+requests to let through first, only=method, delay=seconds per request; without parameters, everything is fine. /_exit: stop.
 """
 import datetime, hashlib, hmac, os, sys, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -70,7 +70,7 @@ class Handler(BaseHTTPRequestHandler):
         stamp = datetime.datetime.now().strftime('%H:%M:%S.%f')[:-3]
         line = f'{stamp} {self.command} {name[len(conf["bucket"]) + 2:]}{"?" + url.query if url.query else ""} {len(body)}'
         if trouble:
-            log.append(line + ' СБОЙ')
+            log.append(line + ' FAIL')
             if 'drop' in m:
                 self.close_connection = True
                 return self.connection.close()

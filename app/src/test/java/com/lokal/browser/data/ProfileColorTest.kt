@@ -10,7 +10,7 @@ import kotlin.random.Random
 /** The colour counted from the id against the PC's examples — SyncVectorsTest; on several devices — ProfileColorSyncTest. */
 class ProfileColorTest {
     @Test fun chosenColourGoesBeforeTheCountedOne() {
-        val p = ProfileInfo("p1", "Работа")
+        val p = ProfileInfo("p1", "Work")
         assertEquals(ProfileColor.default("p1"), ProfileColor.of(p))
         assertEquals("#FF0000", ProfileColor.of(p.copy(color = "#ff0000")))
         assertEquals(ProfileColor.default("p1"), ProfileColor.of(p.copy(color = "red")))
@@ -23,7 +23,7 @@ class ProfileColorTest {
         for (c in listOf("#000000", "#0000FF", "#FF0000", "#A0A0A0")) assertFalse(c, ProfileColor.needsDarkLetter(c))
     }
 
-    /** Otherwise "Сохранить" without a move would change the colour. */
+    /** Otherwise "Save" without a move would change the colour. */
     @Test fun thePaletteGivesBackTheSameColour() {
         val random = Random(1)
         val all = ProfileColor.PALETTE + listOf("#000000", "#FFFFFF", "#808080", "#010000", "#FEFFFF") + List(20_000) { "#%06X".format(random.nextInt(0x1000000)) }

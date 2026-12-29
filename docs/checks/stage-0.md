@@ -1,7 +1,7 @@
-# Этап 0 — что проверить руками
+# Stage 0 — what to check by hand
 
-Сборка 1.0.10 уже на телефоне.
+Build 1.0.10 is already on the phone.
 
-1. Открыть MyBrowser — открывается Google. Имени приложения сайты больше не видят.
-2. На странице Google нажать «Войти» и войти в свой аккаунт — вход проходит. Если Google пишет «Возможно, этот браузер
-   или приложение небезопасны» — сообщить агенту: в плане есть запасной вариант (1.14, п. 2).
+1. Open MyBrowser — Google opens. Sites no longer see the app name.
+2. On the Google page tap "Sign in" and sign in to your account — the sign-in works. If Google writes "This browser
+   or app may not be secure" — tell the agent: the plan has a fallback (1.14, item 2).

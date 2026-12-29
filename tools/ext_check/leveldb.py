@@ -1,4 +1,4 @@
-"""Данные расширения, как их отдаёт ПК (x-…, SYNC.md 5.4): python tools/ext_check/leveldb.py итог.zip '{"hide": false}' — журнал LevelDB в zip."""
+"""Extension data as the PC gives it out (x-…, SYNC.md 5.4): python tools/ext_check/leveldb.py out.zip '{"hide": false}': a LevelDB log in a zip."""
 import json, struct, sys, zipfile
 def crc32c(b):
     c = 0xffffffff

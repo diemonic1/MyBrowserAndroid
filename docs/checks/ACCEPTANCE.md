@@ -1,56 +1,56 @@
-# Итоговая проверка руками
+# Final check by hand
 
-Последняя сборка уже на телефоне. Идти сверху вниз; подробности и редкие случаи — `stage-<N>.md` в этой папке. Не сошлось — записать номер пункта и сайт.
+The latest build is already on the phone. Go from top to bottom; details and rare cases are in `stage-<N>.md` in this folder. Something does not match — note the item number and the site.
 
-## 1. Без подготовки
-1. Открыть браузер → главный экран: часы и дата, цвет — под картинку; фон, входы на сайты на месте.
-2. Удержать фон → столбики 2/3/4 (в два — капсулы с цветом значка), своя картинка, «Изменить кнопки». Со светлой картинкой часы и значки телефона читаются. (3)
-3. Потянуть главный экран вниз → вместо часов кнопки, вверх → обратно, ещё раз вверх → вкладки. Под нижней панелью они видны размытыми. Удержать кнопку и повести → переставляется, в том числе в два столбика. (3)
-   Настройки → «Погода»: включить, выбрать город → под датой температура и значок; размер меняется; нажатие на погоду → Яндекс Погода этого города.
-4. Набрать слово и адрес сайта → подсказки (закладки, популярные сервисы, поиск), сайт. На странице нажать на поле → над адресом «Удалить» и «Копировать». Полоска загрузки — над нижней панелью. Листать вниз → панель прячется, вверх → возвращается; страница плавно меняет высоту, нижние кнопки сайта всегда видны. На короткой странице (вход Cloud.ru) не прячется. (2)
-5. Обычные свои сайты: вход, лента, видео (YouTube, Яндекс Видео), видео на весь экран, карта. Яндекс Музыка → вкладка не висит на `appmetrica`. Потянуть страницу вниз → обновилась. (2, 5)
-6. Открыть 4–5 сайтов → число вкладок → карточки; крестик, смахивание, «Вернуть», поиск слева внизу. (4)
-7. Закрыть браузер из недавних и открыть → вкладки, история и закладки на месте. (2, 6)
-8. «☰» на странице: перевод, поиск на странице, версия для ПК, «Поделиться», закладка. (7)
-9. История: дни, поиск, удаление записи. Закладки: папка, перенос, перестановка пальцем. (6)
-10. «+» → фото с камеры и из галереи → результаты. Микрофон → сказать → поиск. (7)
-11. Отправить фото на сайт; скачать файл → уведомление, «Загрузки», файл открывается. (5)
-12. Удержать ссылку и картинку → меню. Ссылка на Telegram или телефон → сначала вопрос. (5)
-13. Настройки → «Профили» → «Новый профиль» → пустой, без входов; задать пароль, свернуть на 5 минут → закрылся сам. Вернуться в «Основной» → всё прежнее. (8)
-14. Повернуть телефон на главном экране, странице и вкладках → ничего не пропало, страница не загрузилась заново.
-15. Настройки телефона → крупный шрифт → главный экран, «☰», настройки читаются. Вернуть шрифт.
-16. Авиарежим → обновить страницу → «Нет интернета»; выключить → открывается.
-17. Неделя обычной жизни → в «Батарее» телефона MyBrowser в фоне почти ничего не тратит.
+## 1. Without preparation
+1. Open the browser → home screen: clock and date, color to suit the picture; background and site logins in place.
+2. Long-press the background → columns 2/3/4 (with two — capsules with the icon color), own picture, "Edit buttons". With a light picture the clock and phone icons are readable. (3)
+3. Pull the home screen down → buttons instead of the clock, up → back, up once more → tabs. Under the bottom panel they are seen blurred. Long-press a button and drag → it moves, in two columns too. (3)
+   Settings → "Weather": turn on, choose a city → temperature and icon under the date; the size changes; a tap on the weather → Yandex Weather of that city.
+4. Type a word and a site address → suggestions (bookmarks, popular services, search), the site. On a page tap the field → "Delete" and "Copy" above the address. The loading bar is above the bottom panel. Scroll down → the panel hides, up → returns; the page changes height smoothly, the site's bottom buttons are always visible. On a short page (Cloud.ru sign-in) it does not hide. (2)
+5. Your usual sites: sign-in, feed, video (YouTube, Yandex Video), fullscreen video, map. Yandex Music → the tab does not hang on `appmetrica`. Pull the page down → it reloads. (2, 5)
+6. Open 4–5 sites → tab count → cards; the cross, swipe, "Undo", search at the bottom left. (4)
+7. Close the browser from recents and open → tabs, history and bookmarks in place. (2, 6)
+8. "☰" on a page: translation, find in page, desktop site, "Share", bookmark. (7)
+9. History: days, search, deleting a record. Bookmarks: folder, move, reorder by finger. (6)
+10. "+" → photo from the camera and from the gallery → results. Microphone → say → search. (7)
+11. Send a photo to a site; download a file → notification, "Downloads", the file opens. (5)
+12. Long-press a link and a picture → menu. A Telegram or phone link → a question first. (5)
+13. Settings → "Profiles" → "New profile" → empty, without logins; set a password, minimize for 5 minutes → it closed by itself. Return to "Main" → everything as before. (8)
+14. Rotate the phone on the home screen, a page and tabs → nothing lost, the page did not reload.
+15. Phone settings → large font → home screen, "☰", settings are readable. Put the font back.
+16. Airplane mode → reload a page → "No internet"; turn it off → it opens.
+17. A week of ordinary life → in the phone's "Battery" MyBrowser spends almost nothing in the background.
 
-- **Маленькое окно:** включить на YouTube видео со звуком → свернуть браузер → видео идёт в окошке; пауза, увеличить, крестик. То же с полного экрана и на других сайтах с видео.
-- **Вкладки при закрытии:** открыть на телефоне новую вкладку → сразу смахнуть браузер из недавних → через несколько секунд она видна на ПК среди вкладок телефона.
-- **Сохранённые страницы:** открыть страницу → «☰» → «Сохранить страницу» → включить режим полёта → «Настройки» → «Сохранённые страницы» → открыть. Slow Roads — поездить, сменить время года и машину.
-- **Чтение без интернета:** открыть 3–4 страницы, на каждой подождать секунд 10 → закрыть браузер → режим полёта → открыть их снова: текст и картинки на месте, снизу «Нет интернета, копия от …». Ссылка на другую открытую страницу и «Назад» работают.
-  Включить сеть → «Обновить» → живая страница. То же после открытия через мобильный интернет. Выключатель — «Настройки» → «Сохранённые страницы».
-- **Скриншот с прокруткой:** открыть длинную страницу, в том числе бесконечную ленту → «☰» → «Сделать скриншот с прокруткой» → снимок сразу, страница на прежнем месте; «Сохранить» и «Копировать» (вставить в мессенджер).
-- **Цвет профиля** — `profile-color.md`.
-- **Значки закладок** — как на ПК, во всех папках.
+- **Small window:** play a video with sound on YouTube → minimize the browser → the video plays in a small window; pause, enlarge, cross. The same from fullscreen and on other sites with video.
+- **Tabs on closing:** open a new tab on the phone → swipe the browser from recents at once → in a few seconds it is visible on the PC among the phone's tabs.
+- **Saved pages:** open a page → "☰" → "Save page" → turn on flight mode → "Settings" → "Saved pages" → open. Slow Roads — drive around, change the season and the car.
+- **Reading without internet:** open 3–4 pages, wait about 10 seconds on each → close the browser → flight mode → open them again: text and pictures in place, "No internet, copy from …" at the bottom. A link to another opened page and "Back" work.
+  Turn the network on → "Reload" → the live page. The same after opening over mobile internet. The switch is "Settings" → "Saved pages".
+- **Scrolling screenshot:** open a long page, an infinite feed too → "☰" → "Take scrolling screenshot" → the shot at once, the page at the same place; "Save" and "Copy" (paste into a messenger).
+- **Profile color** — `profile-color.md`.
+- **Bookmark icons** — as on the PC, in all folders.
 
-## 2. Нужны ваши данные
-18. **Bitwarden:** вход на сайте, во всплывающем окне входа, предложение сохранить новый пароль. (5, п. 1)
-19. **Браузер по умолчанию:** Настройки → «Браузер по умолчанию» → «Сделать MyBrowser» → ссылка из мессенджера открылась у нас. (5, п. 2)
-20. **uBlock Origin Lite или AdBlock** (одно из двух): поставить по ссылке из `stage-12.md`, пройти свои 5–10 сайтов и YouTube.
-21. **Steam Currency Converter:** поставить по ссылке из `stage-11.md`, включить → цены в вашей валюте.
-22. **Синхронизация**, строго по `stage-10.md`. **Рабочую ПК-версию к папке `mybrowser-test` не подключать:** настоящие данные уйдут в пробную папку, а пробные правки — в рабочую.
-    1. Телефон: папка `mybrowser-test`, новый пробный пароль → «Проверить связь» → «Включить» → «Всё синхронизировано».
-    2. Второй ПК — в отдельной учётной записи Windows, та же папка и пароль → закладки, история, профиль с паролем ходят в обе стороны.
-    3. Отключить с удалением копии, убрать пробное с телефона, закрыть MyBrowser на ПК и скопировать `%APPDATA%\MyBrowser`.
-    4. Рабочая папка и рабочий пароль → «Проверить связь» должен назвать ваш ПК; не назвал — не включать.
-    5. Вкладки: на ПК открыть сайт, подождать 5 минут или открыть там окно синхронизации → на телефоне меню синхронизации → «Вкладки» → капсула сверху → ПК. Нажать вкладку → копия здесь.
-       Крестик → закрылась и на ПК. И обратно: закрыть вкладку телефона с ПК.
-    6. Изменить закладку → кольцо у профиля белое, потом зелёное. Открыть сайт → кольцо не меняется. Без сети → красное. Журнал — в меню синхронизации.
-    7. «Статистика» там же: число запросов растёт, после отправки с ПК видны и его числа; на ПК — то же самое. 1 числа — с нуля.
-23. **D!EMONIC Ads Block** — после п. 22: «Расширения» → «С других устройств» → установить, включить → настройки как на ПК, реклама убирается. (11, п. 2)
-24. **Отчёты об ошибках:** пробный не отправлялся. Если при проверке что-то упадёт — посмотреть в BugSnag, что отчёт с пометкой Android и без личного.
-25. **Очистка «Данные сайтов»** выходит из всех аккаунтов: проверять, только если готовы войти заново. (7, п. 4)
+## 2. Your data is needed
+18. **Bitwarden:** sign-in on a site, in a pop-up sign-in window, an offer to save a new password. (5, item 1)
+19. **Default browser:** Settings → "Default browser" → "Make MyBrowser default" → a link from a messenger opened with us. (5, item 2)
+20. **uBlock Origin Lite or AdBlock** (one of the two): install by the link from `stage-12.md`, go through your own 5–10 sites and YouTube.
+21. **Steam Currency Converter:** install by the link from `stage-11.md`, enable → prices in your currency.
+22. **Sync**, strictly by `stage-10.md`. **Do not connect the working PC version to the `mybrowser-test` folder:** real data would go into the trial folder, and trial edits into the working one.
+    1. Phone: folder `mybrowser-test`, a new trial password → "Check connection" → "Turn on" → "Everything is synced".
+    2. A second PC — under a separate Windows account, the same folder and password → bookmarks, history, a password-protected profile travel both ways.
+    3. Turn off and delete the copy, remove the trial data from the phone, close MyBrowser on the PC and copy `%APPDATA%\MyBrowser`.
+    4. Working folder and working password → "Check connection" must name your PC; if it does not, do not turn on.
+    5. Tabs: on the PC open a site, wait 5 minutes or open the sync window there → on the phone the sync menu → "Tabs" → capsule on top → PC. Tap a tab → a copy here.
+       The cross → it closed on the PC too. And the reverse: close a phone tab from the PC.
+    6. Change a bookmark → the ring at the profile is white, then green. Open a site → the ring does not change. Without network → red. The journal is in the sync menu.
+    7. "Statistics" there too: the request count grows, after an upload from the PC its numbers are visible; on the PC the same. On the 1st they start from zero.
+23. **D!EMONIC Ads Block** — after item 22: "Extensions" → "From other devices" → install, enable → settings as on the PC, ads are removed. (11, item 2)
+24. **Error reports:** a trial one was not sent. If something crashes during the check, look in BugSnag that the report has the Android mark and nothing personal.
+25. **Clearing "Site data"** signs out of all accounts: check only if you are ready to sign in again. (7, item 4)
 
-## 3. Нужно ваше решение
-26. Какой блокировщик оставить и какие ещё расширения нужны.
-27. Подпись выпускной сборки — варианты в `docs/SPEC.md`, 18.
-28. ПК-версия: начинать ли с чистого листа при смене папки синхронизации, и править ли найденные в ней мелочи (там же).
-29. Что решил агент сам и можно поменять — `docs/SPEC.md`, 17.
+## 3. Your decision is needed
+26. Which blocker to keep and which other extensions are needed.
+27. Signing the release build — the options are in `docs/SPEC.md`, 18.
+28. PC version: whether to start from a clean slate when the sync folder changes, and whether to fix the small things found in it (same place).
+29. What the agent decided by itself and can be changed — `docs/SPEC.md`, 17.

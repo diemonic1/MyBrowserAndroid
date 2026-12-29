@@ -1,16 +1,16 @@
-# Этап 9 — что проверить руками
+# Stage 9 — what to check by hand
 
-Почти нечего: сделано ядро синхронизации, экрана у него нет, в приложении оно ещё не включено. Сборка 1.0.50 уже на телефоне.
+Almost nothing: the sync core is done, it has no screen, it is not enabled in the app yet. Build 1.0.50 is already on the phone.
 
-1. Браузер открывается и работает как раньше.
-2. Закладки → папки и порядок прежние.
+1. The browser opens and works as before.
+2. Bookmarks → folders and order as before.
 
-Обмен с облаком и ПК проверяется на этапе 10.
+Exchange with the cloud and the PC is checked at stage 10.
 
-## Чем проверено без вас
-- Все примеры из `sync-vectors.json` — на компьютере; на телефоне — те же, кроме отпечатка, id старой истории и двух из трёх запросов к хранилищу.
-- Все проверки «на двух устройствах» из `SYNC.md`, раздел 10, — тестами на компьютере, облако поддельное, в памяти. Тесты — `SyncDevicesTest`.
-- Клиент хранилища — на местном поддельном сервере: чтение, запись, список, удаление, отказы, перегрузка, обрыв, неверные ключи.
-- Скорость на телефоне — `docs/agents/SYNC.md`.
+## What it was checked with without you
+- All examples from `sync-vectors.json` on the computer; on the phone the same, except the fingerprint, the old history id and two of the three storage requests.
+- All "on two devices" checks from `SYNC.md`, section 10, by tests on the computer, the cloud is fake, in memory. The tests are `SyncDevicesTest`.
+- The storage client on a local fake server: read, write, list, delete, refusals, overload, interruption, wrong keys.
+- Speed on the phone — `docs/agents/SYNC.md`.
 
-Настоящее хранилище не использовалось, ключи и пароль не запрашивались и не читались.
+The real storage was not used, keys and password were neither requested nor read.

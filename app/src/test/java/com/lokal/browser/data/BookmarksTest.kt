@@ -8,8 +8,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class BookmarksTest {
-    private fun folder(id: String, parent: String = "") = Bookmark(id, "Папка $id", parent = parent)
-    private fun link(id: String, parent: String = "", url: String = "https://$id.ru/") = Bookmark(id, "Сайт $id", url, parent)
+    private fun folder(id: String, parent: String = "") = Bookmark(id, "Папка $id", parent = parent) // found by «gfgrf», the same word in the other layout
+    private fun link(id: String, parent: String = "", url: String = "https://$id.ru/") = Bookmark(id, "Site $id", url, parent)
     private fun tree(vararg b: Bookmark) = b.fold(Bookmarks()) { all, one -> all.put(one) }
     private fun Bookmarks.ids(folder: String = "") = inFolder(folder).map { it.id }
 
@@ -25,9 +25,9 @@ class BookmarksTest {
     }
 
     @Test fun changesInPlace() {
-        val r = some.put(some.items.getValue("a").copy(title = "Новое", from = "Chrome"))
+        val r = some.put(some.items.getValue("a").copy(title = "New", from = "Chrome"))
         assertEquals(listOf("a", "g"), r.ids("f"))
-        assertEquals("Новое" to "Chrome", r.items.getValue("a").let { it.title to it.from })
+        assertEquals("New" to "Chrome", r.items.getValue("a").let { it.title to it.from })
     }
 
     @Test fun movesBetweenFolders() {
@@ -83,7 +83,7 @@ class BookmarksTest {
     @Test fun searches() {
         assertEquals(listOf("b"), some.search("b.ru").map { it.id })
         assertEquals(listOf("f", "g"), some.search("gfgrf").map { it.id })
-        assertEquals(listOf("a"), some.search("a.RU сайт").map { it.id })
+        assertEquals(listOf("a"), some.search("a.RU site").map { it.id })
         assertEquals(listOf("f", "g"), some.path("g").map { it.id })
     }
 

@@ -1,22 +1,22 @@
-# Загрузки (`downloads/`)
+# Downloads (`downloads/`)
 
-- **Путь файла:** сайт предложил (`Browser.onDownload`) → свой вопрос (`Downloads.offers`, несколько сразу — один вопрос) → `Downloads.start` →
-  до трёх потоков → общая папка «Загрузки» (`SavedFile`, MediaStore; до конца файл помечен `IS_PENDING` и другим не виден). Android 8–9 — обычный
-  файл и разрешение на запись (не проверялось). Пункт «Скачать» в меню удержания вопроса не задаёт.
-- **Список** — `AppData.downloads` (`downloads.json` профиля, до 500), пишется при смене состояния. Ход — `Downloads.progress`, только в памяти.
-- **Источники:** `Web` — качаем сами (`HttpDownload`): cookies — из WebView, каждому сайту свои, перенаправления вручную; обрыв — продолжение
-  по `Range` + `If-Range`, иначе сначала; до 5 попыток подряд. `Bytes` — `data:`. `Page` — `blob:`, части по 1 МБ читает страница (`web/PageFiles.kt`).
-- **`blob:`** живёт только в странице: закрыли вкладку — загрузка обрывается, повторить нельзя. Скрипты и обходы — в `PageFiles`:
-  отложенный `revokeObjectURL`, имя из `<a download>` (WebView его не сообщает), строгий CSP — файл передаётся через поле `input`.
-- **Сервис** (`DownloadService`, `dataSync`): держит приложение живым, одно уведомление на все. Android 15+ даёт 6 часов в сутки → `stopBySystem`.
-  Приложение убито — при запуске такие загрузки «прервались», недокачанное удаляется (`afterStart`).
-  Чего нет в списке (инкогнито) — `SavedFile.cleanOnce`: раз за запуск и до первого нового файла удаляет свои записи с `IS_PENDING`. По adb они видны только запросом с `?includePending=1`.
-- Отказ от файла: страница больше ничего не предлагает, пока её не коснутся (`Page.offersRefused`).
-- `.apk` из списка не открываем: для этого нужно право «устанавливать неизвестные приложения», без просьбы пользователя его не добавляем.
+- **A file's path:** the site offered (`Browser.onDownload`) → own question (`Downloads.offers`, several at once — one question) → `Downloads.start` →
+  up to three threads → the shared "Downloads" folder (`SavedFile`, MediaStore; until finished the file is marked `IS_PENDING` and invisible to others). Android 8–9 — an ordinary
+  file and write permission (not checked). "Download" in the long-press menu asks no question.
+- **The list** is `AppData.downloads` (the profile's `downloads.json`, up to 500), written on a state change. Progress is `Downloads.progress`, in memory only.
+- **Sources:** `Web` — we download it ourselves (`HttpDownload`): cookies from the WebView, each site its own, redirects by hand; on a break — resume
+  by `Range` + `If-Range`, otherwise from the start; up to 5 attempts in a row. `Bytes` — `data:`. `Page` — `blob:`, the page reads 1 MB parts (`web/PageFiles.kt`).
+- **`blob:`** lives only in the page: close the tab and the download breaks off, it cannot be retried. Scripts and workarounds are in `PageFiles`:
+  delayed `revokeObjectURL`, the name from `<a download>` (WebView does not report it), strict CSP — the file is passed through an `input` field.
+- **The service** (`DownloadService`, `dataSync`): keeps the app alive, one notification for all. Android 15+ gives 6 hours a day → `stopBySystem`.
+  The app was killed — at launch such downloads are "interrupted", the partial file is deleted (`afterStart`).
+  What is not in the list (incognito) — `SavedFile.cleanOnce`: once per launch and before the first new file it deletes its own records with `IS_PENDING`. Over adb they are visible only with a query with `?includePending=1`.
+- Refusing a file: the page offers nothing more until it is touched (`Page.offersRefused`).
+- `.apk` from the list is not opened: it needs the "Install unknown apps" right, we do not add it without the user's request.
 
-## Не умеет
-- Файл в ответ на отправку формы (POST) и за окном «логин и пароль сервера»: WebView отдаёт только адрес, запрос делаем заново и без них.
-- Сайт со своим сертификатом («Всё равно открыть»): загрузка ему не доверяет.
+## Cannot do
+- A file in response to a form submission (POST) and behind the server's "username and password" window: WebView gives only the address, we make the request again without them.
+- A site with its own certificate ("Open anyway"): the download does not trust it.
 
-## Профили
-Cookies — из профиля WebView той загрузки; что бывает при закрытии профиля — `PROFILES.md`, «Загрузки».
+## Profiles
+Cookies come from the WebView profile of that download; what happens when a profile closes — `PROFILES.md`, "Downloads".

@@ -1,46 +1,46 @@
-# Тексты и языки
+# Texts and languages
 
-Тексты программы лежат в `app/src/main/assets/locales/<код>.json` (BCP 47: `ru`, `en`, `pt-BR`, `zh-Hans`). Один файл — один язык: программа
-сама находит всё, что есть в папке. `ru.json` — исходный, всегда полный. Код — `l10n/`: `L` (поиск текста, выбор языка), `LanguageMatch`, `Plurals`.
+The program texts are in `app/src/main/assets/locales/<code>.json` (BCP 47: `ru`, `en`, `pt-BR`, `zh-Hans`). One file — one language: the program
+finds everything in the folder by itself. `ru.json` is the source, always complete. The code is `l10n/`: `L` (text lookup, language choice), `LanguageMatch`, `Plurals`.
 
-Текст ищется так: выбранный язык → `en` → `ru` → сам ключ. Язык берётся из настроек («Настройки» → «Язык»), там же «Как в системе» —
-первый из языков телефона, для которого есть файл; нет ни одного — `en`, нет и его — `ru`. Выбор хранится только на этом телефоне.
+A text is looked up so: the chosen language → `en` → `ru` → the key itself. The language comes from the settings ("Settings" → "Language"), which also has "System default" —
+the first of the phone's languages that has a file; if none has one — `en`, and without that — `ru`. The choice is stored only on this phone.
 
-## Кто меняет программу
-- Видимого текста в коде нет: `L.t("tabs.closed_count", "count" to n)`. Подписи для чтения с экрана, уведомления и ошибки — тоже.
-- **Новый текст** — ключ только в `ru.json`, в свой раздел. Файлы других языков не трогать, их догонят переводчики.
-- **Изменился смысл или подстановки** — новый ключ, старый удалить: тогда перевод станет «отсутствующим», а не молча неверным.
-- **Поправили слог или опечатку** — ключ прежний.
-- Ключ — `раздел.имя`, по-английски, о роли, а не о словах. Одинаковые русские тексты с разной ролью (кнопка и заголовок) — разные ключи.
-- Предложение — целиком в одном ключе, с подстановками `{name}`; не склеивать из переведённых кусков.
-- Число с существительным — формы `{ "one": …, "few": …, "many": …, "other": … }` и `"count" to n`.
-- Ключ в коде — строкой. Собранный на ходу — только для маленького набора, рядом комментарий `// l10n-keys: раздел.*`.
-- `L.t` звать там, где текст показывают; не хранить в `val` объекта, enum или файла: язык меняется на ходу. В `remember` — добавить ключ `L.language`.
-- Даты — `L.date("dates.…")`, время — `L.time` (12 или 24 часа — по телефону, русский всегда 24), дробные числа — `L.number`. Числовые даты английского — в порядке региона телефона (`DatePatterns`). Сравнивать и хранить — не показанный текст, а код.
-- Тест, где нужны русские тексты: `@get:Rule val russian = Russian()`.
-- Непонятное вне программы (роль слова, предел длины) — пояснение по-английски в `docs/locales-notes.json`.
+## Who changes the program
+- No visible text in the code: `L.t("tabs.closed_count", "count" to n)`. Screen reader labels, notifications and errors too.
+- **New text** — the key only in `ru.json`, in its own section. Do not touch other languages' files, translators will catch them up.
+- **The meaning or placeholders changed** — a new key, delete the old one: then the translation becomes "missing", not silently wrong.
+- **Fixed wording or a typo** — the key stays.
+- A key is `section.name`, in English, about the role and not the words. Identical Russian texts with different roles (a button and a heading) — different keys.
+- A sentence is whole in one key, with placeholders `{name}`; do not glue it from translated pieces.
+- A number with a noun — the forms `{ "one": …, "few": …, "many": …, "other": … }` and `"count" to n`.
+- A key in the code is a string literal. Built on the fly only for a small set, with a comment `// l10n-keys: section.*` next to it.
+- Call `L.t` where the text is shown; do not keep it in a `val` of an object, enum or file: the language changes on the fly. In `remember` add the key `L.language`.
+- Dates — `L.date("dates.…")`, time — `L.time` (12 or 24 hours as on the phone, Russian always 24), fractional numbers — `L.number`. English numeric dates follow the order of the phone's region (`DatePatterns`). Compare and store the code, not the shown text.
+- A test that needs Russian texts: `@get:Rule val russian = Russian()`.
+- What is not clear outside the program (role of a word, length limit) — a note in English in `docs/locales-notes.json`.
 
-Следит `SourceTextsTest`: каждый ключ из кода есть в `ru.json`, лишних нет, русских строк в коде нет (исключения с причинами — в нём же).
-Другие языки тесты не проверяют.
+`SourceTextsTest` watches this: every key from the code is in `ru.json`, there are no extra ones, no Russian in the code, comments and names (exceptions with reasons are in it).
+Other languages are not checked by tests.
 
-## Переводчикам
-- Создать `app/src/main/assets/locales/<код>.json`. `ru.json`, код и списки не менять. Кодировка UTF-8 без BOM, отступ 2 пробела, строка на ключ,
-  порядок ключей — как в `ru.json`.
-- `@language` — название языка на нём самом, его видно в настройках.
-- `{name}` — подстановка: имя не переводить, место в предложении любое. `\n` — перенос строки.
-- Пояснения к ключам — `docs/locales-notes.json`. Значения `dates.*` кроме `today` и `yesterday` — образцы дат (`d MMMM, EEEE`): менять порядок и знаки, буквы оставить.
-- Формы числа — те, что есть в языке (`other` нужна всегда):
+## For translators
+- Create `app/src/main/assets/locales/<code>.json`. Do not change `ru.json`, code or lists. UTF-8 without BOM, indent of 2 spaces, one line per key,
+  key order as in `ru.json`.
+- `@language` is the language's name in itself, it is shown in the settings.
+- `{name}` is a placeholder: do not translate the name, its place in the sentence is free. `\n` is a line break.
+- Notes on keys — `docs/locales-notes.json`. The values of `dates.*` except `today` and `yesterday` are date patterns (`d MMMM, EEEE`): change order and punctuation, keep the letters.
+- Number forms are the ones the language has (`other` is always needed):
 
-| Языки | Формы |
+| Languages | Forms |
 |---|---|
-| русский, украинский, белорусский, польский | `one few many other` |
-| сербский, хорватский, боснийский, чешский, словацкий, литовский, румынский | `one few other` |
-| словенский | `one two few other` |
-| латышский | `zero one other` |
-| арабский | `zero one two few many other` |
-| иврит | `one two other` |
-| японский, китайский, корейский, вьетнамский, тайский, индонезийский, малайский | `other` |
-| остальные | `one other` (во французском и португальском `one` — и для нуля) |
+| Russian, Ukrainian, Belarusian, Polish | `one few many other` |
+| Serbian, Croatian, Bosnian, Czech, Slovak, Lithuanian, Romanian | `one few other` |
+| Slovenian | `one two few other` |
+| Latvian | `zero one other` |
+| Arabic | `zero one two few many other` |
+| Hebrew | `one two other` |
+| Japanese, Chinese, Korean, Vietnamese, Thai, Indonesian, Malay | `other` |
+| the rest | `one other` (in French and Portuguese `one` covers zero too) |
 
-- Непереведённый ключ лучше не добавлять: программа возьмёт английский или русский текст.
-- Проверка: `python tools/locales.py` — чего не хватает, что лишнее, где не сошлись подстановки и формы.
+- Better not add an untranslated key: the program will take the English or Russian text.
+- Check: `python tools/locales.py` — what is missing, what is extra, where placeholders and forms do not match.

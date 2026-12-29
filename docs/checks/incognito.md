@@ -1,41 +1,41 @@
-# Инкогнито — что проверить руками
+# Incognito — what to check by hand
 
-Нужна версия 1.0.138 или новее.
+Version 1.0.138 or newer is needed.
 
-## Главный экран
-1. Маска внизу посередине → экран плавно темнеет, крупная маска и строка, что не сохраняется. Ещё раз или «Назад» → обычный экран.
-2. В тёмном экране набрать слово, которое есть в истории → подсказок из истории нет, закладки и поисковик есть. Открыть сайт → вкладка инкогнито.
-3. Так же голосом, фото («+») и кнопкой главного экрана (потянуть вниз) → всё открывается в инкогнито.
+## Home screen
+1. The mask at the bottom middle → the screen darkens smoothly, a large mask and a line about what is not saved. Once more or "Back" → the ordinary screen.
+2. On the dark screen type a word that is in history → no suggestions from history, bookmarks and search engine are there. Open a site → an incognito tab.
+3. The same by voice, photo ("+") and a home screen button (pull down) → everything opens in incognito.
 
-## Страница
-4. Нижняя панель тёмно-серая, вместо значка профиля — маска, кольца синхронизации нет. Входа на свои сайты нет.
-5. «Назад» с первой страницы → снова тёмный главный экран.
-6. «+» на странице инкогнито → тёмный главный экран, следующая вкладка тоже инкогнито.
+## Page
+4. The bottom panel is dark grey, a mask instead of the profile icon, no sync ring. No logins on your own sites.
+5. "Back" from the first page → the dark home screen again.
+6. "+" on an incognito page → the dark home screen, the next tab is incognito too.
 
-## Ссылка
-7. На обычной странице удержать ссылку → сразу под «Открыть в новой вкладке» пункт «Открыть в режиме инкогнито» с маской. Нажать → страница открылась в инкогнито.
-8. «Назад» → прежняя страница на том же месте. То же с картинкой, которая сама — ссылка.
-9. Удержать номер телефона или адрес почты → такого пункта нет.
-10. На странице инкогнито удержать ссылку → «Открыть в новой вкладке» открывает тоже в инкогнито; отдельного пункта там нет.
-11. При открытом меню ссылки нажать «Назад» → закрылось только меню, страница на месте.
+## Link
+7. On an ordinary page long-press a link → right under "Open in new tab" the item "Open in Incognito" with a mask. Tap → the page opened in incognito.
+8. "Back" → the previous page at the same place. The same with a picture that is itself a link.
+9. Long-press a phone number or an e-mail address → there is no such item.
+10. On an incognito page long-press a link → "Open in new tab" opens in incognito too; there is no separate item there.
+11. With the link menu open press "Back" → only the menu closed, the page is in place.
 
-## Список вкладок
-12. Вкладки инкогнито стоят после обычных, с маской и сине-фиолетовой рамкой; число на кнопке считает все.
-13. «Закрыть все инкогнито» → «Вернуть» → вкладки вернулись. Закрыть ещё раз и подождать 5 секунд → войти на тот же сайт заново: он вас не помнит.
+## Tab list
+12. Incognito tabs stand after the ordinary ones, with a mask and a blue-violet frame; the number on the button counts all.
+13. "Close all Incognito tabs" → "Undo" → the tabs are back. Close again and wait 5 seconds → sign in to the same site anew: it does not remember you.
 
-## Следы
-14. После закрытия: в «Истории» и среди подсказок этих сайтов нет, на ПК они не появились.
-15. Пока инкогнито на экране, открыть список недавних программ → содержимого не видно. Скриншот при этом делается.
-16. Скачать файл в инкогнито → в «Загрузках» он с пометкой «Инкогнито»; после закрытия всех вкладок записи нет, файл остался.
-17. Запустить видео со звуком, выйти на экран телефона → маленькое окно с видео.
-18. Ссылка из другой программы (почта, Telegram) → обычная вкладка, даже если открыто инкогнито.
+## Traces
+14. After closing: these sites are not in "History" or among suggestions, they did not appear on the PC.
+15. While incognito is on screen, open the recent apps list → the content is not visible. A screenshot is still taken.
+16. Download a file in incognito → in "Downloads" it has the "Incognito" mark; after all tabs are closed the record is gone, the file remains.
+17. Start a video with sound, go to the phone's screen → a small window with the video.
+18. A link from another app (mail, Telegram) → an ordinary tab, even if incognito is open.
 
-## Вид
-19. Повернуть телефон на тёмном экране, странице и вкладках → ничего не налезает. То же с крупным шрифтом.
+## Look
+19. Rotate the phone on the dark screen, a page and tabs → nothing overlaps. The same with a large font.
 
-## Расширения
-20. Ничего не включая, открыть в инкогнито сайт с рекламой → блокировщик на нём не работает, на обычной вкладке — работает.
-21. Меню → «Расширения» → нажать на блокировщик → «Разрешить в режиме инкогнито», прочитать текст под ним. В списке у версии появилась маска. Обновить страницу инкогнито → реклама пропала.
-22. Выключить там же → маска пропала, после обновления страницы реклама вернулась.
-23. На обычных вкладках расширения работают как раньше, их настройки на месте.
-24. В другом профиле это разрешение не действует: там у расширения маски нет. На ПК оно тоже не появляется.
+## Extensions
+20. Without enabling anything, open a site with ads in incognito → the blocker does not work on it, on an ordinary tab it does.
+21. Menu → "Extensions" → tap the blocker → "Allow in Incognito mode", read the text under it. A mask appeared by the version in the list. Reload the incognito page → the ads are gone.
+22. Turn it off there → the mask is gone, after a page reload the ads are back.
+23. On ordinary tabs extensions work as before, their settings are in place.
+24. In another profile this permission does not apply: the extension has no mask there. It does not appear on the PC either.

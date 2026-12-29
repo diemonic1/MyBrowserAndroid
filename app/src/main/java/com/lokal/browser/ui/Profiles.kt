@@ -74,7 +74,7 @@ fun openProfiles() {
     })
 }
 
-/** Settings → "Профили": the same list and a new one, which is made only here. */
+/** Settings → "Profiles": the same list and a new one, which is made only here. */
 @Composable
 fun ProfilesSettings() = SettingsPage(L.t("profiles.title")) {
     Hint(L.t("profiles.hint"))

@@ -39,7 +39,7 @@ class TestCloud : ObjectStore {
 
     override fun put(key: String, data: ByteArray) {
         mine(key)
-        if (failOn(key)) throw S3Exception("Нет связи с хранилищем.", code = "Network")
+        if (failOn(key)) throw S3Exception("No connection to the storage.", code = "Network")
         files[key] = data
         written += key
     }
@@ -96,7 +96,7 @@ class TestDevice(val cloud: TestCloud, val id: String, val pc: Boolean = false, 
     /** Keys of profiles whose password has been entered. */
     val keys = HashMap<String, ByteArray>()
     var open = ProfileInfo.DEFAULT_ID
-    var tabs = listOf(SharedTab("t$id", "https://tab.ru/", "Вкладка"), SharedTab("blank", "about:blank", ""))
+    var tabs = listOf(SharedTab("t$id", "https://tab.ru/", "Tab"), SharedTab("blank", "about:blank", ""))
     /** Of the open profile. */
     var others = OtherTabs()
     var answer: Boolean? = null
@@ -110,7 +110,7 @@ class TestDevice(val cloud: TestCloud, val id: String, val pc: Boolean = false, 
     init { live[ProfileInfo.DEFAULT_ID] = empty(ProfileInfo.DEFAULT_ID) }
 
     fun engine(key: ByteArray = syncKey, store: ObjectStore = cloud, dry: Boolean = false, place: String = "", folder: String = "mybrowser") =
-        SyncEngine(this, store, key, folder, id, "Устройство $id", dry, { clock.now }, place)
+        SyncEngine(this, store, key, folder, id, "Device $id", dry, { clock.now }, place)
 
     private fun empty(profile: String): ProfileRecords =
         PhoneRecords(files.getOrPut(profile) { MemFiles() }, Bookmarks(), emptyList()).let { if (pc) PcRecords(it) else it }
@@ -176,7 +176,7 @@ class TestDevice(val cloud: TestCloud, val id: String, val pc: Boolean = false, 
         "pcolor" -> knowsColors
         "pname" -> knowsTypedNames && key == CommonRecords.TYPED_NAME
         "f" -> pc || key.startsWith("f/tab-icons/") || key.startsWith("f/bookmark-icons/")
-        "ui" -> key != "ui/Неизвестная" && (pc || key == "ui/SearchEngine")
+        "ui" -> key != "ui/Unknown" && (pc || key == "ui/SearchEngine")
         "ext", "site", "sites", "pins", "exh" -> pc
         else -> false
     }

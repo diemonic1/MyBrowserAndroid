@@ -51,7 +51,7 @@ import com.lokal.browser.web.shortAddress
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** Settings (docs/PLAN.md, 1.12): the sections, each with its page; under the name — what is chosen there now. */
+/** Settings (docs/SPEC.md, 12): the sections, each with its page; under the name — what is chosen there now. */
 @Composable
 fun SettingsScreen() = SettingsPage(L.t("settings.title")) {
     val settings = AppData.settings

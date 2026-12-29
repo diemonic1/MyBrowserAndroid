@@ -65,7 +65,7 @@ internal class PanelColors(val field: Color, val icon: Color = FieldIcon, val hi
 }
 
 /**
- * The panel of the main screen and of a page (docs/PLAN.md, 1.3 and 1.4): the search field and four buttons.
+ * The panel of the main screen and of a page (docs/SPEC.md, 3 and 4): the search field and four buttons.
  * [address] — what the field shows; null — the hint. In [incognito] the colours are its own and nothing tells of the sync; a page has the mask
  * in place of the profile, and the main screen — a button with it ([onMask]).
  */
@@ -142,7 +142,7 @@ private fun TabCount(count: Int) {
 
 internal fun Modifier.label(text: String) = semantics { contentDescription = text }
 
-/** The menu "☰" (docs/PLAN.md, 1.6): on a page — also what can be done with it. */
+/** The menu "☰" (docs/SPEC.md, 6): on a page — also what can be done with it. */
 private fun openMainMenu() {
     val page = Browser.current.takeIf { Ui.nav.current == Screen.Page && isWebUrl(it?.url) }
     Ui.menu = MenuSpec(L.t("menu.title"), null, buildList {

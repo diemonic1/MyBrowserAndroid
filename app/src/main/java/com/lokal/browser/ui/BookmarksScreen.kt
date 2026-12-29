@@ -68,7 +68,7 @@ internal val BAR: String get() = L.t("bookmarks.title")
 /** What the screen shows: a folder or what was found. */
 private data class Place(val folder: String, val depth: Int, val searching: Boolean)
 
-/** Bookmarks with folders (docs/PLAN.md, 1.7). A row held and let go shows its menu, held and moved — changes its place, as on the main screen. */
+/** Bookmarks with folders (docs/SPEC.md, 7). A row held and let go shows its menu, held and moved — changes its place, as on the main screen. */
 @Composable
 fun BookmarksScreen() {
     val all = AppData.bookmarks

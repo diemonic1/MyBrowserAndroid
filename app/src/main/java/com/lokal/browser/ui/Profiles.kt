@@ -52,7 +52,7 @@ import com.lokal.browser.web.FileChooser
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.launch
 
-// Profiles on the screen (docs/PLAN.md, 1.8); what is done with them — profiles/ProfileManager.
+// Profiles on the screen (docs/SPEC.md, 8); what is done with them — profiles/ProfileManager.
 
 /** What a window about a profile asks. */
 sealed interface ProfileQuestion {

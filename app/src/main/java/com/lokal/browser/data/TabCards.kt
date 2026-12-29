@@ -1,7 +1,7 @@
 package com.lokal.browser.data
 
 /**
- * The cards of the tabs screen (docs/PLAN.md, 1.5): the newest is at the bottom right, the next to the left of it, then the
+ * The cards of the tabs screen (docs/SPEC.md, 5): the newest is at the bottom right, the next to the left of it, then the
  * row above. So the lower rows are always full, and only the upper left place may be empty. Pure.
  */
 object TabCards {

@@ -116,7 +116,7 @@ internal val TabsRound = Color(0xFF2B2B2B)
 private val barIn = Motion.riseIn + expandVertically(Motion.move(), clip = false)
 private val barOut = Motion.riseOut + shrinkVertically(Motion.move(), clip = false)
 
-/** Open tabs (docs/PLAN.md, 1.5): cards with pictures of the pages, search, "bring back"; also those of other devices. */
+/** Open tabs (docs/SPEC.md, 5): cards with pictures of the pages, search, "bring back"; also those of other devices. */
 @Composable
 fun TabsScreen() {
     val tabs = Browser.tabs

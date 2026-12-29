@@ -28,7 +28,7 @@ import androidx.compose.ui.composed
 import androidx.compose.ui.graphics.graphicsLayer
 
 /**
- * Animations of the whole app (docs/PLAN.md, 1.15; the times are those of the PC's Motion.cs): short, starting at once,
+ * Animations of the whole app (docs/SPEC.md, 15; the times are those of the PC's Motion.cs): short, starting at once,
  * ending softly, never in the way of a tap. Take them from here, don't invent new times on the spot.
  */
 object Motion {

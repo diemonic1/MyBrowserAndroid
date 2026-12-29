@@ -26,5 +26,5 @@ gradlew.bat installDebug           # на подключённый телефо�
 ## Где что
 - `CLAUDE.md` — правила и структура кода, `docs/agents/` — устройство по темам.
 - `docs/checks/ACCEPTANCE.md` — что проверить руками.
-- `PROGRESS.md` — что сделано, известные проблемы, вопросы; `docs/PLAN.md` — план.
+- `docs/SPEC.md` — каким должен быть браузер: требования, решения, открытые вопросы.
 - `THIRD_PARTY_NOTICES.md` — чужой код.

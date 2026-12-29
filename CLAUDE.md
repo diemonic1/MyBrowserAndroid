@@ -4,10 +4,10 @@ Android-версия браузера с ПК (`../MyBrowserWindows`, WinUI 3 + 
 Android WebView. С пользователем общаться **по-русски**.
 
 ## Состояние
-Все этапы плана (0–13) сделаны, идёт ручная проверка пользователем по `docs/checks/ACCEPTANCE.md`. **На телефоне пользователя синхронизация подключена к его настоящему облаку: данные там не подменять и не менять, они уедут на ПК.** Ads Block на телефоне не проверялся.
-Перед работой — `PROGRESS.md` (решения, вопросы, известные проблемы) и `docs/agents/*` по теме; ТЗ — `docs/PLAN.md`, раздел 1.
+Всё задуманное сделано, идёт ручная проверка пользователем по `docs/checks/ACCEPTANCE.md`. **На телефоне пользователя синхронизация подключена к его настоящему облаку: данные там не подменять и не менять, они уедут на ПК.** Ads Block на телефоне не проверялся.
+Перед работой — `docs/SPEC.md` (требования, решения пользователя, что его ждёт) и `docs/agents/*` по теме; перед проверкой на телефоне — `docs/agents/TESTING.md`.
 
-Функции, которых нет в плане, — только по просьбе пользователя.
+Функции, которых нет в `docs/SPEC.md`, — только по просьбе пользователя. Новое решение пользователя — записать туда.
 
 Сборки на телефон ставить по adb через Wi-Fi.
 
@@ -31,7 +31,7 @@ gradlew.bat testDebugUnitTest      # тесты на JVM
 gradlew.bat assembleDebug          # app\build\outputs\apk\debug\MyBrowser_v1.0.<build>.apk
 gradlew.bat installDebug           # на подключённый телефон
 gradlew.bat assembleDebug -Pprobe  # отдельное приложение com.lokal.browser.probe для проверок без данных пользователя, номер сборки не растёт
-gradlew.bat assembleRelease        # выпускная, без подписи: на телефон не встанет, пока нет ключа (PROGRESS.md, этап 13)
+gradlew.bat assembleRelease        # выпускная, без подписи: на телефон не встанет, пока нет ключа (docs/SPEC.md, 18)
 ```
 
 - Каждый `assemble*`/`install*` увеличивает номер сборки в `build-number.json` (коммитится); версия — `1.0.<build>`.
@@ -52,7 +52,7 @@ app/src/main/java/com/lokal/browser/
   errors/    отчёты об ошибках — docs/agents/ERRORS.md
   l10n/      L (тексты и язык программы), DatePatterns, LanguageMatch, Plurals, TextFile, AssetTexts — docs/LOCALIZATION.md
   web/       Browser (вкладки и их страницы), Snapshots (снимки для карточек), Page, BrowserWebView, SecretWebView (клавиатура в инкогнито), PageError, PanelRules, Detours (обход адресов, которые не открываются) — docs/agents/TABS.md;
-             Address («адрес или поиск», короткий адрес), Suggest (подсказки), Services (популярные сервисы), BrowserIdentity (как представляемся сайтам, план 1.14)
+             Address («адрес или поиск», короткий адрес), Suggest (подсказки), Services (популярные сервисы), BrowserIdentity (как представляемся сайтам, SPEC 14)
              SiteIcons, IconFetch, LocalNetwork (значки сайтов) — docs/agents/HOME.md
              Questions, SystemAsk, SiteRequests, FileChooser, AppLinks, DefaultBrowser (что просит сайт) — docs/agents/SITES.md
              PageSaver, SavedCopy (сохранённые страницы и копии открытых для чтения без сети), PageVideo (видео для маленького окна) — docs/agents/SAVED_PAGES.md; BookmarkIcons (свои значки страниц: закладки, кнопки, вкладки)
@@ -64,7 +64,7 @@ app/src/main/java/com/lokal/browser/
   ext/       Extensions (всё вместе), ExtPackage и CrxFile (пакет), PageExtensions (скрипты на сайтах), ExtTabs (какие вкладки видны расширению), ExtApi (`chrome.*`), ExtWeb (окна и фон), RuleIndex и ExtRules (блокировка запросов) — docs/agents/EXTENSIONS.md
   downloads/ Downloads (очередь и список), HttpDownload, SavedFile, FileNames, DownloadService (уведомление) — docs/agents/DOWNLOADS.md;
              файлы из самой страницы (`blob:`) — web/PageFiles.kt
-  ui/        App (оболочка), Nav (переходы, «Назад»), Motion (все анимации, план 1.15), PageScreen,
+  ui/        App (оболочка), Nav (переходы, «Назад»), Motion (все анимации, SPEC 15), PageScreen,
              HomeScreen, HomeClock (часы), HomeGrid, Backgrounds, Glass (размытие под панелью), IconColors (цвет капсул), EditButtonsScreen (главный экран) — docs/agents/HOME.md;
              WeatherSettings, WeatherIcon — docs/agents/WEATHER.md;
              HistoryScreen, BookmarksScreen, BookmarkDialogs, ListHeader (шапка списка с поиском) — docs/agents/BOOKMARKS.md;
@@ -84,7 +84,9 @@ app/src/main/assets/site-icon.js  значок для сайта без свое
 app/src/main/assets/ext/chrome.js  `chrome.*` для расширений
 app/src/test/                      тесты на JVM: data, downloads, errors, ext, l10n, profiles, sync, ui, web; `resources/sync-vectors.json` — копия с ПК
 docs/agents/WEBVIEW.md             что умеет WebView, числа и обходы — читать перед работой со страницами
-docs/SOURCES_NOTES.md              где в образцах лежит нужное каждому этапу
+docs/SPEC.md                       каким должен быть браузер: требования и решения
+docs/agents/TESTING.md             проверка на телефоне: порядок, запреты, ловушки
+docs/SOURCES_NOTES.md              что откуда взято в образцах (ПК, видеоплеер)
 docs/checks/                       что проверить руками: ACCEPTANCE.md — общий список, stage-<N>.md — подробно по этапам
 check-services.ps1                 живы ли внешние сервисы (перевод, подсказки, погода…), настоящими запросами: LiveServicesTest.kt, туда же — новые сервисы; обычные тесты его пропускают
 tools/phone.sh                     проверка на телефоне по adb: нажатия, снимки, запись анимаций, копия данных пользователя

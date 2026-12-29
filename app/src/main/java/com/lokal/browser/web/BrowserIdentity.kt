@@ -10,7 +10,7 @@ import androidx.webkit.WebViewFeature
 import com.lokal.browser.BrowserApp
 
 /**
- * How the browser introduces itself to sites (docs/PLAN.md, 1.14): like DuckDuckGo for Android, as an ordinary mobile
+ * How the browser introduces itself to sites (docs/SPEC.md, 14): like DuckDuckGo for Android, as an ordinary mobile
  * browser, without WebView marks, the phone model and the app's package name. Call before the first load.
  */
 object BrowserIdentity {

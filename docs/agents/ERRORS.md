@@ -1,6 +1,6 @@
 # Отчёты об ошибках (BugSnag)
 
-План, 1.11. Перенос `../MyBrowserWindows/Core/ErrorReports.cs`: тот же проект и ключ, пометка `app.type = "android"`.
+Требования — `docs/SPEC.md`, 11. Перенос `../MyBrowserWindows/Core/ErrorReports.cs`: тот же проект и ключ, пометка `app.type = "android"`.
 Готовый SDK BugSnag не используется намеренно: он сам добавляет данные о телефоне.
 
 - `errors/ErrorText.kt` — очистка текста, `ErrorEvent.kt` — что именно отправляется, `ErrorQueue.kt` — очередь и отправка

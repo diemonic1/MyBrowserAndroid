@@ -21,7 +21,7 @@ enum class Screen {
 }
 
 /**
- * Where the user is: the main screen is always at the bottom, the page above it, the rest on top (docs/PLAN.md, 1.2).
+ * Where the user is: the main screen is always at the bottom, the page above it, the rest on top (docs/SPEC.md, 2).
  * Pure, tested in NavTest.
  */
 data class NavStack(val screens: List<Screen> = listOf(Screen.Home)) {

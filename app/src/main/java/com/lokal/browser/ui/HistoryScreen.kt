@@ -47,7 +47,7 @@ import java.time.ZoneId
 
 private class Found(val query: String, val rows: List<History.Row>)
 
-/** Visited pages by days (docs/PLAN.md, 1.7). */
+/** Visited pages by days (docs/SPEC.md, 7). */
 @Composable
 fun HistoryScreen() {
     val all = AppData.history

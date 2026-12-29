@@ -3,7 +3,7 @@ package com.lokal.browser.ui
 import kotlin.math.floor
 
 /**
- * Places of the main screen's buttons (docs/PLAN.md, 1.3). Rows grow upwards from a line; the line's height y is all that moves.
+ * Places of the main screen's buttons (docs/SPEC.md, 3). Rows grow upwards from a line; the line's height y is all that moves.
  * Usual: all rows are above the screen. Pulled down: the topmost one stands at [top], and if they don't fit, the lowest one stands on the
  * panel and the list scrolls further down. Pure, in pixels.
  */

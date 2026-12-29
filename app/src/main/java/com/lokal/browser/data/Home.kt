@@ -3,7 +3,7 @@ package com.lokal.browser.data
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** A site's button on the main screen: the phone's own list, neither the PC's apps nor bookmarks (docs/PLAN.md, 1.3). */
+/** A site's button on the main screen: the phone's own list, neither the PC's apps nor bookmarks (docs/SPEC.md, 3). */
 data class HomeButton(val id: String, val url: String, val name: String)
 
 object Home {

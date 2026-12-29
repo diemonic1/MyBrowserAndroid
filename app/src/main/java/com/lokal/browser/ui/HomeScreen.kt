@@ -103,7 +103,7 @@ private val Haze = Color(0xFF9C9A9F)
 private const val HAZE = 0.15f
 private val HAZE_HEIGHT = 90.dp
 
-/** The main screen, also "a new tab" (docs/PLAN.md, 1.3): the picture, the clock, the panel; the site buttons come down after the finger. */
+/** The main screen, also "a new tab" (docs/SPEC.md, 3): the picture, the clock, the panel; the site buttons come down after the finger. */
 @Composable
 fun HomeScreen() {
     val picker = rememberLauncherForActivityResult(PickVisualMedia()) { uri -> if (uri != null) Backgrounds.choose(uri) }

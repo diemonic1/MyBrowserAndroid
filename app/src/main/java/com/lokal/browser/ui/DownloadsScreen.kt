@@ -45,7 +45,7 @@ import com.lokal.browser.downloads.sizeText
 import com.lokal.browser.l10n.L
 import com.lokal.browser.web.shortAddress
 
-/** Downloaded files and those on their way (docs/PLAN.md, 1.7). */
+/** Downloaded files and those on their way (docs/SPEC.md, 7). */
 @Composable
 fun DownloadsScreen() {
     val own = Downloads.incognito

@@ -1,6 +1,6 @@
 # Профили
 
-План — 1.8. Формат и ключи — как на ПК (`../MyBrowserWindows/Core/ProfileVault.cs`, `SYNC.md` 3.4).
+Требования — `docs/SPEC.md`, 8. Формат и ключи — как на ПК (`../MyBrowserWindows/Core/ProfileVault.cs`, `SYNC.md` 3.4).
 
 ## Кто за что отвечает
 - `profiles/ProfileManager` — все действия, по одному, под заставкой (`busy` → `ui/Profiles.kt`, `ProfileCover`); автозакрытие.

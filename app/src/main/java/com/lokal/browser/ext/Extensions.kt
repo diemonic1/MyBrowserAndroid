@@ -41,7 +41,7 @@ import java.util.concurrent.Executors
 
 /**
  * Extensions of the open profile (docs/agents/EXTENSIONS.md): which are on, their windows, installing and updating. Nothing is turned on by
- * itself (docs/PLAN.md, decision 23). Main thread, unless said otherwise.
+ * itself (docs/SPEC.md, 10). Main thread, unless said otherwise.
  */
 object Extensions {
     val main = Handler(Looper.getMainLooper())
@@ -679,7 +679,7 @@ object Extensions {
 
     private const val DAY_MS = 24 * 3_600_000L
 
-    /** Names for the list before a package is here; the ids are those of docs/PLAN.md, 1.13. */
+    /** Names for the list before a package is here; the ids are those of docs/SPEC.md, 10. */
     private val KNOWN = mapOf(
         "fgcfdfgdgdpdhifofollnaabpfafjmcb" to "D!EMONIC Ads Block", "ocabaebkfcojookdnihccpcngaaigfan" to "Steam Currency Converter",
         "ddkjiahejlhfcafbddmgiahcphecmpfh" to "uBlock Origin Lite", "gighmmpiobklfepjocnamgkkbiglidom" to "AdBlock",

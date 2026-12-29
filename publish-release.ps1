@@ -7,7 +7,7 @@
     The release is created as a draft and becomes visible only after the file is uploaded and checked.
     The GitHub sign-in is the one `git push` uses; another token can be given in the GH_TOKEN variable. Details: docs/RELEASE.md.
 .PARAMETER Notes
-    What changed, it is shown in the update window. One line is published as is, several lines separated by commas become a list.
+    What changed, it is shown in the update window. Without it the release has no description. One line is published as is, several lines separated by commas become a list.
 .PARAMETER NotesFile
     A file with the description (UTF-8, Markdown), instead of -Notes.
 .PARAMETER DryRun
@@ -61,15 +61,10 @@ if ($NotesFile) {
     $text = [IO.File]::ReadAllText((Resolve-Path -LiteralPath $NotesFile).ProviderPath)
 }
 else {
-    if (-not $Notes -and -not [Console]::IsInputRedirected) {
-        Write-Host 'What changed? One item per line, an empty line ends the list.'
-        $Notes = @(while ($line = Read-Host '-') { $line })
-    }
     if ($Notes.Count -gt 1) { $text = ($Notes | ForEach-Object { "- $_" }) -join "`n" }
     else { $text = "$Notes" }
 }
 $text = $text.Trim()
-if (-not $text) { throw 'There is no description of the changes. Give it in -Notes or -NotesFile.' }
 
 # --- Version ---
 $version = "1.0.$((Get-Content -LiteralPath "$root/build-number.json" -Raw | ConvertFrom-Json).build)"
@@ -129,7 +124,7 @@ $hash = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash
 Write-Host "Release:  $title, tag $tag ($repo)"
 Write-Host "File:     $fileName, $([Math]::Round((Get-Item -LiteralPath $file).Length / 1MB, 1)) MB"
 Write-Host "Commit:   $(Invoke-Git log -1 '--format=%h %s' $commit)"
-Write-Host "Changes:`n$text`n"
+Write-Host "Changes:`n$($text ? $text : '(no description)')`n"
 if ($DryRun) {
     Write-Host 'Everything is in order, nothing was published.'
     return

@@ -48,7 +48,7 @@ gradlew.bat assembleRelease        # release build, signed with the same key; pu
 
 - The app is `com.diemonic.myBrowser` for Android (`applicationId`, the user's decision; never change it again: it would be another app without the data), the code stays in the package `com.lokal.browser`.
 - Every `assemble*`/`install*` increments the build number in `build-number.json` (committed); the version is `1.0.<build>`.
-- Do not commit `*.apk`: ready builds are distributed through GitHub Releases. `publish-release.ps1` — only at the user's direct request, always with `-Notes` (docs/RELEASE.md).
+- Do not commit `*.apk`: ready builds are distributed through GitHub Releases. `publish-release.ps1` — only at the user's direct request, with `-Notes` if the user wants a description (docs/RELEASE.md).
 - **The signing key** is in `keystore.properties` (not in git, template `keystore.properties.example`); for the user it is
   `S:\Programs\MyPrograms\AndroidKeystore\MyBrowserAndroid.keystore`. Without the file the ordinary debug key is used, and such an APK will not install
   over the user's app. Do not commit or lose the key.

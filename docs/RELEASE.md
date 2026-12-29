@@ -8,7 +8,7 @@ Only at the user's direct request. An ordinary change ends with tests, `assemble
 1. Commit and push the version to be published, with its `build-number.json`.
 2. In PowerShell 7: `./publish-release.ps1 -Notes "First change", "Second change"` (or `-NotesFile notes.md`). `-DryRun` builds and checks everything and publishes nothing.
 
-The notes are shown in the update window as plain text: write for the user, in the user's language. The script needs the GitHub sign-in of `git push` (or a token in `GH_TOKEN`).
+The notes are optional; they are shown in the update window as plain text: write for the user, in the user's language. The script needs the GitHub sign-in of `git push` (or a token in `GH_TOKEN`).
 It builds the release APK of the committed version (`-PkeepBuildNumber`: the number does not grow) and refuses if something is not committed or pushed, if the version is not newer than the last release,
 if the APK is signed with another key, or if the repository is private.
 

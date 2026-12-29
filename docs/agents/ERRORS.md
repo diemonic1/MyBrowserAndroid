@@ -1,6 +1,6 @@
 # Error reports (BugSnag)
 
-Requirements — `docs/SPEC.md`, 11. A port of `../MyBrowserWindows/Core/ErrorReports.cs`: the same project and key, mark `app.type = "android"`.
+Requirements — `docs/SPEC.md`, 11. A port of `../MyBrowserWindows/src/Core/ErrorReports.cs`: the same project and key, mark `app.type = "android"`.
 The ready BugSnag SDK is deliberately not used: it adds data about the phone by itself.
 
 - `errors/ErrorText.kt` — text cleaning, `ErrorEvent.kt` — what exactly is sent, `ErrorQueue.kt` — the queue and sending

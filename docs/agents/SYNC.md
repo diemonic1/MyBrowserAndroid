@@ -1,6 +1,6 @@
 # Sync
 
-The protocol is `../MyBrowserWindows/docs/SYNC.md`, the model `../MyBrowserWindows/Core/Sync/*.cs`. Verified against the PC version 23.12.2026 (`7d5d767`), profile color 26.12.2026 (`df67a6a`), deleted profile and vanished keys 26.12.2026 (`415db1c`), main profile name 29.12.2026 (`6d13012`);
+The protocol is `../MyBrowserWindows/docs/SYNC.md`, the model `../MyBrowserWindows/src/Core/Sync/*.cs`. Verified against the PC version 23.12.2026 (`7d5d767`), profile color 26.12.2026 (`df67a6a`), deleted profile and vanished keys 26.12.2026 (`415db1c`), main profile name 29.12.2026 (`6d13012`);
 `app/src/test/resources/sync-vectors.json` is a copy of its `docs/sync-vectors.json` from commit `6d13012`. Verify again before working: the protocol changes.
 
 ## Who is responsible for what (`sync/`)
@@ -33,7 +33,7 @@ Everything is blocking, do not call from the main thread. `SyncException` texts 
   The PC does not have this.
 - A profile deleted on another device is not reconciled until the user answers: its key was deleted along with it, and the data would go out unencrypted. "Keep" (`SyncEngine.restoreProfile`, in one piece) restores everything from `CommonRecords.OF_PROFILE`:
   add a new record that belongs to a profile there too. Until the answer do not touch the color and avatar file (`CommonRecords.keeps`): if the deletion is applied, there is nothing to restore.
-  The profile came back to life without an answer (renamed here or kept on another device) — the core restores the other records itself after `merge`: `CommonRecords.restoreRevived`, rules shared with the PC (`Core/Sync/ProfileRecords.cs`),
+  The profile came back to life without an answer (renamed here or kept on another device) — the core restores the other records itself after `merge`: `CommonRecords.restoreRevived`, rules shared with the PC (`src/Core/Sync/ProfileRecords.cs`),
   change only together. There too — renamed here later than deleted there, but before the deletion arrived: `profile` and `pcrypto` in file `c` were deleted at the same instant (equal `s` and `d`) — the profile was deleted as a whole.
 - **A profile here has a password but there is no live `pcrypto` — its files are never uploaded** (`syncProfile`, the reason is in `skipped`): otherwise they are sealed only by the sync password. The password was removed on another device, or an old PC version restored the profile
   without keys; the records do not tell them apart (`lostKeys`), so we ask: `SyncQuestion.LostPassword`. "Restore password" — `restoreProfile`; removed here too — it is synced unencrypted.
@@ -46,8 +46,11 @@ Everything is blocking, do not call from the main thread. `SyncException` texts 
   Deleting the record means "default". The PC's protection against an older version on the same data (`own` in `common.json`) is not needed here: Android does not install an old
   version over a new one, and there is no copy of the data (`allowBackup=false`).
 - **Profile name and notifications** are merged separately (SYNC.md 5.1, `profileFields`): `CommonRecords.profilesBefore` → diff → `profileEdits`, `retypeName` → merge → `mergeFields`.
+- **Weather** (`ui/Weather…`, seven settings, `CommonRecords.WEATHER`): between phones only, the PC keeps the records and passes them on. No city — no `ui/WeatherCity` record; deleted — no city here. A broken or out-of-range value changes nothing.
+  Weather nobody has set up (`isUntouchedWeather`) is not sent at all, so defaults never pass for a choice; the first change sends the whole set, and from then on it is ordinary records. Where the phone's weather meets the cloud's for the first time
+  (first connection or first pass after the update), the cloud's wins whatever the times and device ids: `awaitWeather` before `diff`. Only what the cloud lacks is sent.
 - **Name of the main profile** (`pname/default`, SYNC.md 5.1; `data/MainName`): `profile/default` gets the recorded word (`storedName`), not the shown name. The record exists only if the user typed "Основной" or "Main" themselves; it is not deleted
-  and is not part of `OF_PROFILE`: the main profile cannot be deleted. The first sync — `isUntouchedMain` in `diff` and `keepTypedName` after `merge`: the default name does not beat a typed one. Change only together with the PC (`Core/MainName.cs`).
+  and is not part of `OF_PROFILE`: the main profile cannot be deleted. The first sync — `isUntouchedMain` in `diff` and `keepTypedName` after `merge`: the default name does not beat a typed one. Change only together with the PC (`src/Core/MainName.cs`).
 - A password was set on a profile on another device: here it is the same password and the same keys (`ProfileManager.takePassword`), do not create your own.
 - **Quiet files** (`h-`, `t-`): `SyncEngine.publish` holds them 5 minutes from the first noticed change (`quietSince`), the old version stays in `manifest`. At once: `run(quiet = true)`
   (the menu or sync settings are open, the app left the screen), a tab was closed on request (`urgent`), the cloud has no such file yet or it is sealed with the profile's previous key.
@@ -83,7 +86,7 @@ Everything is blocking, do not call from the main thread. `SyncException` texts 
 ## Checks
 `SyncVectorsTest` — PC examples, `SyncDevicesTest` — the "two devices" of section 10 and interruptions, `SyncStateTest`, `S3ClientTest` (local server). `TestDevice` is a device in memory;
 `PcRecords` in it is the PC apps, repeated only for tests. On the phone: `sync-vectors.json` in `cache/`, `am start -n com.diemonic.myBrowser/com.lokal.browser.TestSyncActivity --es vectors sync-vectors.json`, answers —
-`logcat -s MBCheck`. `OtherTabsTest`, `SyncJournalTest` — tabs and journal. `HomeButtonsSyncTest` — home screen buttons, also through the PC and an older phone. `ProfileColorSyncTest` — colors, including through a device without them. `ProfileDeletedSyncTest` — a profile deleted on another device: avatar, color, password before the answer and after; the password exists here but there are no keys in the cloud; renamed before the deletion arrived; a password set on a closed profile or on another device, an interruption at every file. `SyncAppTest` — everything between the core and the app that does not need Android. The real cloud — only with the user and first in the `mybrowser-test` folder.
+`logcat -s MBCheck`. `OtherTabsTest`, `SyncJournalTest` — tabs and journal. `HomeButtonsSyncTest` — home screen buttons, `WeatherSyncTest` — weather settings, both also through the PC and an older phone. `ProfileColorSyncTest` — colors, including through a device without them. `ProfileDeletedSyncTest` — a profile deleted on another device: avatar, color, password before the answer and after; the password exists here but there are no keys in the cloud; renamed before the deletion arrived; a password set on a closed profile or on another device, an interruption at every file. `SyncAppTest` — everything between the core and the app that does not need Android. The real cloud — only with the user and first in the `mybrowser-test` folder.
 
 Phone (SM-S9210, debug build 1.0.50, cloud in memory, no network): key 1.6 s (since 1.0.135 0.3 s); 6 MB encrypted in 0.17 s, opened in 0.05 s; 970 bookmarks, 5000 history records and 200 icons:
 first pass 0.24 s, receiving everything on the second device 0.67 s, a pass without changes 0.12 s, 10 new pages 0.4 s.

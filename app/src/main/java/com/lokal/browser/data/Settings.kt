@@ -21,7 +21,8 @@ data class City(val name: String, val region: String, val latitude: Double, val 
 
 /**
  * Settings of the app, the same for all profiles. Names and values are those of the PC's `UiSettings`, because sync
- * carries them as `ui/<name>` (SYNC.md, 5.1); what is marked as this phone's own is never synced.
+ * carries them as `ui/<name>` (SYNC.md, 5.1). The PC has no `Weather…`: it keeps them and passes them on. What is marked as this phone's own
+ * is never synced.
  */
 data class Settings(
     val searchEngine: SearchEngine = SearchEngine.Google,
@@ -34,7 +35,7 @@ data class Settings(
     val homeColumns: Int = 4,
     /** The file of the chosen background; null — the standard one. This phone's own. */
     val homeBackground: String? = null,
-    /** The weather under the clock of the main screen (docs/agents/WEATHER.md); all of it is this phone's own. */
+    /** The weather under the clock of the main screen (docs/agents/WEATHER.md); all of it is synced between phones. */
     val weatherOn: Boolean = false,
     val weatherCity: City? = null,
     val weatherFahrenheit: Boolean = false,

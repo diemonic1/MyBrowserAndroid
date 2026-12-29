@@ -303,6 +303,7 @@ class SyncEngine(
             val gone = CommonRecords.deletedWithProfile(state)
             val join = state.isNew && documents.isNotEmpty()
             val profiles = CommonRecords.profilesBefore(state)
+            for ((d, news) in documents.zip(CommonRecords.awaitWeather(state, documents.map { it.items }, now()))) noteGot(d.device, SyncKind.count(news))
             noteMine("c", state.diff(local, now(), device, join, PhoneRecords::keepUnknown))
             val edits = CommonRecords.profileEdits(state, profiles, local)
             noteMine("c", CommonRecords.retypeName(state, edits, device))

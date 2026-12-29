@@ -108,7 +108,7 @@ tools/sync_check.sh                sync check on a fake storage (fake_s3.py) wit
 tools/incognito_check/             a page that leaves every kind of trace
 tools/ext_check/                   test extensions and pages for them
 tools/lucide2kt.mjs                icons: the list is inside, creates ui/Lucide.kt; the icons themselves are `node_modules/lucide-react/dist/esm/icons` of the PC video player
-tools/make_icon.py                 app icon from ../MyBrowserWindows/Assets/app.ico
+tools/make_icon.py                 app icon from ../MyBrowserWindows/src/Assets/app.ico
 ```
 **No visible text in the code** — only through a key: `L.t("…")`, the text itself in the files of all languages (`docs/LOCALIZATION.md`).
 Questions to the user — only with our own window (`ConfirmDialog`).

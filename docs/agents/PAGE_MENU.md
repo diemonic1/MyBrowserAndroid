@@ -3,7 +3,7 @@
 The menu is assembled by `openMainMenu` (`ui/BottomPanel.kt`). An error page has no "Translate page" or "Find in page".
 
 ## Translation (`web/PageTranslation.kt`, `Translator.kt`, `PageLanguage.kt`, `assets/page-translate.js`)
-- The script is a copy of the PC one (`Core/Translation/page-translate.js`), edit there, copy here. Before "Translate page" is pressed the page has only
+- The script is a copy of the PC one (`src/Core/Translation/page-translate.js`), edit there, copy here. Before "Translate page" is pressed the page has only
   a short link (`LINK`) in the `mybrowser-translate` world, the script itself is installed on press through `executeJavaScript`; waiting for its answer
   is mandatory: a message may overtake the script.
 - `hello` from the main frame = a new document → the translation is reset. Navigation inside a single-page site continues the translation.

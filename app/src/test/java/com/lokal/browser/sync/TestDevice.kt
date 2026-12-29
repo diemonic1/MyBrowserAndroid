@@ -88,6 +88,11 @@ class TestDevice(val cloud: TestCloud, val id: String, val pc: Boolean = false, 
     var knowsColors = true
     /** False — a version whose buttons of the main screen are its own. */
     var knowsButtons = true
+    /** False — a version whose weather is its own. */
+    var knowsWeather = true
+    /** The real settings of a phone; so far only the weather of them is synced here, the others are in [settings]. */
+    var own = Settings()
+    private var savedOwn = own
     private val profiles = linkedMapOf(ProfileInfo.DEFAULT_ID to ProfileInfo(ProfileInfo.DEFAULT_ID, "Основной", createdUtc = "2026-01-01T00:00:00Z"))
     private val live = HashMap<String, ProfileRecords>()
     /** What is on the disk: a crash returns to it. */
@@ -126,13 +131,14 @@ class TestDevice(val cloud: TestCloud, val id: String, val pc: Boolean = false, 
     }
 
     /** The app is started again. */
-    fun restart(key: ByteArray = syncKey) { engine = engine(key) }
+    fun restart(key: ByteArray = syncKey) { own = Settings.fromJson(JSONObject(own.toJson().toString())); engine = engine(key) }
 
     /** The app is killed: what wasn't flushed is lost. */
     fun crash() {
         live.putAll(saved)
         settings.clear()
         settings.putAll(savedSettings)
+        own = savedOwn
         restart()
     }
 
@@ -182,13 +188,16 @@ class TestDevice(val cloud: TestCloud, val id: String, val pc: Boolean = false, 
         "pcolor" -> knowsColors
         "pname" -> knowsTypedNames && key == CommonRecords.TYPED_NAME
         "f" -> pc || key.startsWith("f/tab-icons/") || key.startsWith("f/bookmark-icons/")
-        "ui" -> key != "ui/Unknown" && (pc || key == "ui/SearchEngine")
+        "ui" -> if (isWeather(key)) !pc && knowsWeather && CommonRecords.supports(key) else key != "ui/Unknown" && (pc || key == "ui/SearchEngine")
         "ext", "site", "sites", "pins", "exh" -> pc
         else -> false
     }
 
+    private fun isWeather(key: String) = key.startsWith("ui/Weather")
+
     override fun captureCommon(blobs: MutableMap<String, () -> ByteArray?>): Map<String, String> {
         val map = LinkedHashMap<String, String>(settings)
+        if (!pc && knowsWeather) CommonRecords.capture(own, Profiles(emptyList())).filterKeys(::isWeather).let(map::putAll)
         for (p in profiles.values) {
             map["profile/${p.id}"] = p.toSync().toString()
             p.crypto?.let { map["pcrypto/${p.id}"] = it.toJson().toString() }
@@ -205,7 +214,7 @@ class TestDevice(val cloud: TestCloud, val id: String, val pc: Boolean = false, 
             val id = key.substringAfter('/')
             when (key.substringBefore('/')) {
                 "avatar" -> if (!CommonRecords.keeps(key, value, shared)) blob(value?.let(SyncEngine::hashOf) ?: "").let { if (it == null) avatars.remove(id) else avatars[id] = it }
-                "ui", "ext" -> if (value == null) settings.remove(key) else settings[key] = value
+                "ui", "ext" -> if (isWeather(key)) own = CommonRecords.apply(own, mapOf(key to value)) else if (value == null) settings.remove(key) else settings[key] = value
                 "profile" -> if (value != null) JSONObject(value).let { v ->
                     val new = id !in profiles
                     profiles[id] = (profiles[id] ?: ProfileInfo(id, "")).copy(storedName = v.getString("n"), notifyInBackground = v.optBoolean("b"), createdUtc = v.getString("c"))
@@ -237,6 +246,7 @@ class TestDevice(val cloud: TestCloud, val id: String, val pc: Boolean = false, 
         saved = HashMap(live)
         savedSettings.clear()
         savedSettings.putAll(settings)
+        savedOwn = own
     }
     override fun privateKey(profileId: String) = keys[profileId]?.copyOf()
     override fun tabs(profile: ProfileInfo) = tabs.takeIf { profile.id == open }

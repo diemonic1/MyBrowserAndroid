@@ -18,6 +18,7 @@ Rotation works, there is no separate tablet layout. The theme is dark, languages
 - Site buttons are **the phones' own list**: not the PC apps and not bookmarks. Any number, can be changed, deleted and reordered. Without sync a new phone has none, only "Add".
 - Pull down — buttons instead of the clock, up — back, up once more — tabs. The motion follows the finger.
 - Each profile has its own buttons, the background and grid are shared. **The buttons are synced** (the user's decision, 29.12.2026): a new phone gets them from the cloud. The background and grid are not sent to other devices.
+- **The weather settings are synced** (the user's decision, 29.12.2026; before that they were each phone's own): on or off, city, degrees, icon, size, what a tap opens. A new phone gets them from the cloud. The weather on the PC start page is set separately.
 - A tap on a button opens a new tab.
 - The search line "Search or type URL": "+" on the left (a photo from the camera or gallery → search by picture at once), microphone on the right.
 - The bottom row is exactly 4 buttons: profile, new tab, tab count, "☰". A light blur under it.

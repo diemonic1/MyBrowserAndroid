@@ -3,7 +3,7 @@
 - **Buttons** — the profile's `home.json` (`data/Home.kt`), order in the file = order on screen: the first is at the bottom left. Background and column count are shared
   by the profiles, in `settings.json`; they do not go to sync.
 - **Clock** — `HomeClock.kt`: in the buttons' place until the home screen is pulled down; fades by `HomeState.openness`. Digits — Special Sans Digits, as on the PC tablo
-  (`res/font/clock_digits.ttf`: the same file as `Assets/tablo/fonts/SpecialSansDigits.ttf` on the PC; it has only digits and the colon, no letters). Date — Roboto Light. Color — dark or white —
+  (`res/font/clock_digits.ttf`: the same file as `src/Assets/tablo/fonts/SpecialSansDigits.ttf` on the PC; it has only digits and the colon, no letters). Date — Roboto Light. Color — dark or white —
   by the brightness of the picture exactly under the clock (`Picture.lightAt`, `ClockFace.isDark`).
 - **Grid** — `HomeGrid` (pure, with tests): rows grow upward from a line, only the line's height moves. Usually all rows are above the screen, pulled down — all are visible; what did not fit
   scrolls further. In 2 columns the buttons are capsules (`Capsule`), each 43 % of the screen width. State — `HomeState.shift` in `HomeScreen.kt`.
@@ -24,7 +24,7 @@
 - The profile's `tab-icons/<site>.png`, as on the PC. A large icon is not replaced by a small one.
 - From an open page: `onReceivedIcon` (small) and `onReceivedTouchIconUrl`. For buttons without an icon — once from the site **root**:
   `apple-touch-icon.png`, `favicon.ico`, then `<link rel=icon>` of the main page. A failure is remembered for 7 days (`icon-misses.json`).
-- **The PC scheme** (the user's request of 26.12.2026; `../MyBrowserWindows/TabIcons.cs`): first the page's own icon, and only without it the site icon. Otherwise apps of one site
+- **The PC scheme** (the user's request of 26.12.2026; `../MyBrowserWindows/src/Icons/TabIcons.cs`): first the page's own icon, and only without it the site icon. Otherwise apps of one site
   (`name.github.io/…`) share an icon — of the one opened last. Show and request everywhere through `BookmarkIcons`, not through `SiteIcons`.
   A bookmarked page or a home screen button: `bookmark-icons/p_<sha1 of the address>.png`, shared with the PC, written at every opening. One chosen on the PC by hand (`pinned.txt`) does not change.
   For other pages their own icon is remembered until the program closes, then the site icon is seen.

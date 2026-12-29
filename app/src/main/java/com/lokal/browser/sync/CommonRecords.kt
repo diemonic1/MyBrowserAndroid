@@ -1,5 +1,6 @@
 package com.lokal.browser.sync
 
+import com.lokal.browser.data.City
 import com.lokal.browser.data.MainName
 import com.lokal.browser.data.ProfileColor
 import com.lokal.browser.data.ProfileCrypto
@@ -7,25 +8,61 @@ import com.lokal.browser.data.ProfileInfo
 import com.lokal.browser.data.Profiles
 import com.lokal.browser.data.SearchEngine
 import com.lokal.browser.data.Settings
+import com.lokal.browser.data.WeatherSite
 import org.json.JSONException
 import org.json.JSONObject
 
 /**
  * Settings and profiles ↔ records of the common section (SYNC.md, 5.1; PC SyncHub.cs, `ApplyProfiles` and `ApplySettings`). Only settings
- * that mean here the same as on the PC; the rest pass through the phone untouched. Pure, tested in CommonRecordsTest.
+ * that mean here the same as on the PC, and the weather of the phones, which the PC keeps and passes on; the rest pass through the phone
+ * untouched. Pure, tested in SyncAppTest and WeatherSyncTest.
  */
 object CommonRecords {
-    /** Values are JSON; [write] gives null for a value this version doesn't know. */
-    private class Setting(val read: (Settings) -> String, val write: (Settings, String) -> Settings?)
+    /**
+     * Values are JSON. [read] gives null where nothing is chosen: then there is no record. [write] gives null for a value this version doesn't
+     * know; it gets null itself only if that is what [read] says of the first settings.
+     */
+    private class Setting(val read: (Settings) -> String?, val write: (Settings, String?) -> Settings?)
 
     private fun engine(read: (Settings) -> SearchEngine, write: (Settings, SearchEngine) -> Settings) =
         Setting({ JsonText.quote(read(it).name) }) { s, v -> SearchEngine.entries.firstOrNull { it.name == JsonText.string(v) }?.let { write(s, it) } }
 
+    private fun flag(read: (Settings) -> Boolean, write: (Settings, Boolean) -> Settings) =
+        Setting({ read(it).toString() }) { s, v -> v?.trim()?.toBooleanStrictOrNull()?.let { write(s, it) } }
+
+    /** The weather of the main screen; the PC has no such settings, and the weather of its start page is another thing (`f/tablo/`). */
+    private val WEATHER = mapOf(
+        "ui/WeatherOn" to flag({ it.weatherOn }) { s, v -> s.copy(weatherOn = v) },
+        "ui/WeatherCity" to Setting({ it.weatherCity?.toJson()?.toString() }) { s, v ->
+            if (v == null) s.copy(weatherCity = null) else parsed(v)?.let(City::fromJson)?.takeIf { it.name.isNotBlank() }?.let { s.copy(weatherCity = it) }
+        },
+        "ui/WeatherFahrenheit" to flag({ it.weatherFahrenheit }) { s, v -> s.copy(weatherFahrenheit = v) },
+        "ui/WeatherColored" to flag({ it.weatherColored }) { s, v -> s.copy(weatherColored = v) },
+        "ui/WeatherSize" to Setting({ it.weatherSize.toString() }) { s, v -> Settings.WEATHER_SIZES.firstOrNull { JsonText.same(v, "$it") }?.let { s.copy(weatherSize = it) } },
+        "ui/WeatherSite" to Setting({ JsonText.quote(it.weatherSite.name) }) { s, v -> WeatherSite.entries.firstOrNull { it.name == JsonText.string(v) }?.let { s.copy(weatherSite = it) } },
+        "ui/WeatherSiteUrl" to Setting({ JsonText.quote(it.weatherSiteUrl) }) { s, v -> JsonText.string(v)?.let { s.copy(weatherSiteUrl = it) } },
+    )
+    /** How the weather looks where nobody has set it up ([Settings.first]). */
+    private val UNTOUCHED_WEATHER = listOf(Settings(), Settings.first("en")).map { s -> WEATHER.mapValues { it.value.read(s) } }
+
     private val SETTINGS = mapOf(
         "ui/SearchEngine" to engine({ it.searchEngine }) { s, v -> s.copy(searchEngine = v) },
         "ui/ImageSearchEngine" to engine({ it.imageSearchEngine }) { s, v -> s.copy(imageSearchEngine = v) },
-        "ui/SuggestBookmarks" to Setting({ it.suggestBookmarks.toString() }) { s, v -> v.trim().toBooleanStrictOrNull()?.let { s.copy(suggestBookmarks = it) } },
-    )
+        "ui/SuggestBookmarks" to flag({ it.suggestBookmarks }) { s, v -> s.copy(suggestBookmarks = v) },
+    ) + WEATHER
+
+    /** Weather nobody has set up on this phone: it isn't sent until something in it is changed, or it would pass for a choice on the other phones. */
+    fun isUntouchedWeather(key: String, local: Map<String, String>): Boolean = key in WEATHER && UNTOUCHED_WEATHER.any { was -> WEATHER.keys.all { local[it] == was[it] } }
+
+    /**
+     * Before the diff. The weather of this phone meets the shared one for the first time (the first sync, or the first one after the update):
+     * what is in the cloud is put in line to be applied, as if an older version had received it, so the diff takes nothing here for an edit.
+     * Returns the keys received, by documents.
+     */
+    fun awaitWeather(state: SyncState, documents: List<Map<String, SyncItem>>, now: Long): List<List<String>> {
+        if (WEATHER.keys.any(state.items::containsKey)) return emptyList()
+        return documents.map { items -> state.merge(items.filterKeys(WEATHER::containsKey), now) }
+    }
 
     /** Records of all sections this phone shows and applies. */
     fun supports(key: String): Boolean = key in SETTINGS || key == TYPED_NAME || key == PhoneRecords.BUTTONS || KNOWN.any(key::startsWith)
@@ -37,7 +74,7 @@ object CommonRecords {
     private val KNOWN = OF_PROFILE + listOf("bm/", "bmo/", PhoneRecords.BUTTON, "h/", "ext/", "f/tab-icons/", "f/bookmark-icons/")
 
     fun capture(settings: Settings, profiles: Profiles): Map<String, String> = LinkedHashMap<String, String>().apply {
-        for ((key, s) in SETTINGS) put(key, s.read(settings))
+        for ((key, s) in SETTINGS) s.read(settings)?.let { put(key, it) }
         for (p in profiles.items) {
             put("profile/${p.id}", p.toSync().toString())
             p.crypto?.let { put("pcrypto/${p.id}", it.toJson().toString()) }

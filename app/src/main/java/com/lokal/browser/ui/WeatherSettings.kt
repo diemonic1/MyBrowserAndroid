@@ -28,6 +28,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -96,6 +97,8 @@ fun WeatherSettings() = SettingsPage(L.t("weather.title")) {
         ChoiceRow(name, settings.weatherSite == site) { AppData.change { it.copy(weatherSite = site) } }
     if (settings.weatherSite == WeatherSite.Other) {
         var typed by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue(settings.weatherSiteUrl)) }
+        // Another one has come from another device; what is typed here is written down at once and never differs.
+        LaunchedEffect(settings.weatherSiteUrl) { AppData.settings.weatherSiteUrl.let { if (typed.text != it) typed = TextFieldValue(it, TextRange(it.length)) } }
         val focus = LocalFocusManager.current
         LkTextField(
             typed, { new -> typed = new; if (new.text != settings.weatherSiteUrl) AppData.change { it.copy(weatherSiteUrl = new.text) } },

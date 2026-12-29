@@ -1,6 +1,6 @@
 # Profiles
 
-Requirements — `docs/SPEC.md`, 8. Format and keys — as on the PC (`../MyBrowserWindows/Core/ProfileVault.cs`, `SYNC.md` 3.4).
+Requirements — `docs/SPEC.md`, 8. Format and keys — as on the PC (`../MyBrowserWindows/src/Core/ProfileVault.cs`, `SYNC.md` 3.4).
 
 ## Who is responsible for what
 - `profiles/ProfileManager` — all actions, one at a time, under a splash (`busy` → `ui/Profiles.kt`, `ProfileCover`); auto-close.

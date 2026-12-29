@@ -35,7 +35,7 @@ class SyncAppTest {
 
     @Test fun onlySettingsOfTheSameMeaningAreShared() {
         val keys = CommonRecords.capture(Settings(errorReports = true, homeColumns = 3), default).keys
-        assertEquals(setOf("ui/SearchEngine", "ui/ImageSearchEngine", "ui/SuggestBookmarks", "profile/default"), keys)
+        assertEquals(setOf("ui/SearchEngine", "ui/ImageSearchEngine", "ui/SuggestBookmarks", "ui/WeatherOn", "ui/WeatherFahrenheit", "ui/WeatherColored", "ui/WeatherSize", "ui/WeatherSite", "ui/WeatherSiteUrl", "profile/default"), keys)
         assertTrue(keys.all(CommonRecords::supports))
         for (key in listOf("ui/AccentColor", "ui/ErrorReports", "ui/HomeColumns", "site/x", "sites", "pins", "exh/x", "f/icons/x.png", "f/tablo/settings.json", "anything"))
             assertFalse(key, CommonRecords.supports(key))

@@ -5,14 +5,14 @@ The app's `files/data/` folder. Everything is excluded from Android backup and t
 
 | File | What | Code |
 |---|---|---|
-| `settings.json` | settings shared by the profiles; names and values as in the PC `UiSettings`; `Language` — program language, this phone only | `data/Settings.kt` |
+| `settings.json` | settings shared by the profiles; names and values as in the PC `UiSettings`; `Weather…` — synced between phones (`WEATHER.md`); `Language` — program language, this phone only | `data/Settings.kt` |
 | `profiles.json` | profile list; `default` always exists, first, without a password. `Last` — open at launch, `Deleted` — delete the WebView profiles, `Folders` — where incognito sessions lie (`INCOGNITO.md`) | `data/Profiles.kt` |
 | `profiles/<id>/tabs.json` | open tabs; `Desktop` — desktop site, `Saved` — a saved page is open, `Opener` — the tab from whose link it was opened; this phone only | `data/Tabs.kt` |
 | `profiles/<id>/bookmarks.json` | bookmarks: `bm/` records and `bmo/` order separately, as in `SYNC.md` | `data/Bookmarks.kt`, `BOOKMARKS.md` |
 | `profiles/<id>/history.json` | history, up to 5000, newest first | `data/History.kt` |
 | `profiles/<id>/tab-state/<tab>` | a tab's "Back" history (`web/PageState.kt`); deleted together with the tab |
 | `profiles/<id>/tab-shots/<tab>` | page snapshot for the card, WebP; deleted together with the tab | `web/Snapshots.kt` |
-| `profiles/<id>/home.json` | home screen buttons, this phone only | `data/Home.kt` |
+| `profiles/<id>/home.json` | home screen buttons, synced between phones | `data/Home.kt` |
 | `profiles/<id>/site-access.json` | answers to sites: camera, microphone, location | `data/SiteAnswers.kt` |
 | `profiles/<id>/downloads.json` | download list, up to 500 (the files themselves are in the shared "Downloads" folder) | `data/Download.kt` |
 | `profiles/<id>/saved-pages.json` | saved pages and the keys of their files, this phone only | `data/SavedPages.kt`, `SAVED_PAGES.md` |

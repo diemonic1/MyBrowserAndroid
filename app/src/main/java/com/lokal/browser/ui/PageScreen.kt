@@ -124,12 +124,14 @@ fun PageScreen(page: Page, visible: Boolean, drawn: Boolean) {
         val away = if (page.panelShown && !keyboard && page.finding == null) 0f else 1f
         // Leaving, the panel goes a bit later than the page grows: the engine draws the new part with a delay, and it would be seen empty.
         val hidden = animateFloatAsState(away, if (away == 1f) Motion.moveAfter(PAGE_FIRST_MS) else Motion.move(), label = "panel")
-        val room = animateFloatAsState(away, Motion.move(), label = "room")
+        // The page changes its height once, not with every frame: heavy sites lay themselves out anew each time, and scrolling stutters.
+        // It grows before the panel leaves and shrinks when the panel has come over it.
+        val room = animateFloatAsState(away, if (away == 1f) snap() else snap(Motion.MOVE), label = "room")
         Box(Modifier.fillMaxSize()) {
             AndroidView(
                 modifier = Modifier.fillMaxSize().graphicsLayer { translationX = arrive.value * size.width / 3 }.asVideoWindow(page) { all ->
                     page.fullHeight = all.maxHeight
-                    // Read here and not above: only the layout is done again while the panel moves.
+                    // Read here and not above: only the layout is done again.
                     val height = (all.maxHeight - (1f - room.value) * panelHeight).roundToInt().coerceAtLeast(0)
                     all.copy(minHeight = height, maxHeight = height)
                 },

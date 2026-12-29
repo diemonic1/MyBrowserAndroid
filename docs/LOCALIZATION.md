@@ -42,5 +42,6 @@ Other languages are not checked by tests.
 | Japanese, Chinese, Korean, Vietnamese, Thai, Indonesian, Malay | `other` |
 | the rest | `one other` (in French and Portuguese `one` covers zero too) |
 
+- The flag for the settings — `app/src/main/assets/locales/flags/<code>.png`, 64×64, from `https://flagsapi.com/<COUNTRY>/flat/64.png` (`TR` → `tr.png`); it is inside the app, not downloaded. No file — the sign of translation is shown.
 - Better not add an untranslated key: the program will take the English or Russian text.
 - Check: `python tools/locales.py` — what is missing, what is extra, where placeholders and forms do not match.

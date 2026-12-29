@@ -56,12 +56,13 @@ import kotlinx.coroutines.withContext
 fun SettingsScreen() = SettingsPage(L.t("settings.title")) {
     val settings = AppData.settings
     val ours = isDefaultBrowser()
+    // The first and with a flag: to be found by those who have switched to a language they cannot read.
+    Section(Lucide.Languages, L.t("settings.language.title"), if (L.isChosen) L.current.name else L.t("settings.language.system"), Screen.SetLanguage, flag = L.language)
     Section(Lucide.Users, L.t("profiles.title"), L.t("settings.profiles_now", "name" to AppData.profile.name, "count" to AppData.profiles.items.size), Screen.SetProfiles)
     Section(Lucide.RefreshCw, L.t("sync.title"), syncText(), Screen.Sync, if (SyncHub.isEnabled) syncTint() else Lk.text)
     Section(Lucide.Search, L.t("settings.search.title"), L.t("settings.search.now", "engine" to settings.searchEngine.title, "image_engine" to settings.imageSearchEngine.title), Screen.SetSearch)
     Section(Lucide.House, L.t("home.title"), if (settings.homeBackground == null) L.t("settings.home.now_standard", "count" to settings.homeColumns) else L.t("settings.home.now_own", "count" to settings.homeColumns), Screen.SetHome)
     Section(Lucide.CloudSun, L.t("weather.title"), if (settings.weatherOn) settings.weatherCity?.name ?: L.t("settings.weather_no_city") else L.t("settings.weather_off"), Screen.SetWeather)
-    Section(Lucide.Languages, L.t("settings.language.title"), if (L.isChosen) L.current.name else L.t("settings.language.system"), Screen.SetLanguage)
     Section(Lucide.Puzzle, L.t("extensions.title"), Extensions.installed.size.let { if (it == 0) L.t("settings.extensions_none") else L.t("settings.extensions_count", "count" to it) }, Screen.Extensions)
     Section(Lucide.ShieldCheck, L.t("settings.sites.title"), AppData.siteAnswers.items.size.let { if (it == 0) L.t("settings.sites.now_none") else L.t("settings.sites.now_count", "count" to it) }, Screen.SetSites)
     Section(Lucide.Save, L.t("saved_pages.title"), AppData.saved.run { if (items.isEmpty()) L.t("settings.saved_none") else L.t("settings.saved_now", "count" to items.size, "size" to sizeText(size)) }, Screen.SetSaved)
@@ -84,13 +85,14 @@ private fun isDefaultBrowser(): Boolean {
 }
 
 @Composable
-private fun Section(icon: ImageVector, name: String, now: String, screen: Screen, tint: Color = Lk.text) {
+private fun Section(icon: ImageVector, name: String, now: String, screen: Screen, tint: Color = Lk.text, flag: String? = null) {
     Row(Modifier.fillMaxWidth().clickable { Ui.open(screen) }.padding(horizontal = 20.dp, vertical = 11.dp), Arrangement.spacedBy(18.dp), Alignment.CenterVertically) {
         Icon(icon, null, Modifier.size(22.dp), tint = tint)
         Column(Modifier.weight(1f)) {
             Text(name, style = Lk.sansStyle(16.sp))
             Text(now, style = Lk.sansStyle(13.sp, color = Lk.muted), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
+        if (flag != null) LanguageFlag(flag, 26.dp)
         Icon(Lucide.ChevronRight, null, Modifier.size(20.dp), tint = Lk.muted)
     }
 }
@@ -138,8 +140,8 @@ fun HomeSettings() = SettingsPage(L.t("home.title")) {
 @Composable
 fun LanguageSettings() = SettingsPage(L.t("settings.language.title")) {
     val all by produceState(emptyList<L.Language>()) { value = withContext(Dispatchers.IO) { L.languages() } }
-    ChoiceRow(L.t("settings.language.system"), !L.isChosen) { setLanguage(null) }
-    for (language in all) ChoiceRow(language.name, L.isChosen && L.language == language.code) { setLanguage(language.code) }
+    ChoiceRow(L.t("settings.language.system"), !L.isChosen, { LanguageFlag(null, 24.dp) }) { setLanguage(null) }
+    for (language in all) ChoiceRow(language.name, L.isChosen && L.language == language.code, { LanguageFlag(language.code, 24.dp) }) { setLanguage(language.code) }
 }
 
 private fun setLanguage(code: String?) {

@@ -118,14 +118,15 @@ fun LkSwitch(checked: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier =
     ),
 )
 
-/** A choice among a few: the chosen one in the accent colour with a check. */
+/** A choice among a few: the chosen one in the accent colour with a check. [icon] — before the text. */
 @Composable
-fun ChoiceRow(text: String, selected: Boolean, onClick: () -> Unit) {
+fun ChoiceRow(text: String, selected: Boolean, icon: (@Composable () -> Unit)? = null, onClick: () -> Unit) {
     val color by animateColorAsState(if (selected) Lk.accent else Lk.text, Motion.show(), label = "chosen")
     Row(
         Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp).height(20.dp.forText()),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (icon != null) Box(Modifier.padding(end = 14.dp)) { icon() }
         Text(text, style = Lk.sansStyle(15.sp, color = color), modifier = Modifier.weight(1f))
         AnimatedVisibility(selected, enter = fadeIn(Motion.show()) + scaleIn(Motion.show()), exit = fadeOut(Motion.hide())) { Icon(Lucide.Check, null, Modifier.size(18.dp), tint = Lk.accent) }
     }

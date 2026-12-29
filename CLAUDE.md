@@ -78,7 +78,7 @@ app/src/main/java/com/lokal/browser/
              HomeScreen, HomeClock (clock), HomeGrid, Backgrounds, Glass (blur under the panel), IconColors (capsule color), EditButtonsScreen (home screen) — docs/agents/HOME.md;
              WeatherSettings, WeatherIcon — docs/agents/WEATHER.md;
              HistoryScreen, BookmarksScreen, BookmarkDialogs, ListHeader (list header with search) — docs/agents/BOOKMARKS.md;
-             TabsScreen, OtherDeviceTabs (other devices' tabs), SettingsScreen (list of sections and their pages), DownloadsScreen, PageQuestions (sites' questions), PressMenu (long-press menu), FullScreenView,
+             TabsScreen, OtherDeviceTabs (other devices' tabs), SettingsScreen (list of sections and their pages), Flags (flags of the languages), DownloadsScreen, PageQuestions (sites' questions), PressMenu (long-press menu), FullScreenView,
              PageBars (find in page, translation bar), SearchInput (photo and voice), PageShotView (page picture), ClearDataDialog — docs/agents/PAGE_MENU.md;
              CopyBuffer (clipboard, the mark for incognito), IncognitoLook (incognito look: mask, colors, dark home screen) — docs/agents/INCOGNITO.md;
              ExtensionsScreen, ExtensionWindow — docs/agents/EXTENSIONS.md;

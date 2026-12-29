@@ -269,9 +269,9 @@ private fun Card(tab: TabState, active: Boolean, shift: MutableFloatState) {
     ) {
         val ring by animateFloatAsState(if (active) 1f else 0f, Motion.show(), label = "ring")
         Box(Modifier.pressScale(touch, 0.96f).border(2.5.dp, Lk.white.copy(alpha = ring), RoundedCornerShape(22.dp)).padding(5.dp)) {
-            Box(Modifier.fillMaxWidth().aspectRatio(1 / Snapshots.RATIO).clip(RoundedCornerShape(17.dp)).background(Lk.card).border(if (session == null) 1.dp else 2.dp, if (session == null) Lk.border2 else IncognitoLook.color, RoundedCornerShape(17.dp))) {
+            Box(Modifier.fillMaxWidth().aspectRatio(1 / Snapshots.RATIO).clip(RoundedCornerShape(17.dp)).background(Lk.card).border(if (session == null) 1.dp else 2.dp, if (session == null) Lk.border2 else IncognitoLook.card, RoundedCornerShape(17.dp))) {
                 Picture(tab, icon)
-                if (session != null) MaskBadge(28.dp, Modifier.align(Alignment.TopStart).padding(10.dp))
+                if (session != null) MaskBadge(28.dp, Modifier.align(Alignment.TopStart).padding(10.dp), IncognitoLook.cardMask)
                 CardCross({ closeTab(tab.id) }, Modifier.align(Alignment.TopEnd), enabled = !leaving)
             }
         }
@@ -351,7 +351,7 @@ private fun Buttons(searching: Boolean, search: @Composable () -> Unit) {
         if (others > 0f) Row(Modifier.align(Alignment.Center).graphicsLayer { alpha = others }.clip(CircleShape).background(TabsRound).padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             IconBtn(Lucide.Clock, { Ui.open(Screen.History) }, Modifier.label(L.t("history.title")), tint = Lk.white)
             IconBtn(Lucide.Bookmark, { Ui.open(Screen.Bookmarks) }, Modifier.label(L.t("bookmarks.title")), tint = Lk.white)
-            IconBtn(Lucide.VenetianMask, ::openIncognitoHome, Modifier.label(L.t("incognito.turn_on")), tint = Lk.white)
+            IconBtn(IncognitoLook.Mask, ::openIncognitoHome, Modifier.label(L.t("incognito.turn_on")), tint = Lk.white)
         }
         if (others > 0f) IconBtn(
             Lucide.SquarePlus, { Ui.open(Screen.Home) },

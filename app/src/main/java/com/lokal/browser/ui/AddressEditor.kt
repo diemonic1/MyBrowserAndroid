@@ -143,7 +143,7 @@ fun AddressEditor(start: String, active: Boolean) {
             Modifier.padding(horizontal = 14.dp, vertical = 8.dp).fillMaxWidth().height(50.dp).clip(CircleShape).background(colors.field).padding(start = if (incognito) 14.dp else 20.dp, end = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (incognito) Icon(Lucide.VenetianMask, L.t("incognito.title"), Modifier.padding(end = 10.dp).size(20.dp), tint = colors.icon)
+            if (incognito) Icon(IncognitoLook.Mask, L.t("incognito.title"), Modifier.padding(end = 10.dp).size(20.dp), tint = colors.icon)
             Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                 if (field.text.isEmpty()) Text(L.t("address.hint"), style = Lk.sansStyle(16.sp, color = colors.hint), maxLines = 1)
                 CopyBuffer.Fields(incognito) { BasicTextField(

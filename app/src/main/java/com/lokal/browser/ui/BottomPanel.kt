@@ -60,7 +60,8 @@ internal class PanelColors(val field: Color, val icon: Color = FieldIcon, val hi
     companion object {
         val Home = PanelColors(Color.White)
         val Page = PanelColors(Color(0xFFEAEAEC))
-        val Incognito = PanelColors(Color(0xFF45344F), Color(0xFFD5C6DE), Color(0xFFBCAAC7), Color.White)
+        val Incognito = PanelColors(Color(0xFF3B3A49), Color(0xFFCFCFD5), IncognitoLook.text, Color.White)
+        val IncognitoPage = PanelColors(Color(0xFF38373E), Color(0xFFCFCFD5), IncognitoLook.text, Color.White)
     }
 }
 
@@ -71,7 +72,7 @@ internal class PanelColors(val field: Color, val icon: Color = FieldIcon, val hi
  */
 @Composable
 internal fun BottomPanel(address: String?, leftIcon: ImageVector, leftLabel: String, onLeft: () -> Unit, onField: () -> Unit, modifier: Modifier = Modifier, colors: PanelColors = PanelColors.Home, incognito: Boolean = false, onMask: (() -> Unit)? = null) {
-    val now = if (incognito) PanelColors.Incognito else colors
+    val now = if (!incognito) colors else if (onMask == null) PanelColors.IncognitoPage else PanelColors.Incognito
     val field by animateColorAsState(now.field, Motion.fade(), label = "field")
     val icon by animateColorAsState(now.icon, Motion.fade(), label = "fieldIcon")
     val text by animateColorAsState(if (address == null) now.hint else now.text, Motion.fade(), label = "fieldText")
@@ -98,7 +99,7 @@ internal fun BottomPanel(address: String?, leftIcon: ImageVector, leftLabel: Str
             ) {
                 SyncRing(!incognito)
                 Crossfade(incognito && onMask == null, Modifier.pressScale(touch), Motion.fade(), label = "whose") {
-                    if (it) MaskBadge(29.dp) else ProfileBadge(AppData.profile, 27.dp)
+                    if (it) MaskBadge(29.dp, color = IncognitoLook.page) else ProfileBadge(AppData.profile, 27.dp)
                 }
             }
             IconBtn(Lucide.SquarePlus, { Ui.open(Screen.Home) }, Modifier.label(L.t("tabs.new_tab")), tint = Lk.white, size = 25.dp)

@@ -84,7 +84,7 @@ private fun DownloadRow(d: Download, incognito: Boolean) {
         }
         Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
             if (incognito) Row(Modifier.padding(bottom = 3.dp), Arrangement.spacedBy(5.dp), Alignment.CenterVertically) {
-                Icon(Lucide.VenetianMask, null, Modifier.size(14.dp), tint = IncognitoLook.light)
+                Icon(IncognitoLook.Mask, null, Modifier.size(14.dp), tint = IncognitoLook.light)
                 Text(L.t("incognito.title"), style = Lk.sansStyle(12.sp, color = IncognitoLook.light), maxLines = 1)
             }
             Text(d.name, style = Lk.sansStyle(15.sp, FontWeight.Medium), maxLines = 2, overflow = TextOverflow.Ellipsis)

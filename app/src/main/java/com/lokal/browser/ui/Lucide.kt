@@ -93,5 +93,4 @@ object Lucide {
     val CloudRain: ImageVector by lazy { lucide("CloudRain", false, "M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242", "M16 14v6", "M8 14v6", "M12 16v6") }
     val CloudSnow: ImageVector by lazy { lucide("CloudSnow", false, "M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242", "M8 15h.01", "M8 19h.01", "M12 17h.01", "M12 21h.01", "M16 15h.01", "M16 19h.01") }
     val CloudLightning: ImageVector by lazy { lucide("CloudLightning", false, "M6 16.326A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 .5 8.973", "m13 12-3 5h4l-3 5") }
-    val VenetianMask: ImageVector by lazy { lucide("VenetianMask", false, "M18 11c-1.5 0-2.5.5-3 2", "M4 6a2 2 0 0 0-2 2v4a5 5 0 0 0 5 5 8 8 0 0 1 5 2 8 8 0 0 1 5-2 5 5 0 0 0 5-5V8a2 2 0 0 0-2-2h-3a8 8 0 0 0-5 2 8 8 0 0 0-5-2z", "M6 11c1.5 0 2.5.5 3 2") }
 }

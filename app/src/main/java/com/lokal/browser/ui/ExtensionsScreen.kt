@@ -96,7 +96,7 @@ private fun InstalledRow(e: Extensions.View) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(busy ?: L.t("extensions.version", "version" to e.version), Modifier.weight(1f, fill = false), style = Lk.sansStyle(13.sp, color = if (busy != null) Lk.accent else Lk.muted), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 AnimatedVisibility(e.incognito, enter = fadeIn(Motion.show()) + scaleIn(Motion.show()), exit = fadeOut(Motion.hide())) {
-                    Icon(Lucide.VenetianMask, L.t("extensions.incognito.allowed_label"), Modifier.padding(start = 8.dp).size(14.dp), tint = IncognitoLook.light)
+                    Icon(IncognitoLook.Mask, L.t("extensions.incognito.allowed_label"), Modifier.padding(start = 8.dp).size(14.dp), tint = IncognitoLook.light)
                 }
             }
         }
@@ -141,7 +141,7 @@ private fun IncognitoRow(id: String) {
         Modifier.fillMaxWidth().toggleable(e.incognito, enabled = e.mayIncognito, role = Role.Switch, onValueChange = ::set).padding(start = 20.dp, end = 12.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Lucide.VenetianMask, null, Modifier.size(20.dp), tint = if (e.mayIncognito) Lk.text else Lk.muted)
+        Icon(IncognitoLook.Mask, null, Modifier.size(20.dp), tint = if (e.mayIncognito) Lk.text else Lk.muted)
         Text(L.t("extensions.incognito.allow"), Modifier.weight(1f).padding(horizontal = 16.dp, vertical = 10.dp), style = Lk.sansStyle(16.sp, color = if (e.mayIncognito) Lk.text else Lk.muted))
         if (e.mayIncognito) LkSwitch(e.incognito, ::set, Modifier.clearAndSetSemantics { })
     }

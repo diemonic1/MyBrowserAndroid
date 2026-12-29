@@ -28,7 +28,7 @@ fun openPressMenu(target: Page.PressTarget) {
         if (isWebUrl(link)) {
             add(MenuAction(Lucide.SquarePlus, L.t("press_menu.open_in_new_tab")) { openFromPage(link!!) })
             // From a page of incognito the line above does the same.
-            if (!page.incognito) add(MenuAction(Lucide.VenetianMask, L.t("press_menu.open_in_incognito")) { openFromPage(link!!, incognito = true) })
+            if (!page.incognito) add(MenuAction(IncognitoLook.Mask, L.t("press_menu.open_in_incognito")) { openFromPage(link!!, incognito = true) })
             add(MenuAction(Lucide.Copy, L.t("press_menu.copy_link")) { copy(link!!, page.incognito) })
             add(MenuAction(Lucide.Share2, L.t("press_menu.share_link")) { share(link!!) })
             add(MenuAction(Lucide.Download, L.t("press_menu.download_link")) { download(link!!, from, store) })

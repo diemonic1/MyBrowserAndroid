@@ -71,7 +71,7 @@ fun TestViews(view: String) {
             com.lokal.browser.web.PageShot(bands, 1080, 1024 * bands.size, cut = true)
         }) { }
         "colors" -> Column(Modifier.fillMaxSize().background(Lk.bg).statusBarsPadding()) {
-            val given = ProfileColor.PALETTE.take(6) + listOf("#FFFFFF", "#FFFF00", "#C0C0C0", "#A93DE8", "#000000", null)
+            val given = ProfileColor.PALETTE.take(6) + listOf("#FFFFFF", "#FFFF00", "#C0C0C0", "#554AD9", "#000000", null)
             var all by remember { mutableStateOf(given.mapIndexed { i, c -> ProfileInfo("view-$i", SITES[i % SITES.size], color = c) }) }
             var asked by remember { mutableStateOf<ProfileInfo?>(null) }
             for (p in all) ProfileRow(p, onOpen = {}, onMore = { all = all.map { if (it.id == p.id) it.copy(color = null) else it } }, onColor = { asked = p })

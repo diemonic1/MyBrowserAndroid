@@ -21,11 +21,11 @@ Rotation works, there is no separate tablet layout. The theme is dark, languages
 - **The weather settings are synced** (the user's decision, 29.12.2026; before that they were each phone's own): on or off, city, degrees, icon, size, what a tap opens. A new phone gets them from the cloud. The weather on the PC start page is set separately.
 - A tap on a button opens a new tab.
 - The search line "Search or type URL": "+" on the left (a photo from the camera or gallery → search by picture at once), microphone on the right.
-- The bottom row is exactly 4 buttons: profile, new tab, tab count, "☰". A light blur under it.
+- The bottom row is exactly 4 buttons: profile, incognito, tab count, "☰". A light blur under it. There is no "new tab" here: the home screen is the new tab itself (the user's decision, 29.12.2026).
 - In incognito the profile button on the home screen does not open the list but returns the ordinary screen, as the mask does (the user's decision).
 
 ## 4. Web page (`docs/agents/TABS.md`)
-- The same bottom panel. The line shows only the site, the full address on tap. Reload on the left, microphone on the right, no ellipsis.
+- The same bottom panel, with "new tab" in place of incognito. The line shows only the site, the full address on tap. Reload on the left, microphone on the right, no ellipsis.
 - Pull the page down — reload. The panel hides on scrolling down and appears on scrolling up; the phone's system bar does not hide.
 - "Back" on the first page of a tab — to the tab from whose link it was opened, otherwise to the home screen, the tab stays.
 - Suggestions while typing: bookmarks, popular services, history, search engine.

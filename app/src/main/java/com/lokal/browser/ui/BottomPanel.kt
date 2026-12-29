@@ -68,7 +68,7 @@ internal class PanelColors(val field: Color, val icon: Color = FieldIcon, val hi
 /**
  * The panel of the main screen and of a page (docs/SPEC.md, 3 and 4): the search field and four buttons.
  * [address] — what the field shows; null — the hint. In [incognito] the colours are its own and nothing tells of the sync; a page has the mask
- * in place of the profile, and the main screen — a button with it ([onMask]); there the profile too leads out of incognito.
+ * in place of the profile, and the main screen — a button with it ([onMask]) in place of the new tab; there the profile too leads out of incognito.
  */
 @Composable
 internal fun BottomPanel(address: String?, leftIcon: ImageVector, leftLabel: String, onLeft: () -> Unit, onField: () -> Unit, modifier: Modifier = Modifier, colors: PanelColors = PanelColors.Home, incognito: Boolean = false, onMask: (() -> Unit)? = null) {
@@ -102,7 +102,8 @@ internal fun BottomPanel(address: String?, leftIcon: ImageVector, leftLabel: Str
                     if (it) MaskBadge(29.dp, color = IncognitoLook.page) else ProfileBadge(AppData.profile, 27.dp)
                 }
             }
-            IconBtn(Lucide.SquarePlus, { Ui.open(Screen.Home) }, Modifier.label(L.t("tabs.new_tab")), tint = Lk.white, size = 25.dp)
+            // The main screen is itself the new tab.
+            if (onMask == null) IconBtn(Lucide.SquarePlus, { Ui.open(Screen.Home) }, Modifier.label(L.t("tabs.new_tab")), tint = Lk.white, size = 25.dp)
             if (onMask != null) MaskButton(incognito, onMask)
             TabCount(Browser.tabs.size)
             IconBtn(Lucide.Menu, ::openMainMenu, Modifier.label(L.t("menu.title")), tint = Lk.white, size = 25.dp)

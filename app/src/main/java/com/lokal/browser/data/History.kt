@@ -31,6 +31,9 @@ data class HistoryEntry(
     }
 }
 
+/** For what time the history is cleared, counted back from now; null — all of it. */
+enum class HistoryPeriod(val ms: Long?) { Hour(3_600_000L), Day(24 * 3_600_000L), Week(7 * 24 * 3_600_000L), All(null) }
+
 object History {
     const val FILE = "history.json"
     const val MAX = 5000
@@ -56,6 +59,10 @@ object History {
         if (i < 0 || title.isEmpty() || items[i].title == title) return items
         return items.toMutableList().also { it[i] = it[i].copy(title = title) }
     }
+
+    /** What stays after clearing for [period] before [now]; everything newer than [now] goes too. */
+    fun without(items: List<HistoryEntry>, period: HistoryPeriod, now: Long): List<HistoryEntry> =
+        if (period.ms == null) emptyList() else items.filter { it.time < now - period.ms }
 
     /** Newest first, no more than [MAX]. */
     fun trim(items: List<HistoryEntry>): List<HistoryEntry> =

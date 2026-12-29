@@ -106,6 +106,7 @@ Bitwarden and other autofill services fill logins on sites, in frames and in sig
 - A site from them opens in the current tab if the list was opened from a page, and in a new one if from the home screen.
 - "Add to bookmarks" shows a window with the title, address and folder. The top level "Bookmarks" is the PC bookmarks bar. A new or moved one goes to the end of the folder.
 - A bookmark and an empty folder are deleted at once, a folder with content and the whole history — after a question. There is no "Undo".
+- Clearing the history (the user's decision, 29.12.2026): a window with the period — last hour, day, week, all time — and the number of entries that will go. The last chosen period is remembered on this phone and not synced; the same on the PC.
 
 **Menu and search**
 - What is said by voice is searched at once. Search by photo is always in a new tab. Translation is not offered by itself.

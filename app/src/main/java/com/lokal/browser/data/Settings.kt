@@ -48,13 +48,15 @@ data class Settings(
     val keepPages: Boolean = true,
     /** The code of a language file (l10n/L); null — as in the system. This phone's own. */
     val language: String? = null,
+    /** The period last chosen when clearing the history; this phone's own. */
+    val clearHistoryPeriod: HistoryPeriod = HistoryPeriod.Hour,
 ) {
     fun toJson(): JSONObject = JSONObject()
         .put("SearchEngine", searchEngine.name).put("ImageSearchEngine", imageSearchEngine.name).put("SuggestBookmarks", suggestBookmarks).putOpt("ErrorReports", errorReports)
         .put("HomeColumns", homeColumns).putOpt("HomeBackground", homeBackground)
         .put("WeatherOn", weatherOn).putOpt("WeatherCity", weatherCity?.toJson()).put("WeatherFahrenheit", weatherFahrenheit).put("WeatherColored", weatherColored).put("WeatherSize", weatherSize)
         .put("WeatherSite", weatherSite.name).put("WeatherSiteUrl", weatherSiteUrl)
-        .put("KeepPages", keepPages).putOpt("Language", language)
+        .put("KeepPages", keepPages).putOpt("Language", language).put("ClearHistoryPeriod", clearHistoryPeriod.name)
 
     companion object {
         const val FILE = "settings.json"
@@ -85,6 +87,7 @@ data class Settings(
                 o.optString("WeatherSiteUrl"),
                 o.optBoolean("KeepPages", d.keepPages),
                 o.stringOrNull("Language"),
+                HistoryPeriod.entries.firstOrNull { it.name == o.stringOrNull("ClearHistoryPeriod") } ?: d.clearHistoryPeriod,
             )
         }
 

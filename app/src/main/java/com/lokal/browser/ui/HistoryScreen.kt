@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -36,6 +38,7 @@ import androidx.compose.ui.unit.sp
 import com.lokal.browser.data.AppData
 import com.lokal.browser.data.History
 import com.lokal.browser.data.HistoryEntry
+import com.lokal.browser.data.HistoryPeriod
 import com.lokal.browser.l10n.L
 import com.lokal.browser.web.BookmarkIcons
 import com.lokal.browser.web.shortAddress
@@ -88,10 +91,33 @@ fun HistoryScreen() {
             }
         }
     }
-    if (clearing) ConfirmDialog(L.t("history.clear_title"), onDismiss = { clearing = false }) {
-        Text(L.t("history.clear_text", "count" to all.size), style = Lk.sansStyle(15.sp))
-        DialogButtons(L.t("history.clear_button"), onCancel = { clearing = false }) { clearing = false; search.text = null; AppData.deleteHistory { emptyList() } }
+    if (clearing) ClearHistoryDialog { clearing = false }
+}
+
+/** For what time to clear, with the number of entries that will go. The choice is remembered on this phone, even if nothing was deleted. */
+@Composable
+private fun ClearHistoryDialog(onClose: () -> Unit) {
+    val all = AppData.history
+    val period = AppData.settings.clearHistoryPeriod
+    // Counted back from here: exactly as many go as are shown.
+    val now = remember { System.currentTimeMillis() }
+    val count = remember(all, period) { all.size - History.without(all, period, now).size }
+    ConfirmDialog(L.t("history.clear_title"), onClose) {
+        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+            for (p in HistoryPeriod.entries) ChoiceRow(periodName(p), p == period) { AppData.change { it.copy(clearHistoryPeriod = p) } }
+            Text(if (count == 0) L.t("history.clear_nothing") else L.t("history.clear_count", "count" to count), Modifier.padding(top = 10.dp), style = Lk.sansStyle(15.sp))
+            Text(L.t("clear_data.no_undo"), Modifier.padding(top = 4.dp), style = Lk.sansStyle(13.sp, color = Lk.muted))
+        }
+        DialogButtons(L.t("common.delete"), enabled = count > 0, onCancel = onClose) { onClose(); AppData.deleteHistory { History.without(it, period, now) } }
     }
+}
+
+@Composable
+private fun periodName(p: HistoryPeriod) = when (p) {
+    HistoryPeriod.Hour -> L.t("history.period.hour")
+    HistoryPeriod.Day -> L.t("history.period.day")
+    HistoryPeriod.Week -> L.t("history.period.week")
+    HistoryPeriod.All -> L.t("history.period.all")
 }
 
 @Composable

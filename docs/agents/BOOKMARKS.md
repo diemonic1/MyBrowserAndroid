@@ -18,6 +18,7 @@
 - `History.rows` splits records by days once per list; the day key carries a number: after the clock is changed a day may occur twice,
   and equal keys crash `LazyColumn`.
 - Deletion by the user is `AppData.deleteHistory`: written at once, not after 10 seconds.
+- Clearing: `ClearHistoryDialog`, `History.without`; the period is counted back from the moment the window was opened. The last choice is `Settings.clearHistoryPeriod`, this phone only.
 - Search (`data/Find.kt`, shared with tabs and bookmarks) is computed off the main thread.
 
 ## Further

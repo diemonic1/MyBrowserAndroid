@@ -31,6 +31,17 @@ class HistoryRowsTest {
         assertEquals(6, rows.map { it.key }.toSet().size)
     }
 
+    @Test fun clearedForAPeriod() {
+        val now = 1_000_000_000_000L
+        val hour = 3_600_000L
+        val items = listOf("new" to -1L, "hour" to 1L, "day" to 23 * hour, "week" to 6 * 24 * hour, "old" to 8 * 24 * hour).map { (id, ago) -> HistoryEntry(id, "https://site.ru/$id", id, now - ago) }
+        fun left(period: HistoryPeriod) = History.without(items, period, now).map { it.id }
+        assertEquals(listOf("day", "week", "old"), left(HistoryPeriod.Hour))
+        assertEquals(listOf("week", "old"), left(HistoryPeriod.Day))
+        assertEquals(listOf("old"), left(HistoryPeriod.Week))
+        assertEquals(emptyList<String>(), left(HistoryPeriod.All))
+    }
+
     @Test fun search() {
         val items = listOf(at("one", today, 5), at("two", today, 4))
         assertEquals(listOf("two"), History.search(items, "TWO page").map { it.id })

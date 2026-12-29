@@ -8,8 +8,8 @@ the first of the phone's languages that has a file; if none has one — `en`, an
 
 ## Who changes the program
 - No visible text in the code: `L.t("tabs.closed_count", "count" to n)`. Screen reader labels, notifications and errors too.
-- **New text** — the key only in `ru.json`, in its own section. Do not touch other languages' files, translators will catch them up.
-- **The meaning or placeholders changed** — a new key, delete the old one: then the translation becomes "missing", not silently wrong.
+- **New text** — the key in its own section of **every** language file, translated at once. Check with `python tools/locales.py`: every language is complete, no errors.
+- **The meaning or placeholders changed** — a new key in every language, delete the old one everywhere.
 - **Fixed wording or a typo** — the key stays.
 - A key is `section.name`, in English, about the role and not the words. Identical Russian texts with different roles (a button and a heading) — different keys.
 - A sentence is whole in one key, with placeholders `{name}`; do not glue it from translated pieces.
@@ -21,7 +21,7 @@ the first of the phone's languages that has a file; if none has one — `en`, an
 - What is not clear outside the program (role of a word, length limit) — a note in English in `docs/locales-notes.json`.
 
 `SourceTextsTest` watches this: every key from the code is in `ru.json`, there are no extra ones, no Russian in the code, comments and names (exceptions with reasons are in it).
-Other languages are not checked by tests.
+Other languages are checked by `python tools/locales.py`.
 
 ## For translators
 - Create `app/src/main/assets/locales/<code>.json`. Do not change `ru.json`, code or lists. UTF-8 without BOM, indent of 2 spaces, one line per key,

@@ -18,6 +18,8 @@ Install builds on the phone by adb over Wi-Fi.
 - **Russian, like any other language except English, may appear only in the translation files** (`app/src/main/assets/locales/<code>.json`).
 - Any text a person sees, **error messages included**, goes through the localization system: `L.t("key")`, the text itself in the translation file. An exception or a log line
   stays in English; if an error has to be shown, show a localized text and write the English one to the log.
+- **Every new or changed text is translated at once into all languages the app supports**: the key goes into every `app/src/main/assets/locales/<code>.json` (now `ru`, `en`, `tr`), with the number forms of each language.
+  Deleted a key: delete it in every file. Then `python tools/locales.py` must show every language complete and without errors.
 - The only exceptions are data, not text: words people type (service search, keyboard layouts), words in saved files and in the sync protocol, test samples that are about
   non-English text, the user's own terms in the vocabulary. Each such string in the code is in the list with its reason in `SourceTextsTest.kt`; do not add a log line or an error there.
 
@@ -106,6 +108,6 @@ tools/ext_check/                   test extensions and pages for them
 tools/lucide2kt.mjs                icons: the list is inside, creates ui/Lucide.kt; the icons themselves are `node_modules/lucide-react/dist/esm/icons` of the PC video player
 tools/make_icon.py                 app icon from ../MyBrowserWindows/Assets/app.ico
 ```
-**No visible text in the code** — only through a key: `L.t("…")`, the text itself in `ru.json`; do not touch other languages' files (`docs/LOCALIZATION.md`).
+**No visible text in the code** — only through a key: `L.t("…")`, the text itself in the files of all languages (`docs/LOCALIZATION.md`).
 Questions to the user — only with our own window (`ConfirmDialog`).
 Height of a line with text — `dp.forText()` (`Components`), otherwise the phone's large font will be clipped.

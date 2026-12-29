@@ -7,7 +7,7 @@ import android.content.res.Configuration
 import android.os.Bundle
 
 /**
- * `adb shell am start -n com.lokal.browser/.TestLookActivity --ez wide true --ef font 1.6`: the browser's window on its side and with big
+ * `adb shell am start -n com.daemonic.myBrowser/com.lokal.browser.TestLookActivity --ez wide true --ef font 1.6`: the browser's window on its side and with big
  * letters, while the phone's own settings stay as they are. Without `wide` — upright. As it was — after a restart of the app.
  */
 class TestLookActivity : Activity() {

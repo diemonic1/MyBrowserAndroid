@@ -8,7 +8,7 @@ import com.lokal.browser.ui.searchPhoto
 import java.io.File
 
 /**
- * `adb shell am start -n com.lokal.browser/.TestPhotoActivity --es file test.jpg` — search by a picture from the app's `cache/`, as if it had
+ * `adb shell am start -n com.daemonic.myBrowser/com.lokal.browser.TestPhotoActivity --es file test.jpg` — search by a picture from the app's `cache/`, as if it had
  * just been chosen: Android's own window shows the user's pictures and is not for checks over adb. The app must be running.
  * `--ez noVoice true` — the voice search on a phone where nothing recognizes speech.
  */

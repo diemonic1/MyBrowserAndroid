@@ -42,10 +42,11 @@ Gradle, JDK 17 (`gradle/gradle-daemon-jvm.properties`) and libraries — in `~/.
 gradlew.bat testDebugUnitTest      # JVM tests
 gradlew.bat assembleDebug          # app\build\outputs\apk\debug\MyBrowser_v1.0.<build>.apk
 gradlew.bat installDebug           # to the connected phone
-gradlew.bat assembleDebug -Pprobe  # a separate app com.lokal.browser.probe for checks without the user's data, the build number does not grow
+gradlew.bat assembleDebug -Pprobe  # a separate app com.daemonic.myBrowser.probe for checks without the user's data, the build number does not grow
 gradlew.bat assembleRelease        # release build, signed with the same key; publish-release.ps1 makes it (docs/RELEASE.md)
 ```
 
+- The app is `com.daemonic.myBrowser` for Android (`applicationId`, the user's decision; never change it again: it would be another app without the data), the code stays in the package `com.lokal.browser`.
 - Every `assemble*`/`install*` increments the build number in `build-number.json` (committed); the version is `1.0.<build>`.
 - Do not commit `*.apk`: ready builds are distributed through GitHub Releases. `publish-release.ps1` — only at the user's direct request, always with `-Notes` (docs/RELEASE.md).
 - **The signing key** is in `keystore.properties` (not in git, template `keystore.properties.example`); for the user it is

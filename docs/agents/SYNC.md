@@ -82,7 +82,7 @@ Everything is blocking, do not call from the main thread. `SyncException` texts 
 
 ## Checks
 `SyncVectorsTest` — PC examples, `SyncDevicesTest` — the "two devices" of section 10 and interruptions, `SyncStateTest`, `S3ClientTest` (local server). `TestDevice` is a device in memory;
-`PcRecords` in it is the PC apps, repeated only for tests. On the phone: `sync-vectors.json` in `cache/`, `am start -n com.lokal.browser/.TestSyncActivity --es vectors sync-vectors.json`, answers —
+`PcRecords` in it is the PC apps, repeated only for tests. On the phone: `sync-vectors.json` in `cache/`, `am start -n com.daemonic.myBrowser/com.lokal.browser.TestSyncActivity --es vectors sync-vectors.json`, answers —
 `logcat -s MBCheck`. `OtherTabsTest`, `SyncJournalTest` — tabs and journal. `ProfileColorSyncTest` — colors, including through a device without them. `ProfileDeletedSyncTest` — a profile deleted on another device: avatar, color, password before the answer and after; the password exists here but there are no keys in the cloud; renamed before the deletion arrived; a password set on a closed profile or on another device, an interruption at every file. `SyncAppTest` — everything between the core and the app that does not need Android. The real cloud — only with the user and first in the `mybrowser-test` folder.
 
 Phone (SM-S9210, debug build 1.0.50, cloud in memory, no network): key 1.6 s (since 1.0.135 0.3 s); 6 MB encrypted in 0.17 s, opened in 0.05 s; 970 bookmarks, 5000 history records and 200 icons:

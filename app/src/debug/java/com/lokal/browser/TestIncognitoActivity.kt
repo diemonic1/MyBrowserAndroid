@@ -19,7 +19,7 @@ import com.lokal.browser.web.Browser
 /**
  * The incognito session over adb while it has no buttons (docs/agents/INCOGNITO.md): `am start -n <package>/com.lokal.browser.TestIncognitoActivity
  * --es do <command> --es arg <value>`, answers — `adb logcat -d -s MBCheck`. Commands are at [run]. MainActivity must be running.
- * What changes profiles works only in the separate app `com.lokal.browser.probe`: in the user's one it would reach their cloud.
+ * What changes profiles works only in the separate app `com.daemonic.myBrowser.probe`: in the user's one it would reach their cloud.
  */
 class TestIncognitoActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {

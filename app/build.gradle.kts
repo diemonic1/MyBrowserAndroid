@@ -9,7 +9,7 @@ plugins {
 // The build number goes up by one every time an APK is built (assemble*/install* tasks), before the build,
 // so the APK carries the new one (as in VideoPlayer_Android).
 // `-PkeepBuildNumber`: the same number again, for publish-release.ps1, which builds the release of an already committed version.
-// `-Pprobe`: a second app of its own beside the user's one, com.lokal.browser.probe, for checks that need a clean one (tools/phone.sh, `PKG`).
+// `-Pprobe`: a second app of its own beside the user's one, com.daemonic.myBrowser.probe, for checks that need a clean one (tools/phone.sh, `PKG`).
 val isProbe = providers.gradleProperty("probe").isPresent
 val buildNumberFile = rootProject.file("build-number.json")
 val buildNumber: Int = run {
@@ -31,6 +31,7 @@ val keystore = rootProject.file("keystore.properties").takeIf { it.exists() }
     ?.let { f -> Properties().apply { f.inputStream().use(::load) } }
 
 android {
+    // The package of the code only; the app's own name in Android is applicationId.
     namespace = "com.lokal.browser"
     compileSdk = 36
     buildToolsVersion = "36.0.0"
@@ -45,7 +46,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.lokal.browser"
+        applicationId = "com.daemonic.myBrowser"
         minSdk = 26
         targetSdk = 36
         versionCode = buildNumber.coerceAtLeast(1)

@@ -119,7 +119,7 @@ $tools = "$sdk/build-tools/36.0.0"
 $badging = (& "$tools/aapt2.exe" dump badging $file) -join "`n"
 if ($LASTEXITCODE -ne 0) { throw 'aapt2 could not read the APK.' }
 $build = $version.Split('.')[-1]
-if ($badging -notmatch "package: name='com\.lokal\.browser' versionCode='$build' versionName='$([regex]::Escape($version))'") { throw "The APK is not com.lokal.browser $version." }
+if ($badging -notmatch "package: name='com\.daemonic\.myBrowser' versionCode='$build' versionName='$([regex]::Escape($version))'") { throw "The APK is not com.daemonic.myBrowser $version." }
 if ($badging -match 'application-debuggable') { throw 'The APK is a debug build.' }
 $signature = (& "$tools/apksigner.bat" verify --print-certs $file) -join "`n"
 if ($LASTEXITCODE -ne 0) { throw 'The APK is not signed properly.' }

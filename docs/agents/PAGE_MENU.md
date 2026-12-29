@@ -46,7 +46,7 @@ The user's request (26.12.2026): as on the PC (`../MyBrowserWindows/docs/ARCHITE
 ## Clearing (`web/SiteData.kt`, `ui/ClearDataDialog.kt`)
 - `SiteData.clear(web, …)` cleans the profile `web` belongs to. From the settings — the open profile, its name is in the window title. After clearing site data, pages are loaded anew (`Browser.openAnew`).
 - **Do not run a real clearing on the user's phone:** their logins are there, there is no copy of the cookies. Check on a separate profile —
-  `am start -n com.lokal.browser/.TestSiteDataActivity`, then restart and `--ez delete true`.
+  `am start -n com.daemonic.myBrowser/com.lokal.browser.TestSiteDataActivity`, then restart and `--ez delete true`.
 
 ## Checking without the photo picker window
-The Android window shows personal pictures. Put an own picture in `cache/` and `am start -n com.lokal.browser/.TestPhotoActivity --es file test.jpg`; `--ez noVoice true` — no speech service.
+The Android window shows personal pictures. Put an own picture in `cache/` and `am start -n com.daemonic.myBrowser/com.lokal.browser.TestPhotoActivity --es file test.jpg`; `--ez noVoice true` — no speech service.

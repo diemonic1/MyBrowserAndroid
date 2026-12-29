@@ -12,7 +12,7 @@ import com.lokal.browser.data.AppData
 import com.lokal.browser.web.SiteData
 
 /**
- * `adb shell am start -n com.lokal.browser/.TestSiteDataActivity`, the answer — `adb logcat -d -s MBCheck`: clearing the data of sites is checked on
+ * `adb shell am start -n com.daemonic.myBrowser/com.lokal.browser.TestSiteDataActivity`, the answer — `adb logcat -d -s MBCheck`: clearing the data of sites is checked on
  * a WebView profile of its own, the user's one must stay as it was. After a restart of the app `--ez delete true` removes that profile;
  * `--es name p-<id>` — what is left in the WebView of a profile that a check has made, if the data were put back before the app removed it.
  */

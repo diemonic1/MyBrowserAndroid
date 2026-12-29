@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- What other apps may get from us: a photo being taken for a site; a copied picture of a page; on Android 8–9 also downloaded files. -->
+<!-- What other apps may get from us: a photo being taken for a site; a copied picture of a page; a new version of the app for the installer; on Android 8–9 also downloaded files. -->
 <paths>
     <cache-path name="camera" path="camera/" />
     <cache-path name="shots" path="shots/" />
+    <cache-path name="updates" path="updates/" />
     <external-path name="downloads" path="Download/" />
 </paths>

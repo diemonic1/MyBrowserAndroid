@@ -101,6 +101,7 @@ private fun Shell() {
                 Screen.SetData -> DataSettings()
                 Screen.SetDefault -> DefaultBrowserSettings()
                 Screen.SetReports -> ReportsSettings()
+                Screen.SetUpdates -> UpdateSettings()
                 Screen.SetAbout -> AboutSettings()
             }
         }
@@ -123,5 +124,6 @@ private fun Shell() {
         PageQuestions()
         DownloadQuestion()
         ErrorConsent()
+        UpdateDialog()
     } }
 }

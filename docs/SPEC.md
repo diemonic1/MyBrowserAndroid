@@ -72,6 +72,8 @@ The BugSnag project and key are the same as on the PC, with the `android` mark. 
 ## 12. Settings
 The list of sections — `ui/SettingsScreen.kt`. New ones — at the user's request.
 
+**Updates** (the user's decision, `docs/RELEASE.md`): the app checks GitHub releases at the start and offers a newer version; the check can be turned off and run by hand in the settings. The PC and Android versions are released and updated separately, by their own tags and scripts, in the same two repositories, which the user makes public.
+
 ## 13. What we do not do
 Site notifications, an ellipsis in the line, buttons at the top of the home screen, continuous sync of extension data, the PC's sidebar and edge panel, app popups.
 
@@ -128,13 +130,10 @@ Bitwarden and other autofill services fill logins on sites, in frames and in sig
 - Extension notifications and menu items are not shown, export to a file from their window does not work.
 
 Incognito — `docs/agents/INCOGNITO.md`.
+- **The release build is signed with the same key as the debug one** (`S:\Programs\MyPrograms\AndroidKeystore\MyBrowserAndroid.keystore`): updates install over the app and the data stays. Copy the key file to a safe place: if it is lost, no update can be installed. A store would need an own key and a reinstall.
 
 ## 18. Waiting for the user
 - **Checking by hand** — `docs/checks/ACCEPTANCE.md`.
-- **What to sign the release build with** (`assembleRelease` builds, but it is not signed and was not run). Now the phone has the debug one with the key `S:\Programs\MyPrograms\AndroidKeystore\MyBrowserAndroid.keystore`:
-  - keep it — nothing needs doing, but pages can be connected to from a computer that is allowed USB debugging. Copy the key file to a safe place: if it is lost, a new version cannot be installed over the old one;
-  - sign the release with the same key — it installs over, data remains; not suitable for a store;
-  - an own key — for distribution and a store, but the app will have to be deleted together with tabs, logins and profiles (sync will bring back bookmarks, history and profiles). The user creates and keeps the key.
 - **Which blocker to keep.** A check on 23.12.2026 on gazeta.ru, lenta.ru and sport-express.ru: both remove the ads on the first screen; uBlock Origin Lite let through 0–1 tracking responses, AdBlock 4–5, and it takes more space. YouTube was not checked.
 - **Which other extensions are needed** on the phone: the rest were not checked.
 - **PC version:** whether to start as for the first time if the cloud folder was changed (on the phone it is so). Until then do not connect the working program to the test folder.

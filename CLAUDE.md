@@ -43,11 +43,11 @@ gradlew.bat testDebugUnitTest      # JVM tests
 gradlew.bat assembleDebug          # app\build\outputs\apk\debug\MyBrowser_v1.0.<build>.apk
 gradlew.bat installDebug           # to the connected phone
 gradlew.bat assembleDebug -Pprobe  # a separate app com.lokal.browser.probe for checks without the user's data, the build number does not grow
-gradlew.bat assembleRelease        # release build, unsigned: will not install on the phone while there is no key (docs/SPEC.md, 18)
+gradlew.bat assembleRelease        # release build, signed with the same key; publish-release.ps1 makes it (docs/RELEASE.md)
 ```
 
 - Every `assemble*`/`install*` increments the build number in `build-number.json` (committed); the version is `1.0.<build>`.
-- Do not commit `*.apk`: ready builds are distributed through GitHub Releases.
+- Do not commit `*.apk`: ready builds are distributed through GitHub Releases. `publish-release.ps1` — only at the user's direct request, always with `-Notes` (docs/RELEASE.md).
 - **The signing key** is in `keystore.properties` (not in git, template `keystore.properties.example`); for the user it is
   `S:\Programs\MyPrograms\AndroidKeystore\MyBrowserAndroid.keystore`. Without the file the ordinary debug key is used, and such an APK will not install
   over the user's app. Do not commit or lose the key.
@@ -76,6 +76,7 @@ app/src/main/java/com/lokal/browser/
   ext/       Extensions (everything together), ExtPackage and CrxFile (package), PageExtensions (scripts on sites), ExtTabs (which tabs an extension sees), ExtApi (`chrome.*`), ExtWeb (windows and background), RuleIndex and ExtRules (request blocking) — docs/agents/EXTENSIONS.md
   downloads/ Downloads (queue and list), HttpDownload, SavedFile, FileNames, DownloadService (notification) — docs/agents/DOWNLOADS.md;
              files from the page itself (`blob:`) — web/PageFiles.kt
+  updates/   AppReleases (releases on GitHub), Updates (check, download, install), window — ui/UpdateDialog.kt — docs/RELEASE.md
   ui/        App (shell), Nav (transitions, "Back"), Motion (all animations, SPEC 15), PageScreen,
              HomeScreen, HomeClock (clock), HomeGrid, Backgrounds, Glass (blur under the panel), IconColors (capsule color), EditButtonsScreen (home screen) — docs/agents/HOME.md;
              WeatherSettings, WeatherIcon — docs/agents/WEATHER.md;

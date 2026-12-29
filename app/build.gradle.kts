@@ -8,6 +8,7 @@ plugins {
 
 // The build number goes up by one every time an APK is built (assemble*/install* tasks), before the build,
 // so the APK carries the new one (as in VideoPlayer_Android).
+// `-PkeepBuildNumber`: the same number again, for publish-release.ps1, which builds the release of an already committed version.
 // `-Pprobe`: a second app of its own beside the user's one, com.lokal.browser.probe, for checks that need a clean one (tools/phone.sh, `PKG`).
 val isProbe = providers.gradleProperty("probe").isPresent
 val buildNumberFile = rootProject.file("build-number.json")
@@ -18,7 +19,7 @@ val buildNumber: Int = run {
         val name = t.substringAfterLast(':')
         name.startsWith("assemble") || name.startsWith("install")
     }
-    if (!building || isProbe) return@run current
+    if (!building || isProbe || providers.gradleProperty("keepBuildNumber").isPresent) return@run current
     (current + 1).also {
         buildNumberFile.writeText("{ \"build\": $it }\n")
         println("[build] build number $it")
@@ -52,7 +53,11 @@ android {
         versionName = "1.0.$buildNumber"
     }
 
-    if (isProbe) buildTypes.getByName("debug") { applicationIdSuffix = ".probe" }
+    buildTypes {
+        // The release has the same key as the debug one: each installs over the other and the data stays.
+        if (keystore != null) release { signingConfig = signingConfigs.getByName("debug") }
+        if (isProbe) configureEach { applicationIdSuffix = ".probe" }
+    }
 
     buildFeatures {
         compose = true

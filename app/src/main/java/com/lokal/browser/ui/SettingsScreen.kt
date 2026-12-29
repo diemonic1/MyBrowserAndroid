@@ -37,7 +37,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
-import com.lokal.browser.BrowserApp
 import com.lokal.browser.data.AppData
 import com.lokal.browser.data.SearchEngine
 import com.lokal.browser.data.SiteAccess
@@ -46,6 +45,7 @@ import com.lokal.browser.errors.ErrorConsentText
 import com.lokal.browser.ext.Extensions
 import com.lokal.browser.l10n.L
 import com.lokal.browser.sync.SyncHub
+import com.lokal.browser.updates.Updates
 import com.lokal.browser.web.DefaultBrowser
 import com.lokal.browser.web.shortAddress
 import kotlinx.coroutines.Dispatchers
@@ -69,12 +69,11 @@ fun SettingsScreen() = SettingsPage(L.t("settings.title")) {
     Section(Lucide.Eraser, L.t("settings.data.title"), L.t("settings.data.now"), Screen.SetData)
     Section(Lucide.Globe, L.t("settings.default_browser.title"), if (ours) "MyBrowser" else L.t("settings.default_browser.other"), Screen.SetDefault)
     Section(Lucide.Bug, L.t("settings.reports.title"), if (settings.errorReports == true) L.t("settings.reports.on") else L.t("settings.reports.off"), Screen.SetReports)
-    Section(Lucide.Info, L.t("settings.about.title"), "MyBrowser ${version()}", Screen.SetAbout)
+    Section(Lucide.Download, L.t("settings.updates.title"), if (settings.checkUpdates) L.t("settings.updates.on") else L.t("settings.updates.off"), Screen.SetUpdates)
+    Section(Lucide.Info, L.t("settings.about.title"), "MyBrowser ${Updates.version}", Screen.SetAbout)
 }
 
 private val SearchEngine.title get() = when (this) { SearchEngine.Google -> "Google"; SearchEngine.Yandex -> L.t("search_engine.yandex") }
-
-private fun version() = BrowserApp.instance.run { packageManager.getPackageInfo(packageName, 0).versionName.orEmpty() }
 
 /** It could be changed in the phone's settings meanwhile. */
 @Composable
@@ -175,7 +174,15 @@ fun ReportsSettings() = SettingsPage(L.t("settings.reports.title")) {
 }
 
 @Composable
-fun AboutSettings() = SettingsPage(L.t("settings.about.title")) { Hint("MyBrowser ${version()}") }
+fun UpdateSettings() = SettingsPage(L.t("settings.updates.title")) {
+    SwitchRow(L.t("settings.updates.at_start"), AppData.settings.checkUpdates) { on -> AppData.change { it.copy(checkUpdates = on) } }
+    Hint(L.t("settings.updates.at_start_hint"))
+    Hint(L.t("settings.updates.installed", "version" to Updates.version))
+    PageButton(L.t("settings.updates.check_now")) { Updates.checkNow() }
+}
+
+@Composable
+fun AboutSettings() = SettingsPage(L.t("settings.about.title")) { Hint("MyBrowser ${Updates.version}") }
 
 /** What sites were allowed and refused; taken off the list — the site asks again. */
 @Composable

@@ -18,6 +18,8 @@ gradlew.bat assembleDebug          # app/build/outputs/apk/debug/MyBrowser_v1.0.
 gradlew.bat installDebug           # to the connected phone
 ```
 
+`publish-release.ps1` publishes a version in Releases; the app finds it and offers to update (`docs/RELEASE.md`).
+
 On Mac and Linux — `./gradlew`. The build number (`build-number.json`) grows with every APK build. Ready APKs are in Releases.
 
 **Signing.** Without setup the ordinary debug key is used. To sign with your own, copy `keystore.properties.example`

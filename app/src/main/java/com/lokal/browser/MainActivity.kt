@@ -22,6 +22,7 @@ import com.lokal.browser.ui.VideoWindow
 import com.lokal.browser.ui.connectBrowser
 import com.lokal.browser.ui.endIncognito
 import com.lokal.browser.ui.openFromOutside
+import com.lokal.browser.updates.Updates
 import com.lokal.browser.web.Browser
 import com.lokal.browser.web.SystemAsk
 import com.lokal.browser.web.isWebUrl
@@ -42,6 +43,7 @@ class MainActivity : ComponentActivity() {
         // Not when the same activity comes back or is opened from the list of recent apps: that link was already opened.
         if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) open(intent)
         setContent { App() }
+        Updates.onStart()
     }
 
     override fun onNewIntent(intent: Intent) {

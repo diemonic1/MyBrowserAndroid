@@ -6,7 +6,7 @@ import com.lokal.browser.errors.ErrorReports
 import com.lokal.browser.web.Browser
 
 /**
- * `adb shell am start -n com.daemonic.myBrowser/com.lokal.browser.TestErrorActivity` — a trial report; `--ez crash true` — a real crash;
+ * `adb shell am start -n com.diemonic.myBrowser/com.lokal.browser.TestErrorActivity` — a trial report; `--ez crash true` — a real crash;
  * `--es engine killed|crashed` — the open page's engine is gone (nothing is reported).
  */
 class TestErrorActivity : Activity() {

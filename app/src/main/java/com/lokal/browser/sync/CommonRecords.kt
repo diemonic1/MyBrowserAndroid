@@ -28,13 +28,13 @@ object CommonRecords {
     )
 
     /** Records of all sections this phone shows and applies. */
-    fun supports(key: String): Boolean = key in SETTINGS || key == TYPED_NAME || KNOWN.any(key::startsWith)
+    fun supports(key: String): Boolean = key in SETTINGS || key == TYPED_NAME || key == PhoneRecords.BUTTONS || KNOWN.any(key::startsWith)
     /** Only the main profile has it, and that one is never deleted: it isn't among [OF_PROFILE]. */
     const val TYPED_NAME = "pname/${ProfileInfo.DEFAULT_ID}"
     private const val MAIN = "profile/${ProfileInfo.DEFAULT_ID}"
     /** All that belongs to a profile. Deleted with it, and comes back with it if the user keeps it here ([restore]). */
     val OF_PROFILE = listOf("profile/", "pcrypto/", "pcolor/", "avatar/")
-    private val KNOWN = OF_PROFILE + listOf("bm/", "bmo/", "h/", "ext/", "f/tab-icons/", "f/bookmark-icons/")
+    private val KNOWN = OF_PROFILE + listOf("bm/", "bmo/", PhoneRecords.BUTTON, "h/", "ext/", "f/tab-icons/", "f/bookmark-icons/")
 
     fun capture(settings: Settings, profiles: Profiles): Map<String, String> = LinkedHashMap<String, String>().apply {
         for ((key, s) in SETTINGS) put(key, s.read(settings))

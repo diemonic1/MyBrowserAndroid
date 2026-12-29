@@ -77,7 +77,7 @@ The basis is stage 13 of the plan shared with the PC (done and deleted; in the P
 
 ## Checking
 - `IncognitoTest` — session memory, mark, folders, "another's cannot be erased", download cookies.
-- A separate app without the user's data: `gradlew assembleDebug -Pprobe` (the build number does not grow), `PKG=com.daemonic.myBrowser.probe . tools/phone.sh`, `install`, at the end `unprobe`.
+- A separate app without the user's data: `gradlew assembleDebug -Pprobe` (the build number does not grow), `PKG=com.diemonic.myBrowser.probe . tools/phone.sh`, `install`, at the end `unprobe`.
 - `python tools/incognito_check/server.py`, `adb reverse tcp:8771 tcp:8771`, pages `http://<mark>.localhost:8771/page`; commands — `TestIncognitoActivity`. `/dark` — a slow dark page with links, `/video` — a video (clip `.cache/site/v.mp4`) and a file. A download needs the address `127.0.0.1`: only WebView knows `*.localhost`. Then `run-as $PKG grep -rlaF <mark> .`
 - It is more reliable to take everything to the computer (`adb exec-out run-as $PKG tar cf - .`) and search there: in UTF-8, UTF-16, base64 and inside gzip; next to it an ordinary tab with its own mark, which must be found.
 - Checked this way at stage 16 (1.0.138, together with `tools/sync_check.sh`): the decrypted cloud files have no incognito marks either with the session open or after; the program data has none right after "Close all Incognito tabs".

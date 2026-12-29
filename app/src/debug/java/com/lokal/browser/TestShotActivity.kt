@@ -30,7 +30,7 @@ import java.io.File
 import java.lang.reflect.Proxy
 
 /**
- * The picture of a whole page on pages of our own, outside the user's tabs, also over a locked screen: `am start -S -n com.daemonic.myBrowser/com.lokal.browser.TestShotActivity`,
+ * The picture of a whole page on pages of our own, outside the user's tabs, also over a locked screen: `am start -S -n com.diemonic.myBrowser/com.lokal.browser.TestShotActivity`,
  * `--es url https://…` — a site instead. The log — `logcat -s TestShot`, the pictures — `cache/test-shots/` (take them by `run-as`).
  * `--ez screen true` — the real screen of a page (belonging to no tab), pictured as from the menu.
  */

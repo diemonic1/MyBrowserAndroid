@@ -6,6 +6,7 @@ import com.lokal.browser.data.AppData
 import com.lokal.browser.data.Bookmarks
 import com.lokal.browser.data.FolderFiles
 import com.lokal.browser.data.History
+import com.lokal.browser.data.Home
 import com.lokal.browser.data.ProfileFiles
 import com.lokal.browser.data.ProfileInfo
 import com.lokal.browser.data.Session
@@ -100,11 +101,11 @@ class AppSyncHost(
 
     override fun read(profile: ProfileInfo): ProfileRecords? {
         val id = profile.id
-        onMain { session(id)?.let { PhoneRecords(it.files, AppData.bookmarks, AppData.history) } }?.let { return it }
+        onMain { session(id)?.let { PhoneRecords(it.files, AppData.bookmarks, AppData.history, AppData.home) } }?.let { return it }
         if (AppData.profiles.of(id)?.hasPassword != false) return null
         return closed.getOrPut(id) {
             val files = closedFiles.getOrPut(id) { AppData.filesOf(id) }
-            AppData.inOrder { PhoneRecords(files, Bookmarks.fromJson(Session.bookmarksStore(files).read()), History.fromJson(Session.historyStore(files).read())) }
+            AppData.inOrder { PhoneRecords(files, Bookmarks.fromJson(Session.bookmarksStore(files).read()), History.fromJson(Session.historyStore(files).read()), Home.fromJson(Session.homeStore(files).read())) }
         }
     }
 
@@ -116,12 +117,15 @@ class AppSyncHost(
             val open = session(id)?.takeIf { it.files === old.files }
             if (open == null) false
             else if (history) AppData.syncHistory(open, old.history, new.history)
-            else AppData.syncBookmarks(open, old.bookmarks, new.bookmarks)
+            else AppData.syncMain(open, old, new)
         }
         AppData.inOrder {
             // In line with the opening of the profile, which reads it from the disk: either before that or not at all.
             if (isCancelled()) throw CancellationException()
-            if (history) Session.historyStore(old.files).write(History.toJson(new.history)) else Session.bookmarksStore(old.files).write(new.bookmarks.toJson())
+            if (history) Session.historyStore(old.files).write(History.toJson(new.history)) else {
+                if (new.bookmarks !== old.bookmarks) Session.bookmarksStore(old.files).write(new.bookmarks.toJson())
+                if (new.home !== old.home) Session.homeStore(old.files).write(Home.toJson(new.home))
+            }
         }
         closed[id] = new
         return true

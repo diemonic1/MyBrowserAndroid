@@ -4,6 +4,7 @@ import com.lokal.browser.data.Bookmark
 import com.lokal.browser.data.Bookmarks
 import com.lokal.browser.data.History
 import com.lokal.browser.data.HistoryEntry
+import com.lokal.browser.data.HomeButton
 import com.lokal.browser.data.ProfileFiles
 
 /**
@@ -22,8 +23,8 @@ interface ProfileRecords {
     fun adoptIds(remote: Map<String, SyncItem>): ProfileRecords
 }
 
-/** What this phone has: bookmarks and history. The rules are those of the PC's Core/Sync/SyncProfile.cs. */
-data class PhoneRecords(override val files: ProfileFiles, val bookmarks: Bookmarks, val history: List<HistoryEntry>) : ProfileRecords {
+/** What this phone has: bookmarks, history and the buttons of the main screen (the PC only keeps and passes those on). The rules are those of the PC's Core/Sync/SyncProfile.cs. */
+data class PhoneRecords(override val files: ProfileFiles, val bookmarks: Bookmarks, val history: List<HistoryEntry>, val home: List<HomeButton> = emptyList()) : ProfileRecords {
 
     override fun capture(): Map<String, String> {
         val map = LinkedHashMap<String, String>()
@@ -36,6 +37,8 @@ data class PhoneRecords(override val files: ProfileFiles, val bookmarks: Bookmar
             }
         }
         walk("")
+        for (b in home) map[BUTTON + b.id] = JsonText.of("u" to JsonText.quote(b.url), "n" to JsonText.quote(b.name))
+        if (home.isNotEmpty()) map[BUTTONS] = JsonText.list(home.map { it.id })
         return map
     }
 
@@ -43,7 +46,24 @@ data class PhoneRecords(override val files: ProfileFiles, val bookmarks: Bookmar
         "h/${it.id}" to JsonText.of("u" to JsonText.quote(it.url), "t" to JsonText.quote(it.title), "d" to "${it.time}", "s" to it.siteId?.let(JsonText::quote))
     }
 
-    override fun apply(changes: Map<String, String?>): PhoneRecords {
+    // What hasn't changed stays the same object: by it the host sees that the user hasn't been there first.
+    override fun apply(changes: Map<String, String?>): PhoneRecords = copy(
+        bookmarks = if (changes.keys.any { it.startsWith("bm/") || it.startsWith("bmo/") }) applyBookmarks(changes) else bookmarks,
+        home = if (changes.keys.any { it.startsWith(BUTTON) || it == BUTTONS }) applyHome(changes) else home,
+    )
+
+    private fun applyHome(changes: Map<String, String?>): List<HomeButton> {
+        val items = home.associateByTo(LinkedHashMap()) { it.id }
+        for ((key, value) in changes) if (key.startsWith(BUTTON)) {
+            val id = key.removePrefix(BUTTON)
+            if (value == null) items.remove(id) else button(id, value)?.let { items[id] = it }
+        }
+        val order = if (BUTTONS in changes) ids(changes[BUTTONS]) else home.map { it.id }
+        // As with bookmarks: those the order doesn't know go to the end, by their ids, so it comes out the same everywhere.
+        return order.distinct().mapNotNull(items::remove) + items.values.sortedBy { it.id }
+    }
+
+    private fun applyBookmarks(changes: Map<String, String?>): Bookmarks {
         // From the tree as it is shown, as on the PC: a circle broken earlier must not come back.
         val shown = bookmarks.asShown()
         val items = LinkedHashMap(shown.items)
@@ -54,7 +74,7 @@ data class PhoneRecords(override val files: ProfileFiles, val bookmarks: Bookmar
             value == null -> items.remove(key.drop(3))
             else -> bookmark(key.drop(3), value)?.let { items[it.id] = it }
         }
-        return copy(bookmarks = Bookmarks(items, order).asShown())
+        return Bookmarks(items, order).asShown()
     }
 
     override fun applyHistory(changes: Map<String, String?>): PhoneRecords {
@@ -88,11 +108,27 @@ data class PhoneRecords(override val files: ProfileFiles, val bookmarks: Bookmar
             }
         }
         walk("", "")
-        return if (changed) copy(bookmarks = Bookmarks(items, order).asShown()) else this
+        val home = adoptButtons(remote)
+        return if (changed || home !== this.home) copy(bookmarks = if (changed) Bookmarks(items, order).asShown() else bookmarks, home = home) else this
+    }
+
+    private fun adoptButtons(remote: Map<String, SyncItem>): List<HomeButton> {
+        val theirs = remote.filter { (key, it) -> key.startsWith(BUTTON) && it.shared != null }.mapNotNull { (key, it) -> button(key.removePrefix(BUTTON), it.shared!!) }.sortedBy { it.id }
+        val taken = home.mapTo(HashSet()) { it.id }
+        val new = home.map { b ->
+            if (theirs.any { it.id == b.id }) return@map b
+            val same = theirs.firstOrNull { it.url == b.url && it.name == b.name && it.id !in taken } ?: return@map b
+            taken += same.id
+            b.copy(id = same.id)
+        }
+        return if (new == home) home else new
     }
 
     companion object {
-        private val KNOWN = mapOf("bm/" to setOf("t", "u", "f", "p"), "h/" to setOf("u", "t", "d", "s"), "profile/" to setOf("n", "b", "c"))
+        /** A button of the main screen, and their order. */
+        const val BUTTON = "hb/"
+        const val BUTTONS = "hbo"
+        private val KNOWN = mapOf("bm/" to setOf("t", "u", "f", "p"), "h/" to setOf("u", "t", "d", "s"), BUTTON to setOf("u", "n"), "profile/" to setOf("n", "b", "c"))
 
         /** The new value with the fields of the old one that this phone doesn't know: a later version of the protocol may have added them. */
         fun keepUnknown(key: String, old: String, new: String): String {
@@ -116,6 +152,10 @@ data class PhoneRecords(override val files: ProfileFiles, val bookmarks: Bookmar
         private fun bookmark(id: String, value: String): Bookmark? = fieldsOrNull(value)?.let {
             Bookmark(id, JsonText.string(it["t"]).orEmpty(), JsonText.string(it["u"]), JsonText.string(it["p"]).orEmpty(), JsonText.string(it["f"]))
         }
+
+        private fun button(id: String, value: String): HomeButton? = fieldsOrNull(value)?.let {
+            HomeButton(id, JsonText.string(it["u"]).orEmpty(), JsonText.string(it["n"]).orEmpty())
+        }?.takeIf { it.id.isNotEmpty() && it.url.isNotEmpty() }
 
         private fun entry(id: String, value: String): HistoryEntry? = fieldsOrNull(value)?.let {
             HistoryEntry(id, JsonText.string(it["u"]).orEmpty(), JsonText.string(it["t"]).orEmpty(), JsonText.long(it["d"]) ?: 0, JsonText.string(it["s"]))

@@ -8,10 +8,11 @@ import org.json.JSONObject
 
 /** What is counted in the journal of the sync. */
 enum class SyncKind {
-    Bookmarks, Settings, Profiles, Extensions, Sites, Icons, StartPage, History, Tabs, Requests, Other;
+    Bookmarks, HomeButtons, Settings, Profiles, Extensions, Sites, Icons, StartPage, History, Tabs, Requests, Other;
 
     val title: String get() = when (this) {
         Bookmarks -> L.t("sync.kind.bookmarks")
+        HomeButtons -> L.t("sync.kind.home_buttons")
         Settings -> L.t("sync.kind.settings")
         Profiles -> L.t("sync.kind.profiles")
         Extensions -> L.t("sync.kind.extensions")
@@ -27,7 +28,7 @@ enum class SyncKind {
     companion object {
         /** Kinds of changed records. A bookmark brings the order of its folder along: that isn't one more change. */
         fun count(keys: Collection<String>): Map<SyncKind, Int> {
-            val (orders, items) = keys.partition { it.startsWith("bmo/") || it == "sites" }
+            val (orders, items) = keys.partition { it.startsWith("bmo/") || it == "sites" || it == PhoneRecords.BUTTONS }
             val found = sortedMapOf<SyncKind, Int>()
             for (key in items) found.merge(of(key), 1, Int::plus)
             for ((kind, n) in orders.groupingBy(::of).eachCount()) found.putIfAbsent(kind, n)
@@ -36,6 +37,7 @@ enum class SyncKind {
 
         private fun of(key: String): SyncKind = when (key.substringBefore('/')) {
             "bm", "bmo" -> Bookmarks
+            "hb", PhoneRecords.BUTTONS -> HomeButtons
             "ui" -> Settings
             "profile", "pname", "pcrypto", "pcolor", "avatar" -> Profiles
             "ext", "exh", "pins" -> Extensions

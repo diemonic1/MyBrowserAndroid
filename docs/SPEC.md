@@ -15,9 +15,9 @@ Rotation works, there is no separate tablet layout. The theme is dark, languages
 
 ## 3. Home screen (`docs/agents/HOME.md`)
 - A full-screen picture with a clock and date on it, weather if wanted. Long-press the background — "Change background", "Edit buttons", a grid of 2, 3 or 4 columns (with two — capsules).
-- Site buttons are **the phone's own list**: not the PC apps and not bookmarks. Any number, can be changed, deleted and reordered. A new phone has none, only "Add".
+- Site buttons are **the phones' own list**: not the PC apps and not bookmarks. Any number, can be changed, deleted and reordered. Without sync a new phone has none, only "Add".
 - Pull down — buttons instead of the clock, up — back, up once more — tabs. The motion follows the finger.
-- Each profile has its own buttons, the background and grid are shared. Not sent to other devices.
+- Each profile has its own buttons, the background and grid are shared. **The buttons are synced** (the user's decision, 29.12.2026): a new phone gets them from the cloud. The background and grid are not sent to other devices.
 - A tap on a button opens a new tab.
 - The search line "Search or type URL": "+" on the left (a photo from the camera or gallery → search by picture at once), microphone on the right.
 - The bottom row is exactly 4 buttons: profile, new tab, tab count, "☰". A light blur under it.
@@ -130,7 +130,7 @@ Bitwarden and other autofill services fill logins on sites, in frames and in sig
 - Extension notifications and menu items are not shown, export to a file from their window does not work.
 
 Incognito — `docs/agents/INCOGNITO.md`.
-- **The app is `com.daemonic.myBrowser`** since 1.0.153 (the user's decision). Before that it was `com.lokal.browser`: Android sees them as two apps, the user moves the data and removes the old one.
+- **The app is `com.diemonic.myBrowser`** since 1.0.154 (the user's decision). Before that it was `com.lokal.browser` (1.0.153 — `com.daemonic.myBrowser`, a misheard name): Android sees them as two apps, the user moves the data and removes the old one.
 - **The release build is signed with the same key as the debug one** (`S:\Programs\MyPrograms\AndroidKeystore\MyBrowserAndroid.keystore`): updates install over the app and the data stays. Copy the key file to a safe place: if it is lost, no update can be installed. A store would need an own key and a reinstall.
 
 ## 18. Waiting for the user

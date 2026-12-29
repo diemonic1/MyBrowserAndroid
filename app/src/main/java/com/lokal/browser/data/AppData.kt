@@ -10,6 +10,7 @@ import com.lokal.browser.profiles.OpenTrace
 import com.lokal.browser.profiles.ProfileSealing
 import com.lokal.browser.profiles.VaultFiles
 import com.lokal.browser.sync.OtherTabs
+import com.lokal.browser.sync.PhoneRecords
 import com.lokal.browser.sync.SharedTab
 import com.lokal.browser.sync.SyncEngine
 import org.json.JSONObject
@@ -229,10 +230,10 @@ object AppData {
     }
 
     /** False — the user got there first, or another profile is open: nothing is done. */
-    fun syncBookmarks(of: Session, old: Bookmarks, new: Bookmarks): Boolean {
-        if (session !== of || bookmarks !== old) return false
-        bookmarks = new
-        of.bookmarksSave.put(new::toJson)
+    fun syncMain(of: Session, old: PhoneRecords, new: PhoneRecords): Boolean {
+        if (session !== of || bookmarks !== old.bookmarks || home !== old.home) return false
+        if (new.bookmarks !== old.bookmarks) { bookmarks = new.bookmarks; of.bookmarksSave.put(new.bookmarks::toJson) }
+        if (new.home !== old.home) { home = new.home; of.homeSave.put { Home.toJson(new.home) } }
         return true
     }
 
@@ -317,6 +318,7 @@ object AppData {
         if (new == home) return
         home = new
         open.homeSave.put { Home.toJson(new) }
+        onEdit(false)
     }
 
     fun changeHistory(update: (List<HistoryEntry>) -> List<HistoryEntry>) {

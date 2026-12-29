@@ -34,7 +34,7 @@
 
 ## The engine crashed
 `Browser.onEngineGone`: killed by the system — the page loads again by itself; crashed — "The page crashed" and a button, so as not to
-crash in a loop. Check: `adb shell am start -n com.daemonic.myBrowser/com.lokal.browser.TestErrorActivity --es engine killed|crashed` (does not write to BugSnag).
+crash in a loop. Check: `adb shell am start -n com.diemonic.myBrowser/com.lokal.browser.TestErrorActivity --es engine killed|crashed` (does not write to BugSnag).
 
 ## Tabs screen (`ui/TabsScreen.kt`)
 - Card order is `TabCards.order`: the grid goes bottom up (`reverseLayout`) and right to left (RTL only on the grid, inside a card the direction is normal).

@@ -23,7 +23,7 @@ import kotlinx.coroutines.launch
 import java.lang.reflect.Proxy
 
 /**
- * `am start -S -n com.daemonic.myBrowser/com.lokal.browser.TestIconsActivity --es urls "https://… https://…"`: opens the pages one after another, outside tabs and history,
+ * `am start -S -n com.diemonic.myBrowser/com.lokal.browser.TestIconsActivity --es urls "https://… https://…"`: opens the pages one after another, outside tabs and history,
  * and shows what icon each has then. The icons are kept in the profile as after an ordinary visit. The log — `logcat -s TestIcons`.
  */
 class TestIconsActivity : ComponentActivity() {

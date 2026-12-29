@@ -536,6 +536,7 @@
   "sync.skipped.password_elsewhere": "A password was set for profile “{name}” on another device. Set the same password here, and it will sync again.",
   "sync.skipped.password_only_here": "Profile “{name}” has a password only on this phone, so it isn’t syncing. Restore the password on your other devices or remove it here too.",
   "sync.kind.bookmarks": "bookmarks",
+  "sync.kind.home_buttons": "home screen buttons",
   "sync.kind.settings": "settings",
   "sync.kind.profiles": "profiles",
   "sync.kind.extensions": "extensions",

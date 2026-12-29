@@ -536,6 +536,7 @@
   "sync.skipped.password_elsewhere": "“{name}” profiline başka bir cihazda parola konuldu. Burada da aynı parolayı belirleyin, profil yeniden eşitlenecek.",
   "sync.skipped.password_only_here": "“{name}” profilinin yalnızca bu telefonda parolası var, bu yüzden eşitlenmiyor. Diğer cihazlarınızda parolayı geri getirin veya burada da kaldırın.",
   "sync.kind.bookmarks": "yer işaretleri",
+  "sync.kind.home_buttons": "ana ekran düğmeleri",
   "sync.kind.settings": "ayarlar",
   "sync.kind.profiles": "profiller",
   "sync.kind.extensions": "uzantılar",

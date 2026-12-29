@@ -1,9 +1,9 @@
 # Checks on the phone over adb. From the project root, in Git Bash:  . tools/phone.sh
 # Taps and screenshots only if our browser is on screen (system windows show personal files). Screenshots and recordings go to .cache/phone (not in git).
 export MSYS_NO_PATHCONV=1
-# A separate trial app without user data (gradlew assembleDebug -Pprobe): PKG=com.daemonic.myBrowser.probe . tools/phone.sh; after the checks, unprobe.
+# A separate trial app without user data (gradlew assembleDebug -Pprobe): PKG=com.diemonic.myBrowser.probe . tools/phone.sh; after the checks, unprobe.
 # -g and export: otherwise a name set before "." is forgotten as soon as the file has been read, and taps go to the user's app.
-declare -g PKG=${PKG:-com.daemonic.myBrowser}; export PKG
+declare -g PKG=${PKG:-com.diemonic.myBrowser}; export PKG
 MAIN=com.lokal.browser.MainActivity
 P=.cache/phone; mkdir -p $P
 # SDK: local.properties (Android Studio writes it), otherwise ANDROID_HOME.
@@ -35,8 +35,8 @@ P
 rec(){ local n=$1 t=$2; shift 2; adb shell "screenrecord --time-limit $t --size 540x1170 /sdcard/Download/mb.mp4" & sleep 0.7; eval "$@"; wait $!
  adb pull /sdcard/Download/mb.mp4 $P/$n.mp4 >/dev/null 2>&1; adb shell rm /sdcard/Download/mb.mp4
  ffmpeg -y -v error -i $P/$n.mp4 -vf "select='gt(scene,0.001)',scale=190:-1,tile=10x3" -fps_mode vfr -frames:v 1 $P/$n.png; }   # rec name seconds 'commands': animation frames
-install(){ local a="v*" u=; [ $PKG = com.daemonic.myBrowser ] || { a=probe; u="--user 0"; }; adb install -r $u "$(ls -t app/build/outputs/apk/debug/MyBrowser_$a.apk | head -1)" 2>&1 | tail -1; adb logcat -b crash -c; start; }
-unprobe(){ adb uninstall com.daemonic.myBrowser.probe; }
+install(){ local a="v*" u=; [ $PKG = com.diemonic.myBrowser ] || { a=probe; u="--user 0"; }; adb install -r $u "$(ls -t app/build/outputs/apk/debug/MyBrowser_$a.apk | head -1)" 2>&1 | tail -1; adb logcat -b crash -c; start; }
+unprobe(){ adb uninstall com.diemonic.myBrowser.probe; }
 crashes(){ adb logcat -b crash -d | tail -${1:-5}; }
 data(){ adb shell run-as $PKG cat files/data/profiles/default/$1; echo; }
 # User data: save_data before the checks, restore_data at the end.

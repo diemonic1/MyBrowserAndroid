@@ -20,7 +20,7 @@ class Session internal constructor(
     private val tabsStore = JsonStore(files, Tabs.FILE)
     private val historyStore = historyStore(files)
     private val bookmarksStore = bookmarksStore(files)
-    private val homeStore = JsonStore(files, Home.FILE)
+    private val homeStore = homeStore(files)
     private val answersStore = JsonStore(files, SiteAnswers.FILE)
     private val savedStore = JsonStore(files, SavedPages.FILE)
     private val recentStore = JsonStore(files, SavedPages.RECENT)
@@ -80,6 +80,7 @@ class Session internal constructor(
     internal fun save() {
         historySave.flush()
         bookmarksSave.flush()
+        homeSave.flush()
         files.flush()
     }
 
@@ -96,5 +97,6 @@ class Session internal constructor(
         // A broken file means an empty list, and to the sync that would look like everything deleted: it has to start over too.
         internal fun historyStore(files: ProfileFiles) = JsonStore(files, History.FILE, onBroken = { files.delete(SyncEngine.HISTORY) })
         internal fun bookmarksStore(files: ProfileFiles) = JsonStore(files, Bookmarks.FILE, onBroken = { files.delete(SyncEngine.MAIN) })
+        internal fun homeStore(files: ProfileFiles) = JsonStore(files, Home.FILE, onBroken = { files.delete(SyncEngine.MAIN) })
     }
 }

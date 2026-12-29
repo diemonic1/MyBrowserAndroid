@@ -3,6 +3,7 @@ package com.lokal.browser.sync
 import com.lokal.browser.data.Bookmark
 import com.lokal.browser.data.Bookmarks
 import com.lokal.browser.data.HistoryEntry
+import com.lokal.browser.data.HomeButton
 import com.lokal.browser.data.ProfileCrypto
 import com.lokal.browser.data.ProfileFiles
 import com.lokal.browser.data.ProfileInfo
@@ -85,6 +86,8 @@ class TestDevice(val cloud: TestCloud, val id: String, val pc: Boolean = false, 
     var knowsTypedNames = true
     /** False — a version without colours of profiles. */
     var knowsColors = true
+    /** False — a version whose buttons of the main screen are its own. */
+    var knowsButtons = true
     private val profiles = linkedMapOf(ProfileInfo.DEFAULT_ID to ProfileInfo(ProfileInfo.DEFAULT_ID, "Основной", createdUtc = "2026-01-01T00:00:00Z"))
     private val live = HashMap<String, ProfileRecords>()
     /** What is on the disk: a crash returns to it. */
@@ -142,6 +145,8 @@ class TestDevice(val cloud: TestCloud, val id: String, val pc: Boolean = false, 
     fun edit(profile: String = ProfileInfo.DEFAULT_ID, change: (Bookmarks) -> Bookmarks) = set(profile, phone(profile).run { copy(bookmarks = change(bookmarks)) })
     fun link(id: String, title: String = id, parent: String = "", profile: String = ProfileInfo.DEFAULT_ID) = edit(profile) { it.put(Bookmark(id, title, "https://$title.ru/", parent)) }
     fun folder(id: String, title: String = id, parent: String = "") = edit { it.put(Bookmark(id, title, null, parent)) }
+    fun buttons() = phone(ProfileInfo.DEFAULT_ID).home
+    fun setButtons(items: List<HomeButton>) = set(ProfileInfo.DEFAULT_ID, phone(ProfileInfo.DEFAULT_ID).copy(home = items))
     fun history(profile: String = ProfileInfo.DEFAULT_ID) = phone(profile).history
     fun setHistory(items: List<HistoryEntry>, profile: String = ProfileInfo.DEFAULT_ID) = set(profile, phone(profile).copy(history = items))
     fun sites() = (records() as PcRecords).sites
@@ -172,6 +177,7 @@ class TestDevice(val cloud: TestCloud, val id: String, val pc: Boolean = false, 
 
     // SyncHost
     override fun supports(key: String): Boolean = when (key.substringBefore('/')) {
+        "hb", "hbo" -> !pc && knowsButtons
         "bm", "bmo", "h", "profile", "pcrypto", "avatar" -> true
         "pcolor" -> knowsColors
         "pname" -> knowsTypedNames && key == CommonRecords.TYPED_NAME

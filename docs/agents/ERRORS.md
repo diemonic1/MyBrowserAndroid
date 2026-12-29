@@ -13,4 +13,4 @@ The ready BugSnag SDK is deliberately not used: it adds data about the phone by 
 - Report an expected error with `ErrorReports.report(e, unhandled = false)`.
 
 A trial error (only in a debug build and only with reports enabled; send with the user's consent):
-`adb shell am start -n com.daemonic.myBrowser/com.lokal.browser.TestErrorActivity` (`--ez crash true` — a real crash).
+`adb shell am start -n com.diemonic.myBrowser/com.lokal.browser.TestErrorActivity` (`--ez crash true` — a real crash).

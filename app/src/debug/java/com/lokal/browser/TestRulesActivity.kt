@@ -14,7 +14,7 @@ import java.io.File
 import kotlin.concurrent.thread
 
 /**
- * How quick the rules of installed extensions are: `am start -n com.daemonic.myBrowser/com.lokal.browser.TestRulesActivity`, the answer — in logcat, tag `TestRules`.
+ * How quick the rules of installed extensions are: `am start -n com.diemonic.myBrowser/com.lokal.browser.TestRulesActivity`, the answer — in logcat, tag `TestRules`.
  * Indexes are built aside and deleted; nothing of the user's is changed.
  */
 class TestRulesActivity : Activity() {

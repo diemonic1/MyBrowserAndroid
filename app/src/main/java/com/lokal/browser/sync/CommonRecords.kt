@@ -94,6 +94,62 @@ object CommonRecords {
         key == MAIN && nameOf(local[MAIN])?.let { MainName.isUntouched(it, JsonText.string(local[TYPED_NAME])) } == true
 
     /**
+     * A default word typed again while its mark is already there: the mark is written once more, together with the name. Otherwise the mark of
+     * another device, where another word was typed offline, would be the newer one and the name the older — and it would count as untouched.
+     * Before the merge. Returns the keys of the records changed.
+     */
+    fun retypeName(state: SyncState, edits: List<ProfileEdit>, device: String): List<String> {
+        val edit = edits.firstOrNull { it.key == MAIN && it.changed("n") } ?: return emptyList()
+        val name = JsonText.string(edit.mine["n"])?.takeIf { it in MainName.WORDS } ?: return emptyList()
+        val it = state.items[TYPED_NAME] ?: return emptyList()
+        if (it.hasLocal || JsonText.string(it.shared) != name || it.time >= edit.time) return emptyList()
+        it.change(it.value, edit.time, device)
+        return listOf(TYPED_NAME)
+    }
+
+    // ───────────────────────────── fields of one record (PC Core/Sync/ProfileRecords.cs) ─────────────────────────────
+
+    /** Fields of `profile/<id>` the user changes, each on its own. */
+    private val FIELDS = listOf("n", "b")
+
+    /** A profile's record changed here: how it was on this phone, how it is now and since when, and what the shared data said. */
+    class ProfileEdit(val key: String, val base: Map<String, String>, val mine: Map<String, String>, val time: Long, val shared: SyncItem) {
+        fun changed(field: String) = !JsonText.same(base[field], mine[field])
+    }
+
+    /** Living records of profiles before the diff: key → how it looks here and in the shared data. */
+    fun profilesBefore(state: SyncState): Map<String, Pair<String, SyncItem>> =
+        state.items.filter { (key, it) -> key.startsWith("profile/") && !it.deleted && it.expected != null }.mapValues { (_, it) -> it.expected!! to it.public() }
+
+    /** Which of them have been changed here. After the diff, before the merge. */
+    fun profileEdits(state: SyncState, before: Map<String, Pair<String, SyncItem>>, local: Map<String, String>): List<ProfileEdit> = before.mapNotNull { (key, was) ->
+        val it = state.items[key]?.takeIf { !it.deleted && it.time != was.second.time } ?: return@mapNotNull null
+        ProfileEdit(key, PhoneRecords.fieldsOrNull(was.first) ?: return@mapNotNull null, local[key]?.let(PhoneRecords::fieldsOrNull) ?: return@mapNotNull null, it.time, was.second)
+    }
+
+    /**
+     * After the merge: the name and the notifications share one record, and a device that hasn't seen a rename writes it whole. What was changed
+     * on one side only is taken from there; changed on both — the later wins, as with all records. Returns the keys of the records changed.
+     */
+    fun mergeFields(state: SyncState, edits: List<ProfileEdit>, documents: List<Map<String, SyncItem>>, now: Long, device: String): List<String> = edits.mapNotNull { e ->
+        val it = state.items[e.key]?.takeIf { !it.deleted } ?: return@mapNotNull null
+        var theirs = e.shared
+        for (items in documents) items[e.key]?.let { r -> if (!r.deleted && isLater(r, theirs.time, theirs.device)) theirs = r }
+        val result = LinkedHashMap(theirs.value?.let(PhoneRecords::fieldsOrNull) ?: return@mapNotNull null)
+        val theyWin = isLater(theirs, e.time, device)
+        for (field in FIELDS) if (e.changed(field) && (!theyWin || JsonText.same(e.base[field], result[field]))) e.mine[field]?.let { result[field] = it } ?: result.remove(field)
+        val value = JsonText.of(result.toList())
+        if (JsonText.same(value, it.value)) return@mapNotNull null
+        val here = it.expected
+        it.change(value, now, device)
+        it.showHere(here)
+        it.pending = it.hasLocal
+        e.key
+    }
+
+    private fun isLater(it: SyncItem, time: Long, device: String) = it.time > time || (it.time == time && it.device > device)
+
+    /**
      * The first sync with a cloud that has data, after the merge: here the name has been typed, there it hasn't — the typed one wins.
      * In everything else the cloud does. Returns the keys of the records changed.
      */

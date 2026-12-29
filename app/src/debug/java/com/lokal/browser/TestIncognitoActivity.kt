@@ -50,6 +50,11 @@ class TestIncognitoActivity : Activity() {
             "download" -> Browser.current?.let { Downloads.start(listOf(Downloads.Offer(arg, it.url, null, "", null, store = it.store))) }
             "crash" -> Process.killProcess(Process.myPid())
             "throw" -> throw IllegalStateException("incognito check")
+            // What is in the clipboard and whether it is marked as sensitive. Another window has to be on the screen: Android shows it only to that app.
+            "clip" -> if (isProbe) android.os.Handler(mainLooper).postDelayed({
+                val clip = getSystemService(android.content.ClipboardManager::class.java).primaryClip
+                Log.i(TAG, "clip ${clip?.getItemAt(0)?.text} html=${clip?.getItemAt(0)?.htmlText} extras=${clip?.description?.extras?.keySet()}")
+            }, 500)
             "create" -> if (isProbe) ProfileManager.create(arg)
             "profile" -> if (isProbe) AppData.profiles.items.getOrNull(arg.toInt())?.let { ProfileManager.switchTo(it.id) }
         }

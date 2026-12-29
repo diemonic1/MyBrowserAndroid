@@ -158,8 +158,25 @@ class SyncVectorsTest {
         }
     }
 
+    @Test fun profileFields() {
+        for (x in vectors.getJSONObject("profileFields").getJSONArray("cases").objects()) {
+            fun items(o: org.json.JSONObject) = JsonText.fields(o.toString()).mapValuesTo(LinkedHashMap()) { SyncItem.read(it.value) }
+            val state = SyncState(items(x.getJSONObject("state")))
+            val local = JsonText.fields(x.getJSONObject("local").toString())
+            val (now, me) = x.getLong("now") to x.getString("device")
+            val before = CommonRecords.profilesBefore(state)
+            state.diff(local, now, me, false, PhoneRecords::keepUnknown)
+            val edits = CommonRecords.profileEdits(state, before, local)
+            CommonRecords.retypeName(state, edits, me)
+            val documents = x.getJSONArray("documents").objects().map(::items)
+            for (d in documents) state.merge(d, now)
+            CommonRecords.mergeFields(state, edits, documents, now, me)
+            assertItems(x.getString("name"), x.getJSONObject("result"), state)
+        }
+    }
+
     @Test fun nothingIsForgotten() = assertEquals(
-        setOf("about", "deriveKey", "hash", "sealedFiles", "passwordProfile", "s3Requests", "legacyHistoryId", "profileColor", "mainName", "diff", "merge"), vectors.keySetOf(),
+        setOf("about", "deriveKey", "hash", "sealedFiles", "passwordProfile", "s3Requests", "legacyHistoryId", "profileColor", "profileFields", "mainName", "diff", "merge"), vectors.keySetOf(),
     ).also { assertTrue(text.isNotEmpty()) }
 
     private fun JSONObject.keySetOf() = keys().asSequence().toSet()

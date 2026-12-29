@@ -302,8 +302,12 @@ class SyncEngine(
         val pending = synchronized(state) {
             val gone = CommonRecords.deletedWithProfile(state)
             val join = state.isNew && documents.isNotEmpty()
+            val profiles = CommonRecords.profilesBefore(state)
             noteMine("c", state.diff(local, now(), device, join, PhoneRecords::keepUnknown))
+            val edits = CommonRecords.profileEdits(state, profiles, local)
+            noteMine("c", CommonRecords.retypeName(state, edits, device))
             for ((id, news) in mergeAll(state, documents)) noteGot(id, SyncKind.count(news))
+            noteMine("c", CommonRecords.mergeFields(state, edits, documents.map { it.items }, now(), device))
             if (join) noteMine("c", CommonRecords.keepTypedName(state, local, now(), device))
             noteMine("c", CommonRecords.restoreRevived(state, gone, documents.map { it.items }, now(), device))
             wanted(state)

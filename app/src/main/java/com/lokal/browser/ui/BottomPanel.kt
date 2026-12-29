@@ -67,7 +67,7 @@ internal class PanelColors(val field: Color, val icon: Color = FieldIcon, val hi
 /**
  * The panel of the main screen and of a page (docs/SPEC.md, 3 and 4): the search field and four buttons.
  * [address] — what the field shows; null — the hint. In [incognito] the colours are its own and nothing tells of the sync; a page has the mask
- * in place of the profile, and the main screen — a button with it ([onMask]).
+ * in place of the profile, and the main screen — a button with it ([onMask]); there the profile too leads out of incognito.
  */
 @Composable
 internal fun BottomPanel(address: String?, leftIcon: ImageVector, leftLabel: String, onLeft: () -> Unit, onField: () -> Unit, modifier: Modifier = Modifier, colors: PanelColors = PanelColors.Home, incognito: Boolean = false, onMask: (() -> Unit)? = null) {
@@ -92,7 +92,7 @@ internal fun BottomPanel(address: String?, leftIcon: ImageVector, leftLabel: Str
         Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.SpaceAround, verticalAlignment = Alignment.CenterVertically) {
             val touch = remember { MutableInteractionSource() }
             Box(
-                Modifier.size(44.dp).clip(CircleShape).clickable(touch, ripple(), onClick = ::openProfiles)
+                Modifier.size(44.dp).clip(CircleShape).clickable(touch, ripple()) { if (incognito && onMask != null) onMask() else openProfiles() }
                     .label(if (incognito && onMask == null) L.t("incognito.profile_button", "name" to AppData.profile.name) else L.t("panel.profile", "name" to AppData.profile.name)),
                 contentAlignment = Alignment.Center,
             ) {

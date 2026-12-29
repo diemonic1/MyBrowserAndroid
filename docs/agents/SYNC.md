@@ -57,6 +57,7 @@ Everything is blocking, do not call from the main thread. `SyncException` texts 
 - **Call** (`SyncHub.callOthers`, `SyncEngine.call`, `Call` in `manifest`; PC `docs/SYNC.md`, 7): the sync menu was opened — other devices at their next check send the quiet files too.
   While the menu is open (no longer than 2 minutes), passes run every 5 s (`SyncRhythm.watch`). An answered call is remembered in `Remote.answered`, only after a successful upload. In the background the phone does not see calls.
 - **Requests to close:** the executed version of another's `q-` is remembered in `OtherTabs.answered`. Another's file failed to read — everything known about the device stays (`silent`).
+- **Removing another device** (`SyncEngine.removeDevice`, the bin in the settings): the only case when another's folder is written to; the rules are in the PC's `docs/SYNC.md`, 9. A removed device that is alive sends its files again (`forgetLost`).
 - **Color** — `SyncPhase.of`: only non-quiet edits (`edits`, `sentEdits`) and a pass started by the user (`byUser`) count. The ordinary once-a-minute check does not change the color.
 - A pass without changes writes nothing: neither journal nor tabs. The same error in a row — one journal record.
 - Rhythm: 5 s after an edit, once a minute on screen, one pass on going to the background; after an error 1, 2, 4, 8, 10 minutes. No timers in the background. Turned off — we do not even touch the Keystore.

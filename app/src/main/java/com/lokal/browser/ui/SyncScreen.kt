@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.lokal.browser.errors.ErrorReports
 import com.lokal.browser.l10n.L
+import com.lokal.browser.sync.OtherDevice
 import com.lokal.browser.sync.SyncException
 import com.lokal.browser.sync.SyncHub
 import com.lokal.browser.sync.SyncQuestion
@@ -58,6 +59,7 @@ private sealed interface Ask {
     data object Repeat : Ask
     class Consent(val text: String) : Ask
     data object Disconnect : Ask
+    class Remove(val device: OtherDevice) : Ask
 }
 
 /** It outlives the screen: what has begun ends even if the user has gone back. */
@@ -69,6 +71,8 @@ private object SyncActions {
     var failed by mutableStateOf(false)
         private set
     var ask by mutableStateOf<Ask?>(null)
+    /** The id of the device being removed. */
+    var removing by mutableStateOf<String?>(null)
     /** Typed and not sealed yet; never saved as they are. */
     var secret by mutableStateOf(TextFieldValue())
     var password by mutableStateOf(TextFieldValue())
@@ -150,13 +154,36 @@ fun SyncScreen() {
 
 @Composable
 private fun Connected(s: SyncSettings) {
-    SyncState()
+    SyncState(folded = { Devices(s) })
 
     SectionLabel(L.t("sync.setup.storage"), Modifier.padding(top = 12.dp))
-    SyncDevice("${s.bucket.trim()}/${s.folder.trim().trim('/')}", L.t("sync.setup.connected_hint", "address" to s.endpoint.trim()))
+    Connection(s)
     if (s.isTestFolder) Hint(L.t("sync.setup.connected_test_hint"))
-    SyncButtons { PillButton(SyncActions.busy ?: L.t("sync.disconnect.start"), enabled = SyncActions.busy == null) { SyncActions.ask = Ask.Disconnect } }
+    SyncButtons { PillButton(SyncActions.busy.takeIf { SyncActions.removing == null } ?: L.t("sync.disconnect.start"), enabled = SyncActions.busy == null) { SyncActions.ask = Ask.Disconnect } }
     Result()
+}
+
+@Composable
+private fun Devices(s: SyncSettings) = Folded(L.t("sync.devices.title", "count" to SyncHub.devices.size + 1)) {
+    SyncDevice(s.deviceName, L.t("common.this_phone"))
+    for (d in SyncHub.devices.sortedByDescending { it.utc }) key(d.id) {
+        SyncDevice(d.name, if (SyncActions.removing == d.id) L.t("sync.devices.removing") else sentText(d)) {
+            IconBtn(Lucide.Trash2, { SyncActions.ask = Ask.Remove(d) }, Modifier.label(L.t("sync.devices.remove")), tint = Lk.muted, size = 20.dp, enabled = SyncActions.busy == null)
+        }
+    }
+}
+
+/** Where the phone is connected to and as whom; the secrets are not shown. */
+@Composable
+private fun Connection(s: SyncSettings) = Folded(L.t("sync.connection.title")) {
+    val values = listOf(
+        L.t("sync.setup.address") to s.endpoint, L.t("sync.setup.region") to s.region, "Tenant ID" to s.tenantId,
+        L.t("sync.setup.bucket") to s.bucket, L.t("sync.setup.folder") to s.folder, "Key ID" to s.keyId,
+    )
+    for ((title, value) in values) value.trim().takeIf { it.isNotEmpty() }?.let { text ->
+        SyncDevice(title, text) { IconBtn(Lucide.Copy, { copy(text, incognito = false) }, Modifier.label(L.t("sync.connection.copy", "name" to title)), tint = Lk.muted, size = 20.dp) }
+    }
+    Note(L.t("sync.connection.hint"))
 }
 
 // ───────────────────────────── connecting ─────────────────────────────
@@ -252,6 +279,10 @@ private fun Questions() {
             Paragraph(q.text)
             DialogButtons(L.t("sync.enable.button"), onCancel = ::close) { close(); SyncActions.run(L.t("sync.busy.enabling")) { SyncHub.enable() } }
         }
+        is Ask.Remove -> ConfirmDialog(L.t("sync.devices.remove_title", "name" to q.device.name), ::close) {
+            Paragraph(sentText(q.device) + ".\n\n" + L.t("sync.devices.remove_text"))
+            DialogButtons(L.t("sync.devices.remove_confirm"), onCancel = ::close) { close(); remove(q.device) }
+        }
         Ask.Disconnect -> ConfirmDialog(L.t("sync.disconnect.title"), ::close) {
             Paragraph(L.t("sync.disconnect.text"))
             Column(Modifier.padding(top = 16.dp), Arrangement.spacedBy(8.dp)) {
@@ -260,6 +291,19 @@ private fun Questions() {
                 PillButton(L.t("common.cancel"), onClick = ::close)
             }
         }
+    }
+}
+
+private fun remove(d: OtherDevice) = SyncActions.run(L.t("sync.devices.removing")) {
+    SyncActions.removing = d.id
+    try {
+        SyncHub.removeDevice(d.id)
+        toast(L.t("sync.devices.removed"))
+    } catch (e: SyncException) {
+        toast(L.t("sync.devices.not_removed_toast"))
+        throw SyncException(L.t("sync.devices.not_removed", "name" to d.name, "error" to e.message))
+    } finally {
+        SyncActions.removing = null
     }
 }
 

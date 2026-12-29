@@ -42,6 +42,7 @@ import com.lokal.browser.data.AppData
 import com.lokal.browser.l10n.L
 import com.lokal.browser.sync.DeviceRequests
 import com.lokal.browser.sync.JournalEntry
+import com.lokal.browser.sync.OtherDevice
 import com.lokal.browser.sync.RequestStats
 import com.lokal.browser.sync.SyncHub
 import com.lokal.browser.sync.SyncPhase
@@ -88,9 +89,9 @@ fun openSyncMenu() {
     })
 }
 
-/** What is going on, the devices and the journal: the same in the menu and in the settings. */
+/** What is going on, the devices and the journal: the same in the menu and in the settings, where the devices are [folded]. */
 @Composable
-internal fun SyncState() {
+internal fun SyncState(folded: (@Composable () -> Unit)? = null) {
     Row(Modifier.padding(horizontal = 20.dp, vertical = 6.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
         Box(Modifier.size(9.dp).clip(CircleShape).background(syncTint()))
         Text(syncText(), style = Lk.sansStyle(16.sp, FontWeight.Medium))
@@ -110,21 +111,31 @@ internal fun SyncState() {
             Note(why)
             AppData.profiles.of(id)?.takeIf { !it.hasPassword }?.let { p -> SyncButtons { PillButton(L.t("profiles.set_password")) { askNewPassword(p) } } }
         }
-        SyncHub.settings?.let { SyncDevice(it.deviceName, L.t("common.this_phone")) }
-        for (d in SyncHub.devices) SyncDevice(d.name, runCatching { Instant.parse(d.utc).text(date) }.getOrNull()?.let { L.t("sync.device_sent", "date" to it) } ?: L.t("sync.device_sent_long_ago"))
+        if (folded == null) {
+            SyncHub.settings?.let { SyncDevice(it.deviceName, L.t("common.this_phone")) }
+            for (d in SyncHub.devices) SyncDevice(d.name, sentText(d))
+        }
     }
+    folded?.invoke()
     SyncJournalList(SyncHub.journal)
     SyncStatistics(SyncHub.requests)
 }
 
-@Composable
-private fun Note(text: String) = Text(text, Modifier.padding(horizontal = 20.dp, vertical = 4.dp), style = Lk.sansStyle(13.sp, color = Lk.muted))
+/** When the device last sent something. */
+internal fun sentText(d: OtherDevice): String =
+    runCatching { Instant.parse(d.utc).text(date) }.getOrNull()?.let { L.t("sync.device_sent", "date" to it) } ?: L.t("sync.device_sent_long_ago")
 
 @Composable
-internal fun SyncDevice(title: String, text: String) {
-    Column(Modifier.padding(horizontal = 20.dp, vertical = 6.dp)) {
-        Text(title, style = Lk.sansStyle(15.sp))
-        Text(text, style = Lk.sansStyle(13.sp, color = Lk.muted))
+internal fun Note(text: String) = Text(text, Modifier.padding(horizontal = 20.dp, vertical = 4.dp), style = Lk.sansStyle(13.sp, color = Lk.muted))
+
+@Composable
+internal fun SyncDevice(title: String, text: String, action: (@Composable () -> Unit)? = null) {
+    Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = if (action == null) 20.dp else 10.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = Lk.sansStyle(15.sp))
+            Text(text, style = Lk.sansStyle(13.sp, color = Lk.muted))
+        }
+        action?.invoke()
     }
 }
 
@@ -133,7 +144,7 @@ internal fun SyncButtons(content: @Composable () -> Unit) = FlowRow(Modifier.pad
 
 /** Folded until it is asked for. */
 @Composable
-private fun Folded(title: String, openAtFirst: Boolean, content: @Composable () -> Unit) {
+internal fun Folded(title: String, openAtFirst: Boolean = false, content: @Composable () -> Unit) {
     var open by remember { mutableStateOf(openAtFirst) }
     val turn by animateFloatAsState(if (open) 180f else 0f, Motion.show(), label = "turn")
     Row(Modifier.fillMaxWidth().clickable { open = !open }.padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {

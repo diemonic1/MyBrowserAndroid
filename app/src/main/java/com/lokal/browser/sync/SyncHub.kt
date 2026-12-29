@@ -275,6 +275,23 @@ object SyncHub {
         }
     }
 
+    /** The copy of another device in the cloud is deleted for good; waits for the pass going on. Couldn't — throws. */
+    suspend fun removeDevice(id: String) {
+        gate.lock()
+        try {
+            val s = settings
+            if (s == null || !s.enabled) return
+            cancelled = false
+            val e = engine ?: connection(s).let { c -> withContext(Dispatchers.IO) { engine(c, c.deriveKey(), c.store(stats::count), s, AppSyncHost({ false })).apply { test() } } }
+            withContext(Dispatchers.IO) { e.removeDevice(id) }
+            devices = devices.filter { it.id != id }
+        } finally {
+            gate.unlock()
+            saveStats()
+        }
+        syncNow() // its tabs leave the list too
+    }
+
     // ───────────────────────────── when ─────────────────────────────
 
     private fun now() = SystemClock.elapsedRealtime()

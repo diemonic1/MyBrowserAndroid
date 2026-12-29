@@ -15,7 +15,7 @@ import java.util.UUID
 import java.util.concurrent.CancellationException
 import java.util.concurrent.ConcurrentHashMap
 
-class OtherDevice(val name: String, /** When it last sent something, ISO 8601. */ val utc: String)
+class OtherDevice(/** Its folder in the cloud. */ val id: String, val name: String, /** When it last sent something, ISO 8601. */ val utc: String)
 
 /**
  * The sync itself, without a screen: PC Core/Sync/SyncEngine.cs, the protocol — SYNC.md. This device writes only to its own folder
@@ -195,14 +195,16 @@ class SyncEngine(
             remote.etag = r.etag
             manifest.requests?.let { requests?.received(id, manifest.name, it) }
         }
-        devices = remotes.values.map { OtherDevice(it.manifest.name, it.manifest.utc) }
+        devices = remotes.map { (id, r) -> OtherDevice(id, r.manifest.name, r.manifest.utc) }
     }
 
     /** Some of our files disappeared, though the manifest is there: those are sent again. */
     private fun forgetLost(published: Published, names: Set<String>) {
         val files = published.files.keys.retainAll(names)
         val blobs = published.blobs.values.removeAll { index -> index.values.any { it.pack.isNotEmpty() && it.pack !in names } }
-        if (files || blobs) published.unfinished = true
+        if (!files && !blobs) return
+        checked.clear() // closed profiles are read again: there is something to send
+        published.unfinished = true
     }
 
     private fun broken(name: String) = SyncException(L.t("sync.error.cloud_file_broken", "name" to name))
@@ -785,6 +787,18 @@ class SyncEngine(
         for (name in store.list(path(device, "")).sortedByDescending { it.endsWith("/$MANIFEST") }) store.delete(name)
         published = newPublished()
         savePublished()
+    }
+
+    /**
+     * The user removes another device from the sync: its folder is deleted from the cloud. The manifest goes last: cut off, the device stays in
+     * the list and can be removed again. If it is alive, it notices the loss ([forgetLost]) and sends its copy anew.
+     */
+    @Synchronized
+    fun removeDevice(id: String) {
+        if (id == device || id !in remotes) return
+        for (name in store.list(path(id, "")).sortedBy { it.endsWith("/$MANIFEST") }) store.delete(name)
+        remotes.remove(id)
+        devices = devices.filter { it.id != id }
     }
 
     companion object {

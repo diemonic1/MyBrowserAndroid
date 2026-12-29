@@ -717,6 +717,49 @@ class SyncDevicesTest {
         assertEquals("x", a.tree())
     }
 
+    private fun folderOf(id: String) = cloud.files.keys.filter { it.startsWith("mybrowser/devices/$id/") && "/k-" !in it }
+
+    @Test fun removedDeviceLeavesTheCloudAndNothingIsDeletedElsewhere() {
+        val a = pc()
+        val b = phone()
+        a.link("x")
+        settle(a, b)
+        val own = folderOf("bbb")
+        cloud.author = "aaa" // the only time another's folder is written to
+        for (id in listOf("bbb", "", "unknown")) b.engine.removeDevice(id)
+        assertTrue(folderOf("aaa").isNotEmpty())
+        b.engine.removeDevice("aaa")
+        assertEquals("-mybrowser/devices/aaa/manifest", cloud.written.last())
+        assertEquals(emptyList<String>(), folderOf("aaa"))
+        assertEquals(own, folderOf("bbb"))
+        assertEquals(0, b.engine.devices.size)
+        b.sync(force = true)
+        assertEquals("x", b.tree())
+    }
+
+    /** It is alive, and has written a manifest before it looks at the list of its files. */
+    @Test fun removedButConnectedDeviceSendsItsWholeCopyAgain() {
+        val a = pc()
+        val b = phone()
+        a.link("x")
+        a.files.getValue("default").write("tab-icons/x.ru.png", byteArrayOf(1, 2, 3))
+        settle(a, b)
+        val whole = folderOf("aaa")
+        cloud.author = "aaa"
+        b.engine.removeDevice("aaa")
+        a.link("y")
+        a.sync()
+        assertTrue("mybrowser/devices/aaa/manifest" in folderOf("aaa"))
+        assertFalse("mybrowser/devices/aaa/c" in folderOf("aaa"))
+        a.sync(force = true)
+        assertEquals(whole, folderOf("aaa"))
+        assertTrue(cloud.files.keys.any { it.startsWith("mybrowser/devices/aaa/k-") })
+        settle(b, a)
+        assertEquals("x y", b.tree())
+        assertEquals(listOf("aaa"), b.engine.devices.map { it.id })
+        assertQuiet(a, b)
+    }
+
     /** From the trial folder to the working one: what was deleted for a trial must not be deleted for real. */
     @Test fun anotherCloudIsJoinedAsIfForTheFirstTime() {
         val a = pc()

@@ -45,6 +45,7 @@ The latest build is already on the phone. Go from top to bottom; details and rar
        The cross → it closed on the PC too. And the reverse: close a phone tab from the PC.
     6. Change a bookmark → the ring at the profile is white, then green. Open a site → the ring does not change. Without network → red. The journal is in the sync menu.
     7. "Statistics" there too: the request count grows, after an upload from the PC its numbers are visible; on the PC the same. On the 1st they start from zero.
+    8. Sync settings: "Devices" and "Connection details" unfold, values are copied. The bin at an old device → a question → it disappears here and on the PC, bookmarks stay everywhere.
 23. **D!EMONIC Ads Block** — after item 22: "Extensions" → "From other devices" → install, enable → settings as on the PC, ads are removed. (11, item 2)
 24. **Error reports:** a trial one was not sent. If something crashes during the check, look in BugSnag that the report has the Android mark and nothing personal.
 25. **Clearing "Site data"** signs out of all accounts: check only if you are ready to sign in again. (7, item 4)

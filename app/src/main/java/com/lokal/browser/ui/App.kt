@@ -123,6 +123,5 @@ private fun Shell() {
         PageQuestions()
         DownloadQuestion()
         ErrorConsent()
-        DefaultBrowserQuestion()
     } }
 }

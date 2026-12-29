@@ -30,6 +30,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import com.lokal.browser.data.ProfileColor
 import com.lokal.browser.data.ProfileInfo
+import com.lokal.browser.sync.DeviceTabs
 import com.lokal.browser.sync.JournalEntry
 import com.lokal.browser.sync.SharedTab
 import com.lokal.browser.sync.SyncKind
@@ -98,9 +99,11 @@ fun TestViews(view: String) {
             )
         }
         else -> Box(Modifier.fillMaxSize().background(Color.Black)) {
+            val devices = listOf("pc" to DeviceTabs("ПК", "", List(7) { SharedTab("t$it", "https://site$it.example", "") }), "work" to DeviceTabs("Рабочий компьютер с очень длинным названием", "", List(128) { SharedTab("t$it", "https://site$it.example", "") })).toMap()
             var tabs by remember { mutableStateOf(SITES.mapIndexed { i, n -> SharedTab(if (i == 8) null else "t$i", "https://site$i.example/page", n) }) }
             OtherCards(tabs.asReversed(), 76.dp, onOpen = {}, onClose = { tabs = tabs - it })
-            Box(Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(12.dp)) { DeviceCapsule("ПК") {} }
+            Box(Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(12.dp)) { DeviceCapsule("ПК") { openDeviceMenu(devices, "pc") {} } }
+            Ui.menu?.let { ContextSheet(it, Modifier.align(Alignment.BottomCenter)) }
         }
     }
 }

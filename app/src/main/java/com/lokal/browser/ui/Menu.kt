@@ -1,6 +1,7 @@
 package com.lokal.browser.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -32,8 +34,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 
-/** One line of a menu; [divider] draws the line above it. */
-class MenuAction(val icon: ImageVector, val label: String, val divider: Boolean = false, val tint: @Composable () -> Color = { Lk.text }, val onClick: () -> Unit)
+/** One line of a menu; [divider] draws the line above it, [count] is a number in a circle after the label. */
+class MenuAction(val icon: ImageVector, val label: String, val divider: Boolean = false, val count: Int? = null, val tint: @Composable () -> Color = { Lk.text }, val onClick: () -> Unit)
 
 /** A bottom menu: what it's for, then its actions; [extra] — a line of another kind under them, [top] — rows of another kind above
  * them (what is chosen there goes through its argument), [below] — the same after them, [onClosed] — nothing was chosen. */
@@ -93,12 +95,22 @@ fun ContextSheet(menu: MenuSpec, sheet: Modifier = Modifier) {
                     ) {
                         Icon(a.icon, null, Modifier.size(20.dp), tint = a.tint())
                         Spacer(Modifier.width(16.dp))
-                        Text(a.label, style = Lk.sansStyle(16.sp))
+                        Text(a.label, Modifier.weight(1f, fill = false), style = Lk.sansStyle(16.sp))
+                        if (a.count != null) CountCircle(a.count, Modifier.padding(start = 10.dp))
                     }
                 }
                 menu.below?.invoke()
             }
             menu.extra?.invoke()
         }
+    }
+}
+
+/** Grows into a capsule for a long number. */
+@Composable
+private fun CountCircle(count: Int, modifier: Modifier = Modifier) {
+    val size = 24.dp.forText()
+    Box(modifier.height(size).widthIn(min = size).border(1.dp, Lk.white, CircleShape).padding(horizontal = 6.dp), contentAlignment = Alignment.Center) {
+        Text(count.toString(), style = Lk.sansStyle(12.sp, FontWeight.Medium, Lk.white), maxLines = 1)
     }
 }

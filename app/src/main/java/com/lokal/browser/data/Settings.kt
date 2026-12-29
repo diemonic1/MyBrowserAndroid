@@ -34,8 +34,6 @@ data class Settings(
     val homeColumns: Int = 4,
     /** The file of the chosen background; null — the standard one. This phone's own. */
     val homeBackground: String? = null,
-    /** Making this browser the default one was already offered; this phone's own. */
-    val defaultBrowserOffered: Boolean = false,
     /** The weather under the clock of the main screen (docs/agents/WEATHER.md); all of it is this phone's own. */
     val weatherOn: Boolean = false,
     val weatherCity: City? = null,
@@ -54,7 +52,6 @@ data class Settings(
     fun toJson(): JSONObject = JSONObject()
         .put("SearchEngine", searchEngine.name).put("ImageSearchEngine", imageSearchEngine.name).put("SuggestBookmarks", suggestBookmarks).putOpt("ErrorReports", errorReports)
         .put("HomeColumns", homeColumns).putOpt("HomeBackground", homeBackground)
-        .put("DefaultBrowserOffered", defaultBrowserOffered)
         .put("WeatherOn", weatherOn).putOpt("WeatherCity", weatherCity?.toJson()).put("WeatherFahrenheit", weatherFahrenheit).put("WeatherColored", weatherColored).put("WeatherSize", weatherSize)
         .put("WeatherSite", weatherSite.name).put("WeatherSiteUrl", weatherSiteUrl)
         .put("KeepPages", keepPages).putOpt("Language", language)
@@ -79,7 +76,6 @@ data class Settings(
                 o.opt("ErrorReports") as? Boolean,
                 o.optInt("HomeColumns", d.homeColumns).coerceIn(COLUMNS),
                 o.stringOrNull("HomeBackground")?.takeIf { FolderFiles.isSafePath(it) },
-                o.optBoolean("DefaultBrowserOffered"),
                 o.optBoolean("WeatherOn"),
                 o.optJSONObject("WeatherCity")?.let(City::fromJson),
                 o.optBoolean("WeatherFahrenheit"),

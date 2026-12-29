@@ -71,7 +71,7 @@ internal fun DeviceCapsule(name: String, onClick: () -> Unit) {
 internal fun openDeviceMenu(devices: Map<String, DeviceTabs>, chosen: String?, onChoose: (String?) -> Unit) {
     Ui.menu = MenuSpec(L.t("tabs.device_menu"), null, buildList {
         add(MenuAction(if (chosen == null) Lucide.Check else Lucide.Smartphone, ownDeviceName()) { onChoose(null) })
-        for ((id, d) in devices) add(MenuAction(if (chosen == id) Lucide.Check else Lucide.Monitor, "${d.name} — ${d.tabs.size}") { onChoose(id) })
+        for ((id, d) in devices) add(MenuAction(if (chosen == id) Lucide.Check else Lucide.Monitor, d.name, count = d.tabs.size) { onChoose(id) })
     })
 }
 

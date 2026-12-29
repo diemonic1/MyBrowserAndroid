@@ -19,7 +19,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -31,14 +30,12 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.lokal.browser.data.AppData
 import com.lokal.browser.data.SiteAccess
 import com.lokal.browser.downloads.Downloads
 import com.lokal.browser.downloads.sizeText
 import com.lokal.browser.l10n.L
 import com.lokal.browser.web.Answer
 import com.lokal.browser.web.Browser
-import com.lokal.browser.web.DefaultBrowser
 import com.lokal.browser.web.Question
 import com.lokal.browser.web.Question.Kind
 import com.lokal.browser.web.Question.ScriptType
@@ -168,27 +165,6 @@ fun DownloadQuestion() {
         DialogButtons {
             PillButton(L.t("common.cancel"), onClick = Browser::refuseOffers)
             PillButton(L.t("downloads.offer.download"), filled = true) { Downloads.answerOffers(true); toast(L.t("downloads.started")) }
-        }
-    }
-}
-
-/** Offered once, when the browser is already in use; later — in the settings. */
-@Composable
-fun DefaultBrowserQuestion() {
-    var show by rememberSaveable {
-        mutableStateOf(!AppData.settings.defaultBrowserOffered && AppData.settings.errorReports != null && AppData.history.size >= 10 && !DefaultBrowser.isOurs())
-    }
-    // Not over a link opened from another app.
-    if (!show || Ui.nav.current != Screen.Home) return
-    fun close() {
-        show = false
-        AppData.change { it.copy(defaultBrowserOffered = true) }
-    }
-    ConfirmDialog(L.t("default_browser.question_title"), onDismiss = ::close) {
-        Body(L.t("default_browser.question_text"))
-        DialogButtons {
-            PillButton(L.t("common.not_now"), onClick = ::close)
-            PillButton(L.t("default_browser.question_button"), filled = true) { close(); DefaultBrowser.ask() }
         }
     }
 }

@@ -15,6 +15,7 @@ The phone is personal, sync is connected to the user's real cloud. The rules abo
 
 ## Traps
 - The phone is sometimes seen by adb twice (USB and Wi-Fi), USB drops off. `phone.sh` picks Wi-Fi itself; for `gradlew installDebug` set `ANDROID_SERIAL`, otherwise it installs twice. Disappeared mid-check — `adb connect <address>:5555`.
+- `tools/screenshots` shows an app over the lock screen; without the internet permission any request throws `SecurityException` and the demo version crashes: whatever a new screen asks for must be in `DemoData`.
 - After `uiautomator dump` the first tap may be lost: check with a screenshot. The first file download opens the system notification request, `phone.sh` stops on it; to return — `start`.
 - `restore_data` before a restart loses the mark of a deleted profile, and its folder stays in WebView. After deleting a profile restart the app first; forgot — `TestSiteDataActivity --ez delete true --es name p-<id>`.
 - Own pages: a server on the PC and `adb reverse tcp:8765 tcp:8765`. For `https` — a self-signed certificate and "Open anyway".

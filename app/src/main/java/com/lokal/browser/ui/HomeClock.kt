@@ -43,6 +43,9 @@ import java.util.Locale
 
 /** What the clock of the main screen says and in which colour. Pure. */
 object ClockFace {
+    /** The demo version (src/demo) shows the same time in every picture. */
+    internal var now: () -> LocalDateTime = LocalDateTime::now
+
     /** The digits of the clock have no letters for PM, and on the phone's own screen there is none either. */
     fun time(at: LocalDateTime): String = L.time(bare = true).withLocale(Locale.ROOT).format(at)
     fun date(at: LocalDateTime): String = L.date("dates.home_clock").format(at)
@@ -61,11 +64,11 @@ private val DarkInk = Color(0xFF1C1E21)
 @Composable
 internal fun HomeClock(dark: Boolean, size: Dp, top: Dp, weather: Weather?, onWeatherPlace: (Rect) -> Unit, alpha: () -> Float) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    var now by remember { mutableStateOf(LocalDateTime.now()) }
+    var now by remember { mutableStateOf(ClockFace.now()) }
     LaunchedEffect(lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (true) {
-                now = LocalDateTime.now()
+                now = ClockFace.now()
                 delay(ClockFace.untilNext(now) + 20)
             }
         }

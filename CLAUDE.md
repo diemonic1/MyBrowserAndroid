@@ -91,6 +91,7 @@ app/src/main/java/com/lokal/browser/
              SavedPagesScreen, VideoWindow (picture in picture) — docs/agents/SAVED_PAGES.md;
              Browsing (actions on tabs), AddressEditor (address input), BottomPanel, Menu (bottom sheet), ErrorConsent, Components (buttons, question window, toast), Theme (Lk), Lucide
 app/src/debug/                     checks over adb: TestErrorActivity (a trial error, the engine going missing), TestPhotoActivity (search by own picture), TestSiteDataActivity (clearing on a separate profile), TestProfilesActivity (encryption and avatar), TestSyncActivity (sync core and its speed), TestRulesActivity (speed of blocking rules), TestLookActivity (window on its side and large font without the phone's settings), TestViewsActivity (views with made-up data: other devices' tabs, capsules, journal, screenshot, profile colors), TestShotActivity (screenshot of the whole page), TestIconsActivity (icons of the pages of one site), TestIncognitoActivity (incognito tabs by commands)
+app/src/demo/                      the version for the screenshots (`assembleDemo`, com.diemonic.myBrowser.demo, no internet, the build number does not grow): DemoData writes invented data before the app starts, DemoActivity goes through the screens and saves the pictures
 app/src/main/assets/locales/       program texts, one file per language; `ru.json` is the source
 app/src/main/assets/page-translate.js  translation script, a copy from the PC
 app/src/main/assets/page-save.js  page saving script
@@ -104,6 +105,7 @@ docs/SOURCES_NOTES.md              what was taken from where in the models (PC, 
 docs/checks/                       what to check by hand: ACCEPTANCE.md — the common list, stage-<N>.md — detail by stages
 check-services.ps1                 whether external services are alive (translation, suggestions, weather…), with real requests: LiveServicesTest.kt, add new services there; ordinary tests skip it
 tools/phone.sh                     checking on the phone over adb: taps, screenshots, recording animations, a copy of the user's data
+tools/screenshots/                 make-screenshots.bat: installs the demo version beside the real app, takes `screenshots/SK1–SK3.png` (home screen, site buttons, extensions) with made-up data in English, removes it. After a visible change of these screens run it again
 tools/sync_check.sh                sync check on a fake storage (fake_s3.py) with a second "device" (SyncPeer.kt in the tests)
 tools/incognito_check/             a page that leaves every kind of trace
 tools/ext_check/                   test extensions and pages for them

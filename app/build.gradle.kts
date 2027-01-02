@@ -17,7 +17,8 @@ val buildNumber: Int = run {
         ?.groupValues?.get(1)?.toInt() ?: 0
     val building = gradle.startParameter.taskNames.any { t ->
         val name = t.substringAfterLast(':')
-        name.startsWith("assemble") || name.startsWith("install")
+        // The demo version is only for tools/screenshots and is never given to anyone.
+        (name.startsWith("assemble") || name.startsWith("install")) && !name.endsWith("Demo")
     }
     if (!building || isProbe || providers.gradleProperty("keepBuildNumber").isPresent) return@run current
     (current + 1).also {
@@ -58,6 +59,11 @@ android {
         // The release has the same key as the debug one: each installs over the other and the data stays.
         if (keystore != null) release { signingConfig = signingConfigs.getByName("debug") }
         if (isProbe) configureEach { applicationIdSuffix = ".probe" }
+        // For tools/screenshots: a separate app with invented data (src/demo), installed only while the pictures are taken.
+        create("demo") {
+            initWith(getByName("debug"))
+            applicationIdSuffix = ".demo"
+        }
     }
 
     buildFeatures {

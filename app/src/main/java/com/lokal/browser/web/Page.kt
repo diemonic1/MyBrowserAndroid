@@ -144,6 +144,7 @@ class Page(context: Context, val tabId: String, val openerId: String?, desktop: 
         override fun onMessage(text: String) = events.onMessage(this@Page, text)
     })
     val video = PageVideo(web) { events.onVideo(this) }
+    val eco = PageEco(web)
     /** The saved page this tab was opened with; its files answer for their addresses until another address is asked for. */
     @Volatile
     private var copy: SavedCopy? = null

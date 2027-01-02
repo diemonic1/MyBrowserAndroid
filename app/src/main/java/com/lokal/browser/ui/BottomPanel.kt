@@ -49,6 +49,7 @@ import com.lokal.browser.data.Bookmark
 import com.lokal.browser.l10n.L
 import com.lokal.browser.sync.SyncHub
 import com.lokal.browser.web.Browser
+import com.lokal.browser.web.Eco
 import com.lokal.browser.web.PageTranslation
 import com.lokal.browser.web.isWebUrl
 import com.lokal.browser.web.shortAddress
@@ -173,6 +174,10 @@ private fun openMainMenu() {
         add(MenuAction(Lucide.Download, L.t("downloads.title")) { Ui.open(Screen.Downloads) })
         add(MenuAction(Lucide.Bookmark, L.t("bookmarks.title")) { Ui.open(Screen.Bookmarks) })
         add(MenuAction(Lucide.Puzzle, L.t("extensions.title")) { Ui.open(Screen.Extensions) })
+        add(MenuAction(Lucide.Leaf, L.t("eco.title"), tint = { ecoTint() }) {
+            Eco.set(!Eco.isOn)
+            toast(if (Eco.isOn) L.t("eco.turned_on") else L.t("eco.turned_off"))
+        })
         add(MenuAction(Lucide.Settings, L.t("settings.title")) { Ui.open(Screen.Settings) })
     })
 }

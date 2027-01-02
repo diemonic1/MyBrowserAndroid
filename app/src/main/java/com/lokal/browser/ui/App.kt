@@ -102,6 +102,7 @@ private fun Shell() {
                 Screen.SetDefault -> DefaultBrowserSettings()
                 Screen.SetReports -> ReportsSettings()
                 Screen.SetUpdates -> UpdateSettings()
+                Screen.SetEco -> EcoSettings()
                 Screen.SetAbout -> AboutSettings()
             }
         }

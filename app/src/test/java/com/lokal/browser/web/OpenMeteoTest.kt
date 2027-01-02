@@ -63,6 +63,8 @@ class OpenMeteoTest {
         assertEquals(0, WeatherRhythm.wait(null, now))
         assertEquals(WeatherRhythm.FRESH - 1000, WeatherRhythm.wait(now - 1000, now))
         assertEquals(0, WeatherRhythm.wait(now - WeatherRhythm.FRESH * 2, now))
+        assertEquals(WeatherRhythm.FRESH_ECO - WeatherRhythm.FRESH * 2, WeatherRhythm.wait(now - WeatherRhythm.FRESH * 2, now, eco = true))
+        assertTrue("shown until the next one", WeatherRhythm.isFit(now - WeatherRhythm.FRESH_ECO, now))
         // The phone's clock was put back.
         assertEquals(0, WeatherRhythm.wait(now + 5000, now))
         assertTrue(WeatherRhythm.isFit(now - 3_600_000, now))

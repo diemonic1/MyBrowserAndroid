@@ -17,7 +17,7 @@ import androidx.compose.runtime.setValue
 enum class Screen {
     Home, Page, Tabs, Settings, EditButtons, Downloads, History, Bookmarks, Extensions, Sync,
     /** Pages of the settings. */
-    SetProfiles, SetSearch, SetHome, SetWeather, SetLanguage, SetSites, SetSaved, SetData, SetDefault, SetReports, SetUpdates, SetAbout,
+    SetProfiles, SetSearch, SetHome, SetWeather, SetLanguage, SetSites, SetSaved, SetData, SetDefault, SetReports, SetUpdates, SetEco, SetAbout,
 }
 
 /**
@@ -32,7 +32,7 @@ data class NavStack(val screens: List<Screen> = listOf(Screen.Home)) {
         Screen.Page -> NavStack(listOf(Screen.Home, Screen.Page))
         // The list of tabs is above what it was called from, "Back" returns there.
         Screen.Tabs, Screen.Settings, Screen.EditButtons, Screen.Downloads, Screen.History, Screen.Bookmarks, Screen.Extensions, Screen.Sync,
-        Screen.SetProfiles, Screen.SetSearch, Screen.SetHome, Screen.SetWeather, Screen.SetLanguage, Screen.SetSites, Screen.SetSaved, Screen.SetData, Screen.SetDefault, Screen.SetReports, Screen.SetUpdates, Screen.SetAbout,
+        Screen.SetProfiles, Screen.SetSearch, Screen.SetHome, Screen.SetWeather, Screen.SetLanguage, Screen.SetSites, Screen.SetSaved, Screen.SetData, Screen.SetDefault, Screen.SetReports, Screen.SetUpdates, Screen.SetEco, Screen.SetAbout,
         -> if (screen in screens) NavStack(screens.take(screens.indexOf(screen) + 1)) else NavStack(screens + screen)
     }
 

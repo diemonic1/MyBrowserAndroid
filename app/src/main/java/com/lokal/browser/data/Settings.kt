@@ -53,6 +53,10 @@ data class Settings(
     val clearHistoryPeriod: HistoryPeriod = HistoryPeriod.Hour,
     /** Look for a new version of the app at its start (updates/Updates.kt); this phone's own. */
     val checkUpdates: Boolean = true,
+    /** The power saving mode (web/Eco.kt); this phone's own. */
+    val ecoMode: Boolean = false,
+    /** Light pages are shown dark; works without [ecoMode] too. This phone's own. */
+    val darkPages: Boolean = false,
 ) {
     fun toJson(): JSONObject = JSONObject()
         .put("SearchEngine", searchEngine.name).put("ImageSearchEngine", imageSearchEngine.name).put("SuggestBookmarks", suggestBookmarks).putOpt("ErrorReports", errorReports)
@@ -60,6 +64,7 @@ data class Settings(
         .put("WeatherOn", weatherOn).putOpt("WeatherCity", weatherCity?.toJson()).put("WeatherFahrenheit", weatherFahrenheit).put("WeatherColored", weatherColored).put("WeatherSize", weatherSize)
         .put("WeatherSite", weatherSite.name).put("WeatherSiteUrl", weatherSiteUrl)
         .put("KeepPages", keepPages).putOpt("Language", language).put("ClearHistoryPeriod", clearHistoryPeriod.name).put("CheckUpdates", checkUpdates)
+        .put("EcoMode", ecoMode).put("DarkPages", darkPages)
 
     companion object {
         const val FILE = "settings.json"
@@ -92,6 +97,8 @@ data class Settings(
                 o.stringOrNull("Language"),
                 HistoryPeriod.entries.firstOrNull { it.name == o.stringOrNull("ClearHistoryPeriod") } ?: d.clearHistoryPeriod,
                 o.optBoolean("CheckUpdates", d.checkUpdates),
+                o.optBoolean("EcoMode"),
+                o.optBoolean("DarkPages"),
             )
         }
 

@@ -47,6 +47,7 @@ import com.lokal.browser.l10n.L
 import com.lokal.browser.sync.SyncHub
 import com.lokal.browser.updates.Updates
 import com.lokal.browser.web.DefaultBrowser
+import com.lokal.browser.web.Eco
 import com.lokal.browser.web.shortAddress
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -60,6 +61,7 @@ fun SettingsScreen() = SettingsPage(L.t("settings.title")) {
     Section(Lucide.Languages, L.t("settings.language.title"), if (L.isChosen) L.current.name else L.t("settings.language.system"), Screen.SetLanguage, flag = L.language)
     Section(Lucide.Users, L.t("profiles.title"), L.t("settings.profiles_now", "name" to AppData.profile.name, "count" to AppData.profiles.items.size), Screen.SetProfiles)
     Section(Lucide.RefreshCw, L.t("sync.title"), syncText(), Screen.Sync, if (SyncHub.isEnabled) syncTint() else Lk.text)
+    Section(Lucide.Leaf, L.t("eco.title"), ecoText(), Screen.SetEco, ecoTint())
     Section(Lucide.Search, L.t("settings.search.title"), L.t("settings.search.now", "engine" to settings.searchEngine.title, "image_engine" to settings.imageSearchEngine.title), Screen.SetSearch)
     Section(Lucide.House, L.t("home.title"), if (settings.homeBackground == null) L.t("settings.home.now_standard", "count" to settings.homeColumns) else L.t("settings.home.now_own", "count" to settings.homeColumns), Screen.SetHome)
     Section(Lucide.CloudSun, L.t("weather.title"), if (settings.weatherOn) settings.weatherCity?.name ?: L.t("settings.weather_no_city") else L.t("settings.weather_off"), Screen.SetWeather)
@@ -179,6 +181,25 @@ fun UpdateSettings() = SettingsPage(L.t("settings.updates.title")) {
     Hint(L.t("settings.updates.at_start_hint"))
     Hint(L.t("settings.updates.installed", "version" to Updates.version))
     PageButton(L.t("settings.updates.check_now")) { Updates.checkNow() }
+}
+
+/** The leaf of the power saving mode is green while it is on, here and in the "☰" menu. */
+internal fun ecoTint() = if (Eco.isOn) Color(0xFF5BC46A) else Lk.text
+private fun ecoText() = if (Eco.isOn) L.t("eco.on") else L.t("eco.off")
+
+@Composable
+fun EcoSettings() = SettingsPage(L.t("eco.title")) {
+    SwitchRow(L.t("eco.title"), Eco.isOn, Eco::set)
+    Hint(L.t("eco.hint"))
+    SectionLabel(L.t("eco.what"), Modifier.padding(top = 12.dp))
+    Hint(L.t("eco.what_screen"))
+    Hint(L.t("eco.what_tabs"))
+    Hint(L.t("eco.what_network"))
+    if (Eco.canDarken) {
+        SectionLabel(L.t("eco.dark_section"), Modifier.padding(top = 12.dp))
+        SwitchRow(L.t("eco.dark_pages"), AppData.settings.darkPages, Eco::setDarkPages)
+        Hint(L.t("eco.dark_pages_hint"))
+    }
 }
 
 @Composable

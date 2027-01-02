@@ -40,7 +40,7 @@ object WeatherNow {
         }
         failed = false
         while (true) {
-            val wait = WeatherRhythm.wait(known?.takeIf { it.city == city }?.weather?.at, System.currentTimeMillis())
+            val wait = WeatherRhythm.wait(known?.takeIf { it.city == city }?.weather?.at, System.currentTimeMillis(), Eco.isOn)
             if (wait > 0) delay(wait)
             try {
                 val new = withContext(Dispatchers.IO) { OpenMeteo.weather(city, System.currentTimeMillis()) }
@@ -75,10 +75,12 @@ fun weatherPage(site: WeatherSite, own: String, city: City?): String {
 /** When to ask again and what is too old. Pure. */
 object WeatherRhythm {
     const val FRESH = 30 * 60_000L
+    /** In the power saving mode; less than [FIT], or the weather would disappear in between. */
+    const val FRESH_ECO = 2 * 60 * 60_000L
     const val RETRY = 60_000L
     private const val FIT = 3 * 60 * 60_000L
 
     /** Until the next request, ms; [at] — when the last weather was received. A clock put back doesn't stop the requests. */
-    fun wait(at: Long?, now: Long): Long = if (at == null || at > now) 0 else (at + FRESH - now).coerceAtLeast(0)
+    fun wait(at: Long?, now: Long, eco: Boolean = false): Long = if (at == null || at > now) 0 else (at + (if (eco) FRESH_ECO else FRESH) - now).coerceAtLeast(0)
     fun isFit(at: Long, now: Long): Boolean = now - at in 0..FIT
 }

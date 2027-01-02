@@ -18,6 +18,7 @@ import com.lokal.browser.data.ProfileInfo
 import com.lokal.browser.errors.ErrorReports
 import com.lokal.browser.l10n.L
 import com.lokal.browser.profiles.ProfileManager
+import com.lokal.browser.web.Eco
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -64,7 +65,7 @@ sealed interface SyncQuestion {
 object SyncHub {
     private val scope = MainScope()
     private val main = Handler(Looper.getMainLooper())
-    private val rhythm = SyncRhythm()
+    private val rhythm = SyncRhythm { Eco.isOn }
     private var timer: Job? = null
     private var onScreen = false
 
@@ -389,6 +390,12 @@ object SyncHub {
 
     /** The menu is closed: once a minute again. */
     fun stopWatching() = rhythm.stopWatching()
+
+    fun ecoChanged() {
+        if (Eco.isOn || !onScreen || !isEnabled) return
+        rhythm.ecoEnded(now())
+        schedule()
+    }
 
     private fun schedule() {
         timer?.cancel()

@@ -37,7 +37,7 @@ Rotation works, there is no separate tablet layout. The theme is dark, languages
 - Search at the bottom left, new tab at the bottom right, between them history, bookmarks and incognito. At the top — the choice of device and its tabs.
 
 ## 6. The "☰" menu (`docs/agents/PAGE_MENU.md`)
-Always: history, downloads, bookmarks, extensions, settings. On a page also: share, translate, desktop site, find, scrolling screenshot, save page, bookmark.
+Always: history, downloads, bookmarks, extensions, power saving mode, settings. On a page also: share, translate, desktop site, find, scrolling screenshot, save page, bookmark.
 
 ## 7. History, bookmarks, downloads (`docs/agents/BOOKMARKS.md`, `DOWNLOADS.md`)
 Each profile has its own history and bookmarks, bookmarks have folders, as on the PC. Downloads go to the phone's shared "Downloads" folder, the download list is not sent to other devices.
@@ -74,6 +74,8 @@ The BugSnag project and key are the same as on the PC, with the `android` mark. 
 The list of sections — `ui/SettingsScreen.kt`. New ones — at the user's request.
 
 **Updates** (the user's decision, `docs/RELEASE.md`): the app checks GitHub releases at the start and offers a newer version; the check can be turned off and run by hand in the settings. The PC and Android versions are released and updated separately, by their own tags and scripts, in the same two repositories, which the user makes public.
+
+**Power saving mode** (the user's decision, 02.01.2027, `docs/agents/ECO.md`): one mode, as on the PC, switched in its own section and in the "☰" menu. Its leaf is green while it is on and like the other icons otherwise; the section says on or off. Dark pages are a separate switch there.
 
 ## 13. What we do not do
 Site notifications, an ellipsis in the line, buttons at the top of the home screen, continuous sync of extension data, the PC's sidebar and edge panel, app popups.

@@ -18,22 +18,23 @@ import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import com.lokal.browser.web.Eco
 import kotlin.math.ceil
 
 /**
  * Slightly frosted glass at the bottom of a screen: what is drawn by [behind] shows through it a bit blurred, moving along. The blur works on a copy
- * [SMALLER] times smaller, so it costs little. Before Android 12 there is no such blur: the glass is just dark.
+ * [SMALLER] times smaller, so it costs little. Before Android 12 there is no such blur, and in the power saving mode it is not wanted: the glass is just dark.
  */
 class Glass internal constructor(private val scene: GraphicsLayer, private val small: GraphicsLayer) {
     /** What the glass lies over; as big as the screen. */
-    fun behind(): Modifier = if (!BLURS) Modifier else Modifier.drawWithContent {
+    fun behind(): Modifier = if (!blurs) Modifier else Modifier.drawWithContent {
         scene.record { this@drawWithContent.drawContent() }
         drawLayer(scene)
     }
 
     /** The glass itself, at the bottom edge. [shade] — how dark it is, 0–1; [moves] reads what moves behind it. */
     fun pane(shade: () -> Float, moves: () -> Unit): Modifier = Modifier.drawBehind {
-        if (!BLURS) return@drawBehind drawRect(Tint.copy(alpha = 0.72f))
+        if (!blurs) return@drawBehind drawRect(Tint.copy(alpha = 0.72f))
         moves()
         val up = scene.size.height - size.height
         val radius = RADIUS.toPx() / SMALLER
@@ -46,7 +47,7 @@ class Glass internal constructor(private val scene: GraphicsLayer, private val s
     }
 
     private companion object {
-        val BLURS = Build.VERSION.SDK_INT >= 31
+        val blurs get() = Build.VERSION.SDK_INT >= 31 && !Eco.isOn
         const val SMALLER = 2f
         val RADIUS = 6.dp
         val Tint = Color(0xFF14171A)

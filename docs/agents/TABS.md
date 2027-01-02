@@ -1,7 +1,7 @@
 # Tabs and page
 
 - **A tab** is a record in `AppData.tabs`, **a page** (`web/Page.kt`) is its WebView. No more than the last 6 pages are in memory
-  (`Browser.MAX_LIVE`), the rest are unloaded; on low memory one remains. Opened a tab — the page loads again,
+  (`Browser.MAX_LIVE`; two in the power saving mode, `ECO.md`), the rest are unloaded; on low memory one remains. Opened a tab — the page loads again,
   with the "Back" history (`WebView.saveState` → `tab-state/<id>`; a WebView of another version may not accept it — just the address opens).
 - Everything a screen does goes through `ui/Browsing.kt` (`openInput`, `showTab`, `closeTab`): both the action and the transition between screens are there.
 - A WebView is created with `MutableContextWrapper`: it outlives the Activity. It is destroyed through `post`, not inside its own call.

@@ -1,7 +1,7 @@
 package com.lokal.browser.sync
 
-/** When the next pass is (SYNC.md, 7; PC SyncHub.cs). Only while the app is on the screen. Times — milliseconds of any clock. Tested in SyncRhythmTest. */
-class SyncRhythm {
+/** When the next pass is (SYNC.md, 7; PC SyncHub.cs). Only while the app is on the screen. Times — milliseconds of any clock. [isEco] — the power saving mode: an ordinary pass is rarer. Tested in SyncAppTest. */
+class SyncRhythm(private val isEco: () -> Boolean = { false }) {
     var next = Long.MAX_VALUE
         private set
     /** In a row. */
@@ -19,7 +19,10 @@ class SyncRhythm {
     /** One edit after another go together. After a failure its own pause is waited for, not every edit. */
     fun edited(now: Long) { if (failures == 0) next = minOf(next, now + AFTER_EDIT) }
 
-    fun started(now: Long) { next = now + if (now < watchUntil) WATCH else EVERY }
+    fun started(now: Long) { next = now + if (now < watchUntil) WATCH else if (isEco()) EVERY_ECO else EVERY }
+
+    /** The power saving mode was turned off: its long pause isn't waited out. */
+    fun ecoEnded(now: Long) { if (failures == 0 && next != Long.MAX_VALUE) next = minOf(next, now + EVERY) }
 
     /** The others are called: their answers are looked for more often, but not for long — they see the call within a minute. */
     fun watch(now: Long) { watchUntil = now + WATCH_FOR }
@@ -40,6 +43,7 @@ class SyncRhythm {
         const val OFTEN = 30_000L
         const val AFTER_EDIT = 5_000L
         const val EVERY = 60_000L
+        const val EVERY_ECO = 600_000L
         const val WATCH = 5_000L
         const val WATCH_FOR = 120_000L
     }

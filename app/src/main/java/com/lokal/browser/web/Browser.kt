@@ -33,10 +33,12 @@ import java.io.IOException
 
 /**
  * Tabs and their pages. A tab is an entry of the open profile's [Tabs] or of the incognito session's ([PageStore.tabs]); its [Page] (WebView) exists only while it is needed: the
- * [MAX_LIVE] last used ones stay in memory, the others are unloaded and come back when opened. Main thread only.
+ * [maxLive] last used ones stay in memory, the others are unloaded and come back when opened. Main thread only.
  */
 object Browser : Page.Events {
     private const val MAX_LIVE = 6
+    private const val MAX_LIVE_ECO = 2
+    private val maxLive get() = if (Eco.isOn) MAX_LIVE_ECO else MAX_LIVE
 
     /** In the order of use, the last used is the last. */
     private val pages = LinkedHashMap<String, Page>(16, 0.75f, true)
@@ -391,8 +393,18 @@ object Browser : Page.Events {
         pages[page.tabId] // marks as the last used
         page.showPanel()
         updateActive()
-        pages.values.toList().dropLast(MAX_LIVE).filter { it !== page }.forEach(::unload)
+        unloadOld()
     }
+
+    private fun unloadOld() = pages.values.toList().dropLast(maxLive).filter { it !== current }.forEach(::unload)
+
+    /** The power saving mode was switched. */
+    fun ecoChanged() {
+        pages.values.forEach { it.eco.update() }
+        unloadOld()
+    }
+
+    fun darkPagesChanged() = pages.values.forEach { it.eco.update() }
 
     private fun updateActive() {
         val web = current?.web

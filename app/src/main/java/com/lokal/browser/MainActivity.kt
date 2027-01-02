@@ -10,6 +10,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.LaunchedEffect
 import com.lokal.browser.data.AppData
 import com.lokal.browser.ext.Extensions
 import com.lokal.browser.l10n.L
@@ -24,6 +25,7 @@ import com.lokal.browser.ui.endIncognito
 import com.lokal.browser.ui.openFromOutside
 import com.lokal.browser.updates.Updates
 import com.lokal.browser.web.Browser
+import com.lokal.browser.web.Eco
 import com.lokal.browser.web.SystemAsk
 import com.lokal.browser.web.isWebUrl
 
@@ -42,7 +44,10 @@ class MainActivity : ComponentActivity() {
         video.attach()
         // Not when the same activity comes back or is opened from the list of recent apps: that link was already opened.
         if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) open(intent)
-        setContent { App() }
+        setContent {
+            LaunchedEffect(Eco.isOn) { Eco.applyTo(window) }
+            App()
+        }
         Updates.onStart()
     }
 

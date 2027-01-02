@@ -70,6 +70,7 @@ app/src/main/java/com/lokal/browser/
              Questions, SystemAsk, SiteRequests, FileChooser, AppLinks, DefaultBrowser (what a site asks for) — docs/agents/SITES.md
              PageSaver, SavedCopy (saved pages and copies of opened ones for reading offline), PageVideo (video for the small window) — docs/agents/SAVED_PAGES.md; BookmarkIcons (the pages' own icons: bookmarks, buttons, tabs)
              OpenMeteo, WeatherNow (weather) — docs/agents/WEATHER.md
+             Eco (power saving mode, dark pages) — docs/agents/ECO.md
              PageTranslation, Translator, PageLanguage, DesktopView, PhotoSearch, SiteData, PageShot (screenshot of the whole page), PngWriter (the "☰" and "+" menus, clearing) — docs/agents/PAGE_MENU.md
   profiles/  ProfileManager (profile actions, auto-close), ProfileVault, Pbkdf2 (key from a password), ProfileSealing, VaultFiles (encryption), OpenTrace (timing of opening), WebProfiles (cookies) — docs/agents/PROFILES.md; Incognito (session), WebFolders — docs/agents/INCOGNITO.md
   sync/      SyncEngine (a pass), SyncState (diff, merge), ProfileRecords (data ↔ records), SyncHost, SyncCrypto, S3Client, SyncConnection, JsonText, OtherTabs (other devices' tabs, requests to close), SyncJournal, RequestStats (request counting);

@@ -6,8 +6,10 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -26,10 +28,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.graphics.graphicsLayer
+import com.lokal.browser.web.Eco
 
 /**
  * Animations of the whole app (docs/SPEC.md, 15; the times are those of the PC's Motion.cs): short, starting at once,
  * ending softly, never in the way of a tap. Take them from here, don't invent new times on the spot.
+ * In the power saving mode there are none: everything is in its place at once.
  */
 object Motion {
     const val SHOW = 170
@@ -43,16 +47,18 @@ object Motion {
     /** Even from the beginning to the end: with [ease] most of it would pass in the first frames and look like a blink. */
     private val even = CubicBezierEasing(0.35f, 0f, 0.4f, 1f)
 
-    fun <T> fade(): FiniteAnimationSpec<T> = tween(FADE, easing = even)
-    fun <T> show(): FiniteAnimationSpec<T> = tween(SHOW, easing = ease)
-    fun <T> hide(): FiniteAnimationSpec<T> = tween(HIDE, easing = ease)
-    fun <T> move(): FiniteAnimationSpec<T> = tween(MOVE, easing = ease)
+    private fun <T> timed(ms: Int, easing: Easing = ease): FiniteAnimationSpec<T> = if (Eco.isOn) snap() else tween(ms, easing = easing)
+
+    fun <T> fade(): FiniteAnimationSpec<T> = timed(FADE, even)
+    fun <T> show(): FiniteAnimationSpec<T> = timed(SHOW)
+    fun <T> hide(): FiniteAnimationSpec<T> = timed(HIDE)
+    fun <T> move(): FiniteAnimationSpec<T> = timed(MOVE)
     /** [move] after something it has to wait for. */
-    fun <T> moveAfter(ms: Int): FiniteAnimationSpec<T> = tween(MOVE, ms, ease)
+    fun <T> moveAfter(ms: Int): FiniteAnimationSpec<T> = if (Eco.isOn) snap(ms) else tween(MOVE, ms, ease)
 
     /** A layer over the screen: comes from a bit below. */
-    val riseIn = fadeIn(show()) + slideInVertically(show()) { it / 16 }
-    val riseOut = fadeOut(hide()) + slideOutVertically(hide()) { it / 16 }
+    val riseIn get() = fadeIn(show()) + slideInVertically(show()) { it / 16 }
+    val riseOut get() = fadeOut(hide()) + slideOutVertically(hide()) { it / 16 }
 
     /** Between folders: a deeper one comes from the right, the way back is to the right. */
     fun folders(deeper: Boolean): ContentTransform =
@@ -60,8 +66,8 @@ object Motion {
         else fadeIn(show()) + slideInHorizontally(show()) { -it / 12 } togetherWith fadeOut(hide()) + slideOutHorizontally(hide()) { it / 6 }
 
     /** A sheet from the bottom edge. */
-    val sheetIn = slideInVertically(move()) { it }
-    val sheetOut = slideOutVertically(tween(150, easing = ease)) { it }
+    val sheetIn get() = slideInVertically(move()) { it }
+    val sheetOut get() = slideOutVertically(timed(150)) { it }
 
     /**
      * Between screens. The page is drawn under all of them, so its own place here is empty. The upper screen moves,
@@ -97,7 +103,7 @@ object Motion {
     private fun Screen.exit(to: Screen): ExitTransition = when (this) {
         Screen.Page -> ExitTransition.None
         // To a new tab: the main screen, which lies under the tabs, shows through them.
-        Screen.Home, Screen.Tabs -> if (to == Screen.Home) fadeOut(fade()) else fadeOut(tween(150, easing = ease)) + scaleOut(tween(150, easing = ease), 1.05f)
+        Screen.Home, Screen.Tabs -> if (to == Screen.Home) fadeOut(fade()) else fadeOut(timed(150)) + scaleOut(timed(150), 1.05f)
         else -> fadeOut(hide()) + slideOutHorizontally(hide()) { it / 6 }
     }
 }

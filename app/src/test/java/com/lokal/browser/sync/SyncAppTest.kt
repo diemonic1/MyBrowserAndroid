@@ -105,6 +105,24 @@ class SyncAppTest {
         assertEquals(SyncRhythm.EVERY, r.next)
     }
 
+    @Test fun savingPowerItAsksSeldomButSendsAtOnce() {
+        var eco = true
+        val r = SyncRhythm { eco }
+        r.ecoEnded(0)
+        assertEquals("nothing is planned yet", Long.MAX_VALUE, r.next)
+        r.started(0)
+        assertEquals(SyncRhythm.EVERY_ECO, r.next)
+        r.edited(10_000)
+        assertEquals(10_000 + SyncRhythm.AFTER_EDIT, r.next)
+        r.started(20_000)
+        eco = false
+        r.ecoEnded(30_000)
+        assertEquals(30_000 + SyncRhythm.EVERY, r.next)
+        r.started(40_000); r.failed(40_000)
+        r.ecoEnded(40_001)
+        assertEquals("the pause after a failure stays", 100_000, r.next)
+    }
+
     @Test fun rhythm() {
         val r = SyncRhythm()
         assertEquals(Long.MAX_VALUE, r.next)

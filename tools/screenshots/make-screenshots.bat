@@ -1,5 +1,5 @@
 @echo off
-rem Updates SK1.png - SK3.png in the "screenshots" folder: the home screen, its site buttons, the extensions.
+rem Updates SK1.png - SK4.png in the "screenshots" folder: the home screen, its site buttons, the extensions, the tabs.
 rem Requires: an Android 8+ PHONE CONNECTED OVER ADB (USB or Wi-Fi, "adb devices" must list it) and Python 3.9+.
 rem
 rem A separate demo version (com.diemonic.myBrowser.demo) with invented data is built, installed beside the real one, photographed and

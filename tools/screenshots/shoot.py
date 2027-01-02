@@ -18,7 +18,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 PACKAGE = "com.diemonic.myBrowser.demo"  # the only package the script installs and removes
-SHOTS = ["SK1", "SK2", "SK3"]
+SHOTS = ["SK1", "SK2", "SK3", "SK4"]
 PNG = b"\x89PNG\r\n\x1a\n"
 
 

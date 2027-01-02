@@ -41,6 +41,12 @@ class DemoData : ContentProvider() {
         Site("Travel", "wander.example", "travel"), Site("News", "paper.example", "news"), Site("Budget", "sheets.example", "budget"), Site("Recipes", "recipes.example", "recipes"),
     )
 
+    /** The icon of the site and the title of its page, oldest first; the pictures of the pages are made from tools/screenshots/tab-pages.html. */
+    private val tabs = listOf(
+        "budget" to "Trip budget, May", "music" to "Evening Tide \u2013 Music", "maps" to "Old Lighthouse \u2013 Maps",
+        "news" to "Morning Paper: today's stories", "recipes" to "Fluffy pancakes with berries", "travel" to "Five coastal towns to visit in May",
+    )
+
     private class Extension(val name: String, val about: String, val version: String, val icon: String, val on: Boolean = true, val incognito: Boolean = false)
 
     private val extensions = listOf(
@@ -69,7 +75,8 @@ class DemoData : ContentProvider() {
 
         JsonStore(profile, Home.FILE).write(Home.toJson(sites.map { HomeButton(it.icon, "https://${it.host}/", it.name) }))
         for (s in sites) profile.write(SiteIcons.path(hostOf("https://${s.host}/")), picture(context, s.icon))
-        JsonStore(profile, Tabs.FILE).write(Tabs(sites.takeLast(4).map { TabState("tab-${it.icon}", "https://${it.host}/", it.name) }).toJson())
+        JsonStore(profile, Tabs.FILE).write(Tabs(tabs.map { (icon, title) -> TabState("tab-$icon", "https://${sites.first { it.icon == icon }.host}/", title) }, "tab-${tabs.last().first}").toJson())
+        for ((icon, _) in tabs) profile.write("tab-shots/tab-$icon", picture(context, "tab-$icon"))
         writeExtensions(context, File(root, "extensions"), profile)
 
         ClockFace.now = { LocalDateTime.of(2027, 5, 14, 10, 9) }

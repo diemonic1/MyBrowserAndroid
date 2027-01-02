@@ -103,6 +103,8 @@ class DemoActivity : ComponentActivity() {
         Ui.open(Screen.Extensions)
         until("the extensions are not read") { Extensions.loaded && Extensions.installed.isNotEmpty() }
         shoot("SK3")
+        Ui.open(Screen.Tabs)
+        shoot("SK4")
     }
 
     private suspend fun until(problem: String, ready: () -> Boolean) {

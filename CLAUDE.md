@@ -105,7 +105,7 @@ docs/SOURCES_NOTES.md              what was taken from where in the models (PC, 
 docs/checks/                       what to check by hand: ACCEPTANCE.md — the common list, stage-<N>.md — detail by stages
 check-services.ps1                 whether external services are alive (translation, suggestions, weather…), with real requests: LiveServicesTest.kt, add new services there; ordinary tests skip it
 tools/phone.sh                     checking on the phone over adb: taps, screenshots, recording animations, a copy of the user's data
-tools/screenshots/                 make-screenshots.bat: installs the demo version beside the real app, takes `screenshots/SK1–SK3.png` (home screen, site buttons, extensions) with made-up data in English, removes it. After a visible change of these screens run it again
+tools/screenshots/                 make-screenshots.bat: installs the demo version beside the real app, takes `screenshots/SK1–SK4.png` (home screen, site buttons, extensions, tabs) with made-up data in English, removes it. After a visible change of these screens run it again
 tools/sync_check.sh                sync check on a fake storage (fake_s3.py) with a second "device" (SyncPeer.kt in the tests)
 tools/incognito_check/             a page that leaves every kind of trace
 tools/ext_check/                   test extensions and pages for them

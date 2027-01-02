@@ -39,7 +39,10 @@ function Invoke-Git {
 
 function Get-Token {
     if ($env:GH_TOKEN) { return $env:GH_TOKEN }
-    $answer = "protocol=https`nhost=github.com`n`n" | & git -C $root credential fill
+    # The account named in the address of origin, if any: the sign-in of `git push` is saved under it.
+    $account = ([Uri](Invoke-Git remote get-url origin)).UserInfo.Split(':')[0]
+    $name = $account ? "username=$([Uri]::UnescapeDataString($account))`n" : ''
+    $answer = "protocol=https`nhost=github.com`n$name`n" | & git -C $root credential fill
     foreach ($line in $answer) {
         if ($line.StartsWith('password=')) { return $line.Substring(9) }
     }

@@ -39,6 +39,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.lokal.browser.ext.Extensions
+import com.lokal.browser.sync.SyncHub
 import com.lokal.browser.ui.App
 import com.lokal.browser.ui.Backgrounds
 import com.lokal.browser.ui.ClockFace
@@ -103,8 +104,12 @@ class DemoActivity : ComponentActivity() {
         Ui.open(Screen.Extensions)
         until("the extensions are not read") { Extensions.loaded && Extensions.installed.isNotEmpty() }
         shoot("SK3")
+        // Only in memory and only for this picture: nothing is connected, the demo version has no network.
+        SyncHub.load()
+        SyncHub.edit { it.copy(enabled = true, deviceName = "My Phone") }
         Ui.open(Screen.Tabs)
         shoot("SK4")
+        SyncHub.edit { it.copy(enabled = false) }
     }
 
     private suspend fun until(problem: String, ready: () -> Boolean) {

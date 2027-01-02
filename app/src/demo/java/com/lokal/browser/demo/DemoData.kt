@@ -18,6 +18,9 @@ import com.lokal.browser.ext.ExtensionId
 import com.lokal.browser.ext.ExtensionLibrary
 import com.lokal.browser.ext.ProfileExtension
 import com.lokal.browser.ext.SharedExtension
+import com.lokal.browser.sync.DeviceTabs
+import com.lokal.browser.sync.OtherTabs
+import com.lokal.browser.sync.SharedTab
 import com.lokal.browser.ui.ClockFace
 import com.lokal.browser.web.SiteIcons
 import com.lokal.browser.web.Weather
@@ -77,6 +80,8 @@ class DemoData : ContentProvider() {
         for (s in sites) profile.write(SiteIcons.path(hostOf("https://${s.host}/")), picture(context, s.icon))
         JsonStore(profile, Tabs.FILE).write(Tabs(tabs.map { (icon, title) -> TabState("tab-$icon", "https://${sites.first { it.icon == icon }.host}/", title) }, "tab-${tabs.last().first}").toJson())
         for ((icon, _) in tabs) profile.write("tab-shots/tab-$icon", picture(context, "tab-$icon"))
+        // Another device with tabs: then the tabs screen shows whose tabs these are (DemoActivity turns that on).
+        JsonStore(profile, OtherTabs.FILE).write(OtherTabs(mapOf("pc" to DeviceTabs("My PC", "1", listOf(SharedTab("1", "https://paper.example/", "Morning Paper"))))).toJson())
         writeExtensions(context, File(root, "extensions"), profile)
 
         ClockFace.now = { LocalDateTime.of(2027, 5, 14, 10, 9) }

@@ -13,8 +13,8 @@ Install builds on the phone by adb over Wi-Fi.
 
 ## Language: English only
 
-- **All code, comments, names, tests, scripts, project files, docs, log lines and exception texts are written in English only.** The user speaks Russian, and you answer
-  in Russian, but nothing of that goes into the files.
+- **All code, comments, names, tests, scripts, project files, docs, commit messages, release descriptions on GitHub, log lines and exception texts are written in English only.** The user speaks Russian, and you answer
+  in Russian, but nothing of that goes into the files, commits or releases.
 - **Russian, like any other language except English, may appear only in the translation files** (`app/src/main/assets/locales/<code>.json`).
 - Any text a person sees, **error messages included**, goes through the localization system: `L.t("key")`, the text itself in the translation file. An exception or a log line
   stays in English; if an error has to be shown, show a localized text and write the English one to the log.
@@ -48,7 +48,7 @@ gradlew.bat assembleRelease        # release build, signed with the same key; pu
 
 - The app is `com.diemonic.myBrowser` for Android (`applicationId`, the user's decision; never change it again: it would be another app without the data), the code stays in the package `com.lokal.browser`.
 - Every `assemble*`/`install*` increments the build number in `build-number.json` (committed); the version is `1.0.<build>`.
-- Do not commit `*.apk`: ready builds are distributed through GitHub Releases. `publish-release.ps1` — only at the user's direct request, with `-Notes` if the user wants a description (docs/RELEASE.md).
+- Do not commit `*.apk`: ready builds are distributed through GitHub Releases. `publish-release.ps1` — only at the user's direct request, with `-Notes` if the user wants a description (always in English, docs/RELEASE.md).
 - **The signing key** is in `keystore.properties` (not in git, template `keystore.properties.example`); for the user it is
   `S:\Programs\MyPrograms\AndroidKeystore\MyBrowserAndroid.keystore`. Without the file the ordinary debug key is used, and such an APK will not install
   over the user's app. Do not commit or lose the key.

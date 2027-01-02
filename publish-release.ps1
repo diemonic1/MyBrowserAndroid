@@ -7,7 +7,7 @@
     The release is created as a draft and becomes visible only after the file is uploaded and checked.
     The GitHub sign-in is the one `git push` uses; another token can be given in the GH_TOKEN variable. Details: docs/RELEASE.md.
 .PARAMETER Notes
-    What changed, it is shown in the update window. Without it the release has no description. One line is published as is, several lines separated by commas become a list.
+    What changed, in English; it is shown in the update window. Without it the release has no description. One line is published as is, several lines separated by commas become a list.
 .PARAMETER NotesFile
     A file with the description (UTF-8, Markdown), instead of -Notes.
 .PARAMETER DryRun
@@ -68,6 +68,7 @@ else {
     else { $text = "$Notes" }
 }
 $text = $text.Trim()
+if ($text -match '\p{IsCyrillic}') { throw 'The description must be in English (docs/RELEASE.md).' }
 
 # --- Version ---
 $version = "1.0.$((Get-Content -LiteralPath "$root/build-number.json" -Raw | ConvertFrom-Json).build)"
